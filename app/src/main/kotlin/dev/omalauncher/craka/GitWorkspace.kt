@@ -23,7 +23,7 @@ import java.io.IOException
 import java.net.URI
 import java.util.UUID
 
-private const val PROJECT_PATH = "/root/Projects"
+
 
 private data class GitProject(val directory: String, val branch: String, val changes: Int) {
     val path get() = "$PROJECT_PATH/$directory"
@@ -60,11 +60,7 @@ private suspend fun git(proot: Proot, command: String): List<String> = withConte
 }
 
 private suspend fun listProjects(proot: Proot): List<GitProject> = withContext(Dispatchers.IO) {
-    val projects = File(proot.home, "Projects")
-    if (!projects.isDirectory || java.nio.file.Files.isSymbolicLink(projects.toPath())) return@withContext emptyList()
-    projects.listFiles().orEmpty().filter {
-        it.isDirectory && !it.name.startsWith(".craka-clone-") && !java.nio.file.Files.isSymbolicLink(it.toPath()) && File(it, ".git").exists()
-    }.sortedBy { it.name.lowercase() }.map { directory ->
+    projectDirectories(proot.home).filter { File(it, ".git").exists() }.map { directory ->
         val path = "$PROJECT_PATH/" + directory.name
         val status = git(proot, "-C " + shellQuote(path) + " --no-optional-locks status --short --branch")
         GitProject(directory.name, status.firstOrNull().orEmpty().removePrefix("## "), (status.size - 1).coerceAtLeast(0))
@@ -73,9 +69,7 @@ private suspend fun listProjects(proot: Proot): List<GitProject> = withContext(D
 
 private suspend fun cloneProject(proot: Proot, source: CloneSource) {
     withContext(Dispatchers.IO) {
-        val projects = File(proot.home, "Projects")
-        check(projects.isDirectory || projects.mkdir())
-        check(!java.nio.file.Files.isSymbolicLink(projects.toPath()))
+        val projects = projectRoot(proot.home, create = true)
         val root = File(projects, source.directory)
         check(!root.exists() && !java.nio.file.Files.isSymbolicLink(root.toPath()))
         val staged = File(projects, ".craka-clone-" + UUID.randomUUID().toString())

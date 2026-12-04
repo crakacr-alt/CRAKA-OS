@@ -21,9 +21,12 @@ import javax.net.ssl.HttpsURLConnection
 internal class WorkspacePackImportError(@StringRes val label: Int, cause: Exception? = null) : IOException(cause)
 
 private const val RELEASE_PATH = "/crakacr-alt/CRAKA-OS/releases/download/"
-private val bundledPacks = setOf("v0.2.0-community", "v0.2.1-community", "v0.2.2-community", "v0.3.0-community")
+private val bundledPacks = setOf("v0.2.0-community", "v0.2.1-community", "v0.2.2-community", "v0.3.0-community", "v0.4.0-community")
     .associate { RELEASE_PATH + it + "/CRAKA-Starter.crakapack" to WorkspacePack.STARTER } +
-    (RELEASE_PATH + "v0.3.0-community/CRAKA-Borealis.crakapack" to WorkspacePack.BOREALIS)
+    mapOf(
+        RELEASE_PATH + "v0.3.0-community/CRAKA-Borealis.crakapack" to WorkspacePack.BOREALIS,
+        RELEASE_PATH + "v0.4.0-community/CRAKA-Borealis.crakapack" to WorkspacePack.BOREALIS,
+    )
 
 internal fun workspaceUri(raw: String): URI {
     require(raw.length in 1..2048)

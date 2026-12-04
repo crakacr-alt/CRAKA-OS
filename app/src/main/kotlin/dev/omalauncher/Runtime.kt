@@ -283,6 +283,8 @@ class Runtime(
         scope.launch {
             withContext(Dispatchers.IO) {
                 launcherFiles.sync()
+                runCatching { dev.omalauncher.craka.refreshInstalledBorealis(context, widgets.dir) }
+                    .onFailure { Log.w(TAG, "could not refresh the installed Borealis overview", it) }
                 agents.load()
             }
             if (bootstrap.wanted) scope.launch { linuxApps.refresh() } else linuxApps.listed = true

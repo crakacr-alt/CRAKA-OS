@@ -304,9 +304,12 @@ private fun UpdatesBox(
         if (launcherShown) {
             // Play restarts the launcher, which would cut a running system or widget update off halfway.
             val launcherReady = launcher.available && !busy
-            val line = launcher.version?.let { stringResource(R.string.settings_launcher_update_github, BuildConfig.VERSION_NAME, it) } ?: stringResource(R.string.settings_launcher_update_available)
+            val community = BuildConfig.APPLICATION_ID == "io.craka.os.community"
+            val line = launcher.version?.let {
+                stringResource(if (community) R.string.craka_auto_new_update else R.string.settings_launcher_update_github, BuildConfig.VERSION_NAME, it)
+            } ?: stringResource(R.string.settings_launcher_update_available)
             if (launcher.available) UpdateLines(listOf(line), launcherReady) { launcher.start(playScreen) }
-            if (launcher.failed) BasicText(stringResource(R.string.settings_launcher_update_failed), style = Mono.copy(color = Palette.red, fontSize = TextSize.Small))
+            if (launcher.failed) BasicText(stringResource(if (community) R.string.craka_auto_update_error else R.string.settings_launcher_update_failed), style = Mono.copy(color = Palette.red, fontSize = TextSize.Small))
         }
     }
 }

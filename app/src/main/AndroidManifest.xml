@@ -102,6 +102,19 @@
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".craka.AiTaskShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/craka_auto_share"
+            android:theme="@style/Theme.Omalauncher.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".craka.DesktopTile"
             android:exported="true"

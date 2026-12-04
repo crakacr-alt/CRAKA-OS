@@ -13,10 +13,18 @@ widget "Borealis Overview" {
 
   Row {
     fill: true; align: center; gap: 12; padding: [11, 3]
-    Column {
-      weight: 1; gap: 1
-      Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: tileHeight != null && tileHeight < 90 ? 26 : 38; bold: true; color: "#effbfb"; maxLines: 1 }
-      Text { text: fmtTime(now, "EEE, d MMMM"); font: sans; style: small; color: "#a5c7d5"; maxLines: 1 }
+    if (tileWidth ?? 0) > 400 && (tileHeight ?? 100) < 90 {
+      Row {
+        weight: 1; gap: 16; align: center
+        Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: 26; bold: true; color: "#effbfb"; maxLines: 1 }
+        Text { text: fmtTime(now, "EEE, d MMMM"); font: sans; style: small; color: "#a5c7d5"; maxLines: 1 }
+      }
+    } else {
+      Column {
+        weight: 1; gap: 1
+        Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: 38; bold: true; color: "#effbfb"; maxLines: 1 }
+        Text { text: fmtTime(now, "EEE, d MMMM"); font: sans; style: small; color: "#a5c7d5"; maxLines: 1 }
+      }
     }
     Column {
       width: 68; gap: 3

@@ -35,13 +35,14 @@ import java.net.URI
 import java.util.UUID
 import kotlin.concurrent.thread
 
+internal const val MAX_AGENT_TASK = 16000
 private const val PHONE_ENDPOINT = "http://127.0.0.1:17483/v1"
 private const val PHONE_MODEL = "qwen2.5-coder-1.5b"
 private const val MODEL_DIRECTORY = ".local/share/craka-ai"
 private const val GUEST_MODEL_DIRECTORY = "/root/.local/share/craka-ai"
 private const val MODEL_MARK = "model-1.ready"
 
-private data class ModelSettings(val endpoint: String = PHONE_ENDPOINT, val model: String = PHONE_MODEL) {
+internal data class ModelSettings(val endpoint: String = PHONE_ENDPOINT, val model: String = PHONE_MODEL) {
     val onPhone get() = endpoint == PHONE_ENDPOINT && model == PHONE_MODEL
 
     fun uri(): URI? {
@@ -172,16 +173,37 @@ internal fun java.io.InputStream.readBoundedBytes(limit: Int): ByteArray {
     return output.toByteArray()
 }
 
+internal fun readModelSettings(context: Context): ModelSettings {
+    val prefs = context.getSharedPreferences("craka-personal", Context.MODE_PRIVATE)
+    val raw = prefs.getString("local_model", null) ?: return ModelSettings()
+    val stored = runCatching { JSONObject(raw) }.getOrNull() ?: return ModelSettings()
+    return ModelSettings(stored.optString("endpoint"), stored.optString("model"))
+}
+
+private fun modelConnection(runtime: Runtime, settings: ModelSettings): String? {
+    requireLocal(requireNotNull(settings.uri()))
+    if (!settings.onPhone) return null
+    check(runtime.linuxRunning) { "Start Linux to use the model on the phone." }
+    return PhoneModel.start(runtime.proot).also { PhoneModel.waitReady(it) }
+}
+
+internal suspend fun localAutomationPlan(runtime: Runtime, context: Context, instruction: String, request: String): String =
+    withContext(Dispatchers.IO) {
+        val settings = readModelSettings(context)
+        val token = modelConnection(runtime, settings)
+        complete(settings, listOf(Message("system", instruction), Message("user", request)), token)
+    }
+
 @Composable
-internal fun AiScreen(runtime: Runtime, initial: String) {
+internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("craka-personal", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
-    var settings by remember {
-        val stored = prefs.getString("local_model", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-        mutableStateOf(if (stored == null) ModelSettings() else ModelSettings(stored.optString("endpoint"), stored.optString("model")))
-    }
-    var prompt by rememberSaveable { mutableStateOf(initial) }
+    var settings by remember { mutableStateOf(readModelSettings(context)) }
+    var prompt by rememberSaveable { mutableStateOf(if (reviewTask) "" else initial) }
+    var showProject by rememberSaveable { mutableStateOf(reviewTask) }
+    var projectTask by rememberSaveable { mutableStateOf(if (reviewTask) initial else "") }
+    var projectName by rememberSaveable { mutableStateOf("") }
     var history by remember { mutableStateOf<List<Message>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
@@ -206,7 +228,7 @@ internal fun AiScreen(runtime: Runtime, initial: String) {
         scope.launch {
             try {
                 val (response, reset) = withContext(Dispatchers.IO) {
-                    val token = if (current.onPhone) PhoneModel.start(runtime.proot).also { PhoneModel.waitReady(it) } else null
+                    val token = modelConnection(runtime, current)
                     val contextWindow = previous.takeLast(12).takeLastWhile { it.text.length < 4500 } + turn
                     try {
                         complete(current, contextWindow, token) to false
@@ -228,27 +250,33 @@ internal fun AiScreen(runtime: Runtime, initial: String) {
         }
     }
 
-    fun launchOpenCode() {
-        if (busy) return
+    fun launchOpenCode(project: String, draft: String, cloud: Boolean) {
+        if (busy || draft.isBlank()) return
         if (!runtime.linuxRunning) {
             runtime.openSettings(SettingsPage.Linux)
             return
         }
         val current = settings
-        val endpoint = current.uri() ?: run { adjust = true; return }
-        val draft = prompt.trim()
+        if (current.uri() == null) {
+            showProject = false
+            adjust = true
+            return
+        }
         error = null
         busy = true
         scope.launch {
             try {
                 val cmd = withContext(Dispatchers.IO) {
-                    requireLocal(endpoint)
+                    val workspace = projectDirectory(runtime.proot.home, project)
                     check(runtime.agents.isInstalled(openCode) || runtime.agents.install(openCode))
-                    val token = if (current.onPhone) PhoneModel.start(runtime.proot).also { PhoneModel.waitReady(it) } else null
-                    val workspace = File(runtime.proot.home, "Projects")
-                    check(workspace.isDirectory || workspace.mkdirs())
-                    localOpenCodeCommand(current, draft, token)
+                    val token = modelConnection(runtime, current)
+                    val plan = if (cloud) {
+                        val key = checkNotNull(readCloudPlanner(context)) { context.getString(R.string.craka_auto_cloud_setup) }
+                        cloudProjectPlan(key, draft)
+                    } else draft
+                    localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, plan, token)
                 }
+                showProject = false
                 runtime.terminal(cmd, context.getString(R.string.craka_opencode), openCode)
             } catch (e: CancellationException) {
                 throw e
@@ -261,13 +289,16 @@ internal fun AiScreen(runtime: Runtime, initial: String) {
     }
 
     LaunchedEffect(history.size) { if (history.isNotEmpty()) scroll.scrollToItem(history.lastIndex) }
-    LaunchedEffect(Unit) { if (initial.isNotBlank()) send() }
+    LaunchedEffect(Unit) { if (!reviewTask && initial.isNotBlank()) send() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         CrakaText(settings.model, color = Violet, mono = true, maxLines = 1)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Action(stringResource(R.string.craka_chat_settings), Modifier.weight(1f), enabled = !busy) { adjust = true }
             Action(stringResource(R.string.craka_new_chat), Modifier.weight(1f), enabled = !busy) { history = emptyList(); error = null }
-            Action(stringResource(R.string.craka_opencode), Modifier.weight(1f), enabled = !busy, onClick = ::launchOpenCode)
+            Action(stringResource(R.string.craka_auto_open), Modifier.weight(1f), enabled = !busy) {
+                if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
+                showProject = true
+            }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (history.isEmpty()) item {
@@ -311,6 +342,13 @@ internal fun AiScreen(runtime: Runtime, initial: String) {
         }
     }
 
+    if (showProject) {
+        ProjectAgentDialog(
+            runtime, projectName, { projectName = it }, projectTask, { projectTask = it },
+            busy, error, { showProject = false }, ::launchOpenCode,
+        )
+    }
+
     if (adjust) {
         var draft by remember { mutableStateOf(settings) }
         var invalid by remember { mutableStateOf(false) }
@@ -341,18 +379,27 @@ internal fun AiScreen(runtime: Runtime, initial: String) {
     }
 }
 
-private fun localOpenCodeCommand(settings: ModelSettings, prompt: String, token: String?): String {
+internal fun localOpenCodeCommand(settings: ModelSettings, directory: String, prompt: String, token: String?): String {
     val modelId = settings.model
     val rule = { action: String, effect: String ->
         JSONObject().put("action", action).put("resource", "*").put("effect", effect)
     }
-    val provider = JSONObject().put("env", JSONArray().put("CRAKA_MODEL_TOKEN"))
-        .put("name", "CRAKA Local")
+    val provider = JSONObject().put("name", "CRAKA Local").apply {
+        if (token != null) put("env", JSONArray().put("CRAKA_MODEL_TOKEN"))
+    }
         .put("package", "@opencode/ai/providers/openai-compatible")
         .put("settings", JSONObject().put("baseURL", settings.endpoint).apply { token?.let { put("apiKey", "{env:CRAKA_MODEL_TOKEN}") } })
         .put("models", JSONObject().put(modelId, JSONObject().put("name", modelId)))
     val config = JSONObject()
+        .put("model", "craka/" + modelId)
         .put("providers", JSONObject().put("craka", provider))
+        .put("policies", JSONArray(listOf(
+            rule("provider.use", "deny"),
+            JSONObject().put("action", "provider.use").put("resource", "craka").put("effect", "allow"),
+            rule("mcp.use", "deny"), rule("skill.use", "deny"), rule("plugin.use", "deny"),
+        ) + listOf("shell", "webfetch", "websearch", "subagent", "external_directory").map { action ->
+            JSONObject().put("action", "tool.use").put("resource", action + ":*").put("effect", "deny")
+        }))
         .put("permissions", JSONArray(listOf(
             rule("edit", "ask"), rule("read", "ask"), rule("shell", "deny"),
             rule("webfetch", "deny"), rule("websearch", "deny"), rule("subagent", "deny"),
@@ -360,6 +407,6 @@ private fun localOpenCodeCommand(settings: ModelSettings, prompt: String, token:
         )))
     val argument = if (prompt.isBlank()) "" else " --prompt " + shellQuote(" " + prompt)
     val localEnv = if (token == null) "" else "CRAKA_MODEL_TOKEN=" + shellQuote(token) + " "
-    return "cd /root/Projects && export " + localEnv + "OPENCODE_CONFIG_CONTENT=" + shellQuote(config.toString()) +
-        "; exec opencode --model " + shellQuote("craka/$modelId") + argument
+    return "cd -- " + shellQuote(directory) + " && export " + localEnv + "OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_CONFIG_CONTENT=" + shellQuote(config.toString()) +
+        " && exec opencode --standalone" + argument
 }

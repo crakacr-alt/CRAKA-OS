@@ -68,6 +68,7 @@ class CrakaActivity : ComponentActivity() {
             AURA -> R.string.craka_aura
             GIT -> R.string.craka_git
             PACK -> R.string.craka_pack
+            INFRA -> R.string.craka_auto_infra
             else -> R.string.craka_settings
         }
         setContent {
@@ -83,11 +84,12 @@ class CrakaActivity : ComponentActivity() {
                     SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
-                    AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
+                    AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty(), intent.getBooleanExtra(EXTRA_REVIEW, false))
                     NETWORK -> NetworkScreen()
                     AURA -> AuraStudio(runtime)
                     GIT -> GitWorkspace(runtime)
                     PACK -> WorkspacePackScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
+                    INFRA -> InfrastructureBoard(runtime, store)
                     else -> PersonalSettings(runtime)
                 }
             }
@@ -116,13 +118,15 @@ class CrakaActivity : ComponentActivity() {
         internal const val AURA = "aura"
         internal const val GIT = "git"
         internal const val PACK = "workspace_pack"
+        internal const val INFRA = "infrastructure"
         internal const val SETTINGS = "settings"
         private const val EXTRA_TOOL = "craka.tool"
         private const val EXTRA_MESSAGE = "craka.message"
+        private const val EXTRA_REVIEW = "craka.review"
 
-        internal fun open(context: Context, tool: String, prompt: String? = null) {
+        internal fun open(context: Context, tool: String, prompt: String? = null, reviewTask: Boolean = false) {
             val target = if (tool == CRM) CrmActivity::class.java else CrakaActivity::class.java
-            context.startActivity(Intent(context, target).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt))
+            context.startActivity(Intent(context, target).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
         }
     }
 }
@@ -152,6 +156,8 @@ private fun PersonalSettings(runtime: Runtime) {
         Action(stringResource(R.string.craka_owl_settings), Modifier.fillMaxWidth()) { runtime.openSettings() }
         Action(stringResource(R.string.craka_linux_setup), Modifier.fillMaxWidth()) { runtime.openSettings(SettingsPage.Linux) }
         Action(stringResource(R.string.craka_servers), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SERVERS) }
+        Action(stringResource(R.string.craka_auto_infra), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.INFRA) }
+        if (BuildConfig.APPLICATION_ID == "io.craka.os.community") CommunityUpdateCard(runtime)
         Action(businessLabel(context), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.CRM) }
     }
 }

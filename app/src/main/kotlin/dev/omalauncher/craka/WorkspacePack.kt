@@ -106,6 +106,7 @@ private val olderComponents = mapOf(
         "f6ed17c34a167d374eaff23763ff0251feea0f2b8de36488d0aff26a61380c60",
     ),
     WorkspaceComponent.QuickPanel to setOf("8899b57c84eb6da8731caaf710eb0f89f9652acb722874391a746a5bcbc25c18"),
+    WorkspaceComponent.BorealisOverview to setOf("d5f01858eafcde4b2ceffbfa9583ed4ef98f7aee4705a02320443210670ec1e7"),
 )
 
 private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
@@ -116,6 +117,13 @@ private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
     val hash = MessageDigest.getInstance("SHA-256").digest(normalized)
         .joinToString("") { "%02x".format(it) }
     return current.takeIf { hash in expected }
+}
+
+internal fun refreshInstalledBorealis(context: Context, dir: File) {
+    val component = WorkspaceComponent.BorealisOverview
+    val file = File(dir, WorkspacePack.FILE_PREFIX + "borealis-" + component.key + ".owl")
+    if (!Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) || oldStock(file, component) == null) return
+    context.assets.open(component.asset).use { writeAtomically(file, it.readBoundedBytes(64 * 1024)) }
 }
 
 internal suspend fun installWorkspacePack(

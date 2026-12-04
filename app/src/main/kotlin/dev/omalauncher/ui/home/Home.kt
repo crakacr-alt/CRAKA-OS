@@ -192,7 +192,7 @@ fun HomeScreen(
                     state.closePull()
                     runtime.terminal(null, context.getString(R.string.craka_terminal))
                 }
-                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:crm", "craka:ai", "craka:packs", "craka:aura" -> {
+                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:crm", "craka:ai", "craka:packs", "craka:infra", "craka:aura" -> {
                     val tool = when (action) {
                         "craka:git" -> CrakaActivity.GIT
                         "craka:servers" -> CrakaActivity.SERVERS
@@ -201,6 +201,7 @@ fun HomeScreen(
                         "craka:crm" -> CrakaActivity.CRM
                         "craka:ai" -> CrakaActivity.AI
                         "craka:packs" -> CrakaActivity.PACK
+                        "craka:infra" -> CrakaActivity.INFRA
                         else -> CrakaActivity.AURA
                     }
                     state.closePull()
