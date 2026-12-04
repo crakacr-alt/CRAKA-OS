@@ -143,9 +143,9 @@ internal data class WorkspaceInstallation(val page: Int?, val quickPanel: String
 private val workspaceInstallLock = Mutex()
 
 private val olderComponents = mapOf(
-    WorkspaceComponent.Workbench to "18dbc31995f0d1e2a594859946231daceb87c9d6c25a43f9acb0360badc992de",
-    WorkspaceComponent.Clock to "c4edf0f0ae3b1ba8580261ef90c8f7f3f66cbc3c029fea26d6646e13cce34227",
-    WorkspaceComponent.Battery to "4cca20e920622318d5f947a8051b04c80eae1c7079c19660ac4cbb696c7edcab",
+    WorkspaceComponent.Workbench to "7fee105a8b94537f9806399038226c4e152d6899c46d1da072960601281a3153",
+    WorkspaceComponent.Clock to "eb1e9fab31b9524c9c9c5174364c9348e4d3f59f8c62d3156278cad97b86eb91",
+    WorkspaceComponent.Battery to "1e47b5611351abd7fd5fdc6319d7ba14ada62deb53141a8156d49957b79488b6",
 )
 
 private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
