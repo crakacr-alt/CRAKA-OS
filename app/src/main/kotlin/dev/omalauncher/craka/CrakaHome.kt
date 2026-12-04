@@ -39,7 +39,6 @@ import dev.omalauncher.ui.home.allApps
 import dev.omalauncher.ui.home.icons
 import dev.omalauncher.ui.home.open
 import dev.omalauncher.ui.settings.SettingsPage
-import dev.omalauncher.ui.settings.rememberLinuxInstall
 
 @Composable
 internal fun CrakaHome(
@@ -56,17 +55,7 @@ internal fun CrakaHome(
     val activeId by store.active.collectAsState()
     val selected = profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
     val linux by runtime.bootstrap.state.collectAsState()
-    val install = rememberLinuxInstall(runtime)
-    val installWorkspace = {
-        val memory = android.app.ActivityManager.MemoryInfo()
-        context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
-        val available = android.os.StatFs(context.filesDir.path).availableBytes
-        if (available < 7L * 1024 * 1024 * 1024 || memory.totalMem < 3500L * 1024 * 1024) {
-            android.widget.Toast.makeText(context, R.string.craka_min_ram, android.widget.Toast.LENGTH_LONG).show()
-        } else {
-            install(listOf("opencode"))
-        }
-    }
+    val installWorkspace = { CrakaActivity.open(context, CrakaActivity.SETUP) }
     val installMissing = linux == LinuxState.NotInstalled
     var drawer by rememberSaveable { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf("android") }
@@ -163,8 +152,9 @@ private fun SetupStrip(linux: LinuxState, installMissing: Boolean, install: () -
             if (installMissing) {
                 runtime.finishWelcome()
                 install()
+            } else {
+                install()
             }
-            runtime.openSettings(SettingsPage.Linux)
         }
     }
 }

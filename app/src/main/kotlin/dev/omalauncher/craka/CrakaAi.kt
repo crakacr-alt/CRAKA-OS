@@ -77,8 +77,10 @@ internal fun readModelSettings(context: Context): ModelSettings {
     return ModelSettings(model = if (legacy.isFile) LEGACY_MODEL_ID else DEFAULT_MODEL_ID)
 }
 
-internal suspend fun localAutomationPlan(runtime: Runtime, context: Context, instruction: String, request: String): String =
-    CoreInference.complete(runtime, context, readModelSettings(context), listOf(Message("system", instruction), Message("user", request)))
+internal suspend fun localAutomationPlan(
+    runtime: Runtime, context: Context, instruction: String, request: String, schema: JSONObject? = null,
+): String = CoreInference.complete(runtime, context, readModelSettings(context),
+    listOf(Message("system", instruction), Message("user", request)), schema = schema)
 
 @Composable
 internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false) {
@@ -106,6 +108,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var error by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableStateOf<Job?>(null) }
     var partial by remember { mutableStateOf("") }
+    var monitor by rememberSaveable { mutableStateOf(false) }
     var modelPanel by rememberSaveable { mutableStateOf(false) }
     fun selectModel(updated: ModelSettings) {
         prefs.edit().putString("local_model", updated.json().toString()).apply()
@@ -294,6 +297,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             Action(stringResource(R.string.craka_console_shell), enabled = !busy) { showWorkspace = true }
             Action(stringResource(R.string.craka_chat_settings), enabled = !busy) { adjust = true }
             Action(stringResource(R.string.assistant_models), enabled = !busy) { modelPanel = true }
+            Action(stringResource(R.string.assistant_monitor)) { monitor = true }
             Action(stringResource(R.string.craka_chatgpt)) {
                 if (prompt.isNotBlank()) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
@@ -311,6 +315,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             Action(stringResource(R.string.craka_codex)) { context.openWeb("https://chatgpt.com/codex") }
         }
     }
+
+    if (monitor) InferenceMonitor { monitor = false }
 
     if (modelPanel) Dialog(onDismissRequest = { modelPanel = false }) {
         SurfaceCard(Modifier.fillMaxWidth()) {

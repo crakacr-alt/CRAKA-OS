@@ -1,6 +1,8 @@
 package dev.omalauncher.craka
 
 import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,9 +28,12 @@ internal fun CoreModelPicker(runtime: Runtime, current: ModelSettings, select: (
     var revision by remember { mutableIntStateOf(0) }
     var progress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    val installed by produceState(emptySet(), revision, runtime.linuxRunning) {
-        value = withContext(Dispatchers.IO) { coreCatalog.filter { it.installed(runtime.proot) }.map { it.id }.toSet() }
+    val models by produceState(emptyList(), revision, runtime.linuxRunning) {
+        value = withContext(Dispatchers.IO) { CoreModels.all(context).map { it to it.installed(runtime.proot) } }
     }
+    var remove by remember { mutableStateOf<CoreModel?>(null) }
+    var endpoint by remember { mutableStateOf(if (current.onPhone) "" else current.endpoint) }
+    var remoteModels by remember { mutableStateOf<List<String>>(emptyList()) }
     fun launch(action: suspend () -> Unit) {
         if (job?.isActive == true) return
         message = null
@@ -46,16 +51,25 @@ internal fun CoreModelPicker(runtime: Runtime, current: ModelSettings, select: (
             }
         }
     }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: android.net.Uri? ->
+        if (uri != null) launch {
+            val model = CoreModels.import(context, runtime.proot, uri)
+            select(ModelSettings(CORE_LLAMA_ENDPOINT, model.id))
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CrakaText(stringResource(R.string.assistant_models), bold = true, size = 18)
         if (!runtime.linuxRunning) Action(stringResource(R.string.assistant_model_arch)) {
             runtime.openSettings(SettingsPage.Linux)
         }
-        for (model in coreCatalog) {
+        Action(stringResource(R.string.assistant_model_import), enabled = runtime.linuxRunning && job == null) {
+            importer.launch(arrayOf("application/octet-stream", "application/x-gguf", "*/*"))
+        }
+        for ((model, installed) in models) {
             val settings = ModelSettings(CORE_LLAMA_ENDPOINT, model.id)
             CrakaText(model.name + " · " + model.quant, bold = true, color = if (current == settings) Mint else Ink)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (model.id in installed) {
+                if (installed) {
                     Action(stringResource(R.string.assistant_model_select), enabled = job == null && current != settings) {
                         select(settings)
                     }
@@ -73,6 +87,24 @@ internal fun CoreModelPicker(runtime: Runtime, current: ModelSettings, select: (
                     }
                 }
             }
+            if (installed && model.id != LEGACY_MODEL_ID) {
+                Action(stringResource(if (remove == model) R.string.assistant_model_confirm_remove else R.string.assistant_memory_remove), enabled = job == null) {
+                    if (remove != model) remove = model else {
+                        remove = null
+                        launch {
+                            CoreModels.remove(context, runtime.proot, model)
+                            if (current == settings) select(ModelSettings())
+                        }
+                    }
+                }
+            }
+        }
+        Field(endpoint, { endpoint = it.take(300); remoteModels = emptyList() }, stringResource(R.string.craka_endpoint), Modifier.fillMaxWidth())
+        Action(stringResource(R.string.assistant_model_discover), enabled = job == null && endpoint.isNotBlank()) {
+            launch { remoteModels = CoreInference.discover(endpoint) }
+        }
+        remoteModels.take(16).forEach { id ->
+            Action(id) { select(ModelSettings(endpoint.trim().trimEnd('/'), id)) }
         }
         progress?.let { (received, total) ->
             CrakaText(Formatter.formatFileSize(context, received) + " / " + Formatter.formatFileSize(context, total), color = Mint)

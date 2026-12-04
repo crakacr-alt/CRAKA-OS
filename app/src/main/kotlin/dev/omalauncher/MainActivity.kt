@@ -17,6 +17,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaHome
+import dev.omalauncher.craka.LauncherRecovery
+import dev.omalauncher.craka.RecoveryHome
+import kotlinx.coroutines.delay
 import dev.omalauncher.craka.workspaceUri
 
 import kotlinx.coroutines.withTimeoutOrNull
@@ -59,6 +62,9 @@ class MainActivity : ComponentActivity() {
     private val state = LauncherState()
     private val imagePicker = ImagePicker(this) { runtime }
     private val asks = WidgetAsks(this)
+    private var recoveryMode = false
+    private var startupHealthy = false
+    private val recovery by lazy { LauncherRecovery(this) }
     private var owlVisible by mutableStateOf(true)
     private var switchGesture: Pair<Int, Int>? = null
     private var startTouch = FloatArray(4)
@@ -76,11 +82,27 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        recoveryMode = recovery.begin()
+        startupHealthy = false
+        if (recoveryMode) {
+            setContent {
+                RecoveryHome {
+                    recovery.select(false)
+                    recreate()
+                }
+            }
+            return
+        }
         applySystemBars(this, Palette.isLight)
         runtime.finishWelcome()
         runtime.start()
         state.onSettings = { page, homePage -> runtime.openSettings(page, homePage) }
         setContent {
+            LaunchedEffect(Unit) {
+                delay(3000)
+                recovery.healthy()
+                startupHealthy = true
+            }
             BackHandler(!owlVisible) { owlVisible = true }
             if (owlVisible) {
                 KeyIndicated {
@@ -205,6 +227,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         crakaVisible = true
+        if (recoveryMode) return
         runtime.launcherUpdates.check()
         away = false
         runtime.wm.focus(null)
@@ -236,6 +259,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (recoveryMode) return
         if (intent.action == Intent.ACTION_MAIN) owlVisible = true
         val nothingOpen =
             state.drawer.value == 0f && state.pulled == null && !state.homeMenuOpen && state.shared == null &&
@@ -255,6 +279,7 @@ class MainActivity : ComponentActivity() {
     // Lint flags super.dispatchKeyEvent: ComponentActivity marks its override @RestrictTo, but Activity's is public API.
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (recoveryMode) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) keyPressed(window.decorView)
         if (event.isMetaPressed && event.action == KeyEvent.ACTION_DOWN && shortcut(event.keyCode)) return true
         if (event.keyCode != KeyEvent.KEYCODE_BACK && runtime.terminals.active != null && runtime.keyboard.handle(event)) return true
@@ -266,6 +291,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (recoveryMode) return
         runtime.widgets.homeStarted()
         runtime.screenStarted()
         BrowserPages.started(true)
@@ -275,6 +301,8 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         crakaVisible = false
         super.onPause()
+        if (recoveryMode) return
+        if (!startupHealthy && (isFinishing || isChangingConfigurations)) recovery.healthy()
         runtime.keyboard.releaseHeld()
         if (runtime.keyboard.imagePicker === imagePicker) runtime.keyboard.imagePicker = null
         asks.paused(runtime)
@@ -282,6 +310,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        if (recoveryMode) return
         away = true
         state.closeNow()
         runtime.usage.settle()
@@ -302,6 +331,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     state.openPull(runtime.panelOf(runtime.gestures.swipeDown) ?: return false)
                 }
+            KeyEvent.KEYCODE_F8 -> startActivity(Intent(this, dev.omalauncher.craka.AssistantActivity::class.java))
             KeyEvent.KEYCODE_A -> state.promptRequest = PromptRequest.Type
             in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> state.requestedPage = keyCode - KeyEvent.KEYCODE_0
             else -> return false

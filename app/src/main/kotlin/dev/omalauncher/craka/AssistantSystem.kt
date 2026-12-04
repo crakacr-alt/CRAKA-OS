@@ -15,12 +15,15 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import android.view.KeyEvent
+import dev.omalauncher.MainActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Date
 import kotlin.math.roundToInt
 
-internal fun executeAssistantCommand(context: Context, runtime: Runtime, command: AssistantCommand): String {
+internal suspend fun executeAssistantCommand(context: Context, runtime: Runtime, command: AssistantCommand): String {
     fun start(action: String) = context.startActivity(Intent(action))
     fun result(id: Int, vararg args: Any) = context.getString(id, *args)
     return try {
@@ -33,6 +36,33 @@ internal fun executeAssistantCommand(context: Context, runtime: Runtime, command
             AssistantCommand.Page.Files -> runtime.openFiles()
             AssistantCommand.Page.Terminal -> runtime.terminal(null, result(R.string.craka_terminal))
             AssistantCommand.Page.Aura -> CrakaActivity.open(context, CrakaActivity.AURA)
+            AssistantCommand.Page.Browser -> context.startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER))
+            AssistantCommand.Page.System -> return result(R.string.craka_device_info, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE,
+                Formatter.formatFileSize(context, StatFs(context.filesDir.path).availableBytes), Formatter.formatFileSize(context, coreDevice(context).available))
+            AssistantCommand.Page.Workspace -> MainActivity.openWorkspace(context, null)
+            AssistantCommand.Info.Applications -> {
+                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val manager = context.packageManager
+                return manager.queryIntentActivities(launcher, 0).map { it.loadLabel(manager).toString() }
+                    .distinct().sorted().take(60).joinToString(", ")
+            }
+            is AssistantCommand.Note -> {
+                if (looksLikeSecret(command.text)) return result(R.string.assistant_memory_secret)
+                withContext(Dispatchers.IO) {
+                    CoreStore(context).use { it.saveNote(command.text.take(60).filterNot(Char::isISOControl), command.text) }
+                }
+            }
+            is AssistantCommand.Calculate -> {
+                val (lhs, op, rhs) = command
+                val number = when (op) {
+                    '+' -> lhs + rhs
+                    '-' -> lhs - rhs
+                    '*', '×' -> lhs * rhs
+                    '/', '÷' -> if (rhs == 0L) return result(R.string.assistant_divide_zero) else lhs.toDouble() / rhs
+                    else -> return result(R.string.assistant_unavailable)
+                }
+                return java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 10 }.format(number)
+            }
             AssistantCommand.Info.Time -> return DateFormat.getTimeFormat(context).format(Date())
             AssistantCommand.Info.Date -> return DateFormat.getLongDateFormat(context).format(Date())
             AssistantCommand.Info.Battery -> {
@@ -96,8 +126,9 @@ internal fun executeAssistantCommand(context: Context, runtime: Runtime, command
                     normalizeAssistantText(it.loadLabel(manager).toString()) == command.name
                 }.distinctBy { it.activityInfo.packageName }
                 val entry = matches.singleOrNull() ?: return result(R.string.assistant_app_missing, command.name)
-                val launch = manager.getLaunchIntentForPackage(entry.activityInfo.packageName)
-                    ?: return result(R.string.assistant_app_missing, command.name)
+                val pkg = entry.activityInfo.packageName
+                val launch = if (command.settings) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
+                    else manager.getLaunchIntentForPackage(pkg) ?: return result(R.string.assistant_app_missing, command.name)
                 context.startActivity(launch)
             }
             is AssistantCommand.Alarm -> {
@@ -113,6 +144,8 @@ internal fun executeAssistantCommand(context: Context, runtime: Runtime, command
             }
         }
         result(R.string.assistant_done)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (_: Exception) {
         result(R.string.assistant_unavailable)
     }

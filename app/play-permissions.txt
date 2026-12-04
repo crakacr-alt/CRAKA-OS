@@ -15,6 +15,7 @@ android.permission.READ_CALENDAR
 android.permission.READ_CONTACTS
 android.permission.RECORD_AUDIO
 android.permission.REQUEST_DELETE_PACKAGES
+android.permission.SYSTEM_ALERT_WINDOW
 android.permission.WRITE_SETTINGS
 com.android.alarm.permission.SET_ALARM
 io.craka.os.community.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

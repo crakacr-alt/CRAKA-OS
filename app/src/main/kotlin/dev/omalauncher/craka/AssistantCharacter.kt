@@ -45,21 +45,23 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
     if (maxOf(width, height) > 512) decoder.setTargetSampleSize(4)
 }
 
+internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
+    val file = characterFile(context, pose).takeIf { it.isFile } ?: characterFile(context, CharacterPose.Idle)
+    return runCatching {
+        val bytes = file.inputStream().use { it.readBoundedBytes(CharacterAssetLimit + 1) }
+        require(bytes.size <= CharacterAssetLimit)
+        if (animate) readCharacter(bytes)
+        else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
+            ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
+        ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
+    }.getOrNull()
+}
+
 @Composable
 internal fun CharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val image by produceState<android.graphics.drawable.Drawable?>(null, pose, revision, animate) {
-        value = withContext(Dispatchers.IO) {
-            val file = characterFile(context, pose).takeIf { it.isFile } ?: characterFile(context, CharacterPose.Idle)
-            runCatching {
-                val bytes = file.inputStream().use { it.readBoundedBytes(CharacterAssetLimit + 1) }
-                require(bytes.size <= CharacterAssetLimit)
-                if (animate) readCharacter(bytes)
-                else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
-                    ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
-                ) { decoder, _, _ -> decoder.setTargetSampleSize(2) })
-            }.getOrNull()
-        }
+        value = withContext(Dispatchers.IO) { assistantCharacterDrawable(context, pose, animate) }
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(image, lifecycle, animate) {
@@ -75,7 +77,7 @@ internal fun CharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, 
             animation?.stop()
         }
     }
-    if (image != null) AndroidView(
+    if (image == null) BuiltInCharacter(pose, animate, modifier) else AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         update = { it.setImageDrawable(image) }, modifier = modifier,
     )

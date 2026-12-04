@@ -106,6 +106,7 @@ internal object CoreInference {
         messages: List<Message>,
         maxTokens: Int = 1536,
         delta: ((String) -> Unit)? = null,
+        schema: JSONObject? = null,
     ): String {
         queue.update { it + 1 }
         try {
@@ -114,7 +115,7 @@ internal object CoreInference {
                 withContext(Dispatchers.IO) { validatePrivateModelEndpoint(endpoint) }
                 val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
                 try {
-                    completeOnEndpoint(settings, messages, secret, maxTokens, delta)
+                    completeOnEndpoint(settings, messages, secret, maxTokens, delta, schema)
                 } finally {
                     if (settings.onPhone) withContext(NonCancellable) { CorePhoneEngine.idle() }
                 }
@@ -125,13 +126,16 @@ internal object CoreInference {
     }
 
     private suspend fun completeOnEndpoint(
-        settings: ModelSettings, messages: List<Message>, token: String?, maxTokens: Int, delta: ((String) -> Unit)?,
+        settings: ModelSettings, messages: List<Message>, token: String?, maxTokens: Int, delta: ((String) -> Unit)?, schema: JSONObject?,
     ): String = exchange(URI(settings.endpoint + "/chat/completions")) { connection, job ->
         val start = SystemClock.elapsedRealtime()
         var first: Long? = null
         val body = JSONObject().put("model", settings.model)
             .put("stream", delta != null).put("max_tokens", maxTokens.coerceIn(1, 2600))
             .put("messages", JSONArray(messages.map(Message::json)))
+        if (settings.onPhone && schema != null) {
+            body.put("response_format", JSONObject().put("type", "json_schema").put("schema", schema))
+        }
         if (settings.onPhone) body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
         if (settings.onPhone && delta != null) body.put("stream_options", JSONObject().put("include_usage", true))
         connection.requestMethod = "POST"

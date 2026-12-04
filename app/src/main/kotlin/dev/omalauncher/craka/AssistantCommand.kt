@@ -3,15 +3,17 @@ package dev.omalauncher.craka
 import java.util.Locale
 
 internal sealed interface AssistantCommand {
-    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura }
-    enum class Info : AssistantCommand { Time, Date, Battery, Memory, Storage }
+    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura, Browser, System, Workspace }
+    enum class Info : AssistantCommand { Time, Date, Battery, Memory, Storage, Applications }
     enum class Media : AssistantCommand { Play, Pause, Next, Previous }
     data class Torch(val enabled: Boolean) : AssistantCommand
     data class Volume(val percent: Int) : AssistantCommand
     data class Brightness(val percent: Int) : AssistantCommand
-    data class OpenApp(val name: String) : AssistantCommand
+    data class OpenApp(val name: String, val settings: Boolean = false) : AssistantCommand
     data class Alarm(val hour: Int, val minute: Int) : AssistantCommand
     data class Timer(val seconds: Int) : AssistantCommand
+    data class Note(val text: String) : AssistantCommand
+    data class Calculate(val lhs: Long, val op: Char, val rhs: Long) : AssistantCommand
 }
 
 private val phrases = mapOf(
@@ -23,6 +25,10 @@ private val phrases = mapOf(
     AssistantCommand.Page.Files to setOf("открой файлы", "открой файловый менеджер", "open files", "open file manager"),
     AssistantCommand.Page.Terminal to setOf("открой терминал", "открой linux", "open terminal", "open linux"),
     AssistantCommand.Page.Aura to setOf("открой настройки стекла", "open glass settings", "open aura"),
+    AssistantCommand.Page.Browser to setOf("открой браузер", "open browser"),
+    AssistantCommand.Page.System to setOf("покажи состояние системы", "system status", "device status"),
+    AssistantCommand.Page.Workspace to setOf("открой рабочий стол", "open workspace"),
+    AssistantCommand.Info.Applications to setOf("покажи приложения", "установленные приложения", "show installed apps", "list apps"),
     AssistantCommand.Info.Time to setOf("сколько времени", "который час", "what time is it", "tell me the time"),
     AssistantCommand.Info.Date to setOf("какая сегодня дата", "какое сегодня число", "what is today's date", "what is the date"),
     AssistantCommand.Info.Battery to setOf("сколько заряда", "уровень заряда", "температура батареи", "battery level", "battery status", "battery temperature"),
@@ -39,8 +45,8 @@ private val phrases = mapOf(
 private val spaces = Regex("\\s+")
 private val percentCommand = Regex("(?:(?:установи |поставь |set )?)(громкость|яркость|volume|brightness)(?: на| to)? (\\d{1,3})(?:\\s*(?:%|процент(?:а|ов)?|percent))?")
 private val alarmCommand = Regex("(?:поставь будильник(?: на)?|set (?:an )?alarm(?: for)?) (\\d{1,2})[:. ](\\d{2})")
-private val timerCommand = Regex("(?:поставь таймер(?: на)?|запусти таймер(?: на)?|set (?:a )?timer(?: for)?) (\\d{1,4}) (секунд[ау]?|минут[ау]?|seconds?|minutes?)")
-private val exactApp = Regex("(?:открой приложение|запусти приложение|open app|launch app) ([\\p{L}\\p{N}][\\p{L}\\p{N} ._&+’-]{0,79})")
+private val timerCommand = Regex("(?:поставь таймер(?: на)?|запусти таймер(?: на)?|set (?:a )?timer(?: for)?) (\\d{1,4}) (секунд(?:а|у|ы)?|минут(?:а|у|ы)?|seconds?|minutes?)")
+private val exactApp = Regex("(?:открой приложение|запусти приложение|open app|launch app|открой настройки приложения|open app settings for) ([\\p{L}\\p{N}][\\p{L}\\p{N} ._&+’-]{0,79})")
 
 internal fun normalizeAssistantText(text: String): String = text.trim().lowercase(Locale.ROOT)
     .replace('ё', 'е').replace(spaces, " ").trimEnd('.', '!', '?')
@@ -65,7 +71,17 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
         val seconds = value.toInt() * if (unit.startsWith("мин") || unit.startsWith("min")) 60 else 1
         return seconds.takeIf { number -> number in 1..86400 }?.let(AssistantCommand::Timer)
     }
-    return exactApp.matchEntire(text)?.groupValues?.get(1)?.let(AssistantCommand::OpenApp)
+    exactApp.matchEntire(text)?.let {
+        return AssistantCommand.OpenApp(it.groupValues[1], text.startsWith("открой настройки приложения ") || text.startsWith("open app settings for "))
+    }
+    Regex("(?:сколько будет|посчитай|calculate|what is) ([-+]?\\d{1,9}) *([+*/×÷-]) *([-+]?\\d{1,9})")
+        .matchEntire(text)?.let {
+            val (left, operator, right) = it.destructured
+            return AssistantCommand.Calculate(left.toLong(), operator.single(), right.toLong())
+        }
+    Regex("^(?:запиши заметку|создай заметку|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
+        .matchEntire(input.trim())?.let { return AssistantCommand.Note(it.groupValues[1].trim()) }
+    return null
 }
 
 private val workspaceVerb = Regex("^(?:создай|сделай|добавь|подготовь|create|build|make|add) ")

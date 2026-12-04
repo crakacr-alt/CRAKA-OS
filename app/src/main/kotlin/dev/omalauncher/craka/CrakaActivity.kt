@@ -64,6 +64,7 @@ class CrakaActivity : ComponentActivity() {
             SSH -> R.string.craka_ssh
             FILES -> R.string.craka_sftp
             AI -> R.string.craka_ai
+            SETUP -> R.string.craka_setup
             NETWORK -> R.string.craka_network
             AURA -> R.string.craka_aura
             GIT -> R.string.craka_git
@@ -85,6 +86,7 @@ class CrakaActivity : ComponentActivity() {
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
                     AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty(), intent.getBooleanExtra(EXTRA_REVIEW, false))
+                    SETUP -> AssistantSetup(runtime)
                     NETWORK -> NetworkScreen()
                     AURA -> AuraStudio(runtime)
                     GIT -> GitWorkspace(runtime)
@@ -113,6 +115,7 @@ class CrakaActivity : ComponentActivity() {
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"
         internal const val AI = "ai"
+        internal const val SETUP = "setup"
         internal const val NETWORK = "network"
         internal const val AURA = "aura"
         internal const val GIT = "git"
@@ -152,10 +155,12 @@ private fun WorkspaceSettings(runtime: Runtime) {
         Action(stringResource(R.string.craka_add_tile), Modifier.fillMaxWidth()) { addCrakaTile(context) }
         Action(stringResource(R.string.craka_home_settings), Modifier.fillMaxWidth()) { showHomeSettings(context) }
         Action(stringResource(R.string.craka_owl_settings), Modifier.fillMaxWidth()) { runtime.openSettings() }
+        Action(stringResource(R.string.craka_setup_install), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SETUP) }
         Action(stringResource(R.string.craka_linux_setup), Modifier.fillMaxWidth()) { runtime.openSettings(SettingsPage.Linux) }
         Action(stringResource(R.string.craka_servers), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SERVERS) }
         Action(stringResource(R.string.craka_auto_infra), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.INFRA) }
         if (BuildConfig.APPLICATION_ID == "io.craka.os.community") CommunityUpdateCard(runtime)
+        Action(stringResource(R.string.assistant_safe_mode), Modifier.fillMaxWidth()) { LauncherRecovery.open(context) }
         Action(stringResource(R.string.assistant_title), Modifier.fillMaxWidth()) { context.startActivity(Intent(context, AssistantActivity::class.java)) }
     }
 }

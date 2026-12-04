@@ -10,6 +10,11 @@
 <full-backup-content>
     <exclude domain="file" path="arch" />
     <exclude domain="sharedpref" path="craka-personal.xml" />
+    <exclude domain="database" path="craka-core.db" />
+    <exclude domain="database" path="craka-core.db-journal" />
+    <exclude domain="database" path="craka-core.db-wal" />
+    <exclude domain="sharedpref" path="craka-recovery.xml" />
+    <exclude domain="sharedpref" path="craka-console.xml" />
     <exclude domain="file" path="tmp" />
     <exclude domain="file" path="xdg" />
     <exclude domain="file" path="sys" />
