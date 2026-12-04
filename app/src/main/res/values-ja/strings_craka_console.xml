@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">音声</string>
+    <string name="craka_console_stop_voice">停止</string>
+    <string name="craka_console_shell">ワークスペース</string>
+    <string name="craka_console_prompt">入力するか音声で伝えてください</string>
+    <string name="craka_console_phone_ready">端末内のモデル · Arch 実行中</string>
+    <string name="craka_console_phone_stopped">端末内のモデル · Arch を起動</string>
+    <string name="craka_console_lan">ローカルネットワークのモデル</string>
+    <string name="craka_console_empty">質問したり、プロジェクトエージェントを開いたり、作業画面を変更できます。</string>
+    <string name="craka_console_session">セッション %1$d</string>
+    <string name="craka_console_session_limit">別のセッションを開くには、先にひとつ閉じてください。</string>
+    <string name="craka_console_close_session">セッションを閉じる</string>
+    <string name="craka_console_shell_task">クイック操作パネルを指定</string>
+    <string name="craka_console_shell_hint">例：サーバー、SFTP、インフラのパネル。</string>
+    <string name="craka_console_shell_preview">プレビューを生成</string>
+    <string name="craka_console_shell_apply">パネルを適用</string>
+    <string name="craka_console_shell_undo">直前の変更を元に戻す</string>
+    <string name="craka_console_shell_applied">パネルを設置しました。作業画面で下にスワイプしてください。</string>
+    <string name="craka_console_shell_restored">直前の変更を取り消しました。</string>
+    <string name="craka_console_shell_invalid">レイアウトが無効です。必要なツールを列挙してください。</string>
+    <string name="craka_console_widget">ウィジェット</string>
+    <string name="craka_console_widget_applied">現在のページにウィジェットを追加しました。</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux 実行中</string>
+    <string name="craka_desk_stopped">Linux 停止中</string>
+    <string name="craka_desk_setup">Linux を設定</string>
+    <string name="craka_desk_projects">プロジェクト</string>
+    <string name="craka_desk_projects_hint">~/Projects のプロジェクトがここに表示されます。</string>
+    <string name="craka_desk_services">サーバーと接続</string>
+    <string name="craka_desk_docker">SSH 経由の Docker と仮想マシン</string>
+    <string name="craka_desk_agent_hint">ローカルチャット、音声入力、作業画面の変更</string>
+    <string name="craka_desk_open_console">AI コンソールを開く</string>
+    <string name="craka_desk_widgets">ウィジェット</string>
+    <string name="craka_desk_quick">アプリ検索・AI への質問</string>
+</resources>

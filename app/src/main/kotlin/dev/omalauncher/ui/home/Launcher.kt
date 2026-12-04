@@ -175,14 +175,22 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
         }
     }
     if (borealis != null) BorealisAmbient(borealis)
-    if (!state.faceShowing) SystemBarFrames()
+    val panelShown by remember(state) { derivedStateOf { state.drawer.value > 0.01f } }
+    val workspace = borealis != null && state.showWorkspace
+    if (workspace || !state.faceShowing) SystemBarFrames()
     val covered = remember(state) { { state.homeCovered || runtime.widgets.openScreen != null } }
     val backdrop = remember(runtime, state) { Backdrop({ runtime.themes.background }, { state.wallpaperOffset }) }
     CompositionLocalProvider(LocalHomeCovered provides covered, LocalBackdrop provides backdrop) {
-        HomeScreen(runtime, state, Modifier.fillMaxSize())
+        HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace })
+        if (workspace && !panelShown && !runtime.terminals.typing && state.pulled == null && runtime.widgets.openScreen == null) {
+            LinuxWorkspace(
+                runtime, state,
+                Modifier.safePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + PromptBarHeight + 20.dp)
+                    .homeSwipe(runtime, state),
+            )
+        }
     }
 
-    val panelShown by remember(state) { derivedStateOf { state.drawer.value > 0.01f } }
     val drawerOpen by remember(state) { derivedStateOf { state.drawer.value >= 1f } }
     LaunchedEffect(panelShown) { if (!panelShown) state.query = "" }
 
@@ -306,10 +314,10 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
                 Column(Modifier.graphicsLayer { if (!panelShown) translationX = state.barShift() * size.width }) {
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         // Compose's focus search doesn't go between the strip and home's tiles.
-                        if (borealis != null && !panelShown) {
+                        if (workspace && !panelShown) {
                             BorealisDock(runtime, state, Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked)
                                 .focusRequester(state.stripEntry).focusGroup())
-                        } else if (borealis == null && LauncherStyle.recentApps && !drawerOpen) {
+                        } else if (LauncherStyle.recentApps && !drawerOpen) {
                             RecentStrip(
                                 runtime,
                                 Modifier
@@ -321,16 +329,16 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
                                 home = state.homeEntry,
                             )
                         }
-                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked))
+                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked), localWorkspace = borealis != null)
                     }
                 }
             }
         }
     }
 
-    if (!panelShown && !state.faceShowing && !state.homeCovered && state.pulled == null &&
+    if (!panelShown && (borealis != null || !state.faceShowing) && !state.homeCovered && state.pulled == null &&
         !runtime.terminals.typing && runtime.widgets.openScreen == null) {
-        DesktopHeader(borealis != null, onTools)
+        DesktopHeader(borealis != null, workspace, { state.showWorkspace = !state.showWorkspace }, onTools)
     }
     HomeMenu(runtime, state)
     PulledPanel(runtime, state)
@@ -341,7 +349,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
 internal val DesktopHeaderSpace = 53.dp
 
 @Composable
-private fun BoxScope.DesktopHeader(borealis: Boolean, onTools: () -> Unit) {
+private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switchWorkspace: () -> Unit, onTools: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -355,9 +363,10 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, onTools: () -> Unit) {
     ) {
         Image(painterResource(R.drawable.ic_craka_app), contentDescription = null, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         CrakaText(
-            stringResource(if (borealis) R.string.craka_borealis_name else R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
+            stringResource(if (workspace) R.string.app_name else if (borealis) R.string.craka_borealis_name else R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
             color = Palette.foreground, size = 14, bold = true, maxLines = 1,
         )
+        if (borealis) HeaderAction(stringResource(if (workspace) R.string.craka_desk_widgets else R.string.craka_linux), BorealisMint, switchWorkspace)
         HeaderAction(stringResource(R.string.craka_aura_short), if (borealis) BorealisMint else Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
         HeaderAction(stringResource(R.string.craka_tools), Palette.foreground, onTools)
     }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Voix</string>
+    <string name="craka_console_stop_voice">Arrêter</string>
+    <string name="craka_console_shell">Bureau</string>
+    <string name="craka_console_prompt">Écris ou dicte ta demande</string>
+    <string name="craka_console_phone_ready">Modèle sur le téléphone · Arch actif</string>
+    <string name="craka_console_phone_stopped">Modèle sur le téléphone · Démarre Arch</string>
+    <string name="craka_console_lan">Modèle sur le réseau local</string>
+    <string name="craka_console_empty">Pose une question, lance l’agent de projet ou adapte le bureau.</string>
+    <string name="craka_console_session">Session %1$d</string>
+    <string name="craka_console_session_limit">Ferme une session avant d’en ouvrir une autre.</string>
+    <string name="craka_console_close_session">Fermer la session</string>
+    <string name="craka_console_shell_task">Décris ton panneau de raccourcis</string>
+    <string name="craka_console_shell_hint">Par exemple, un panneau Serveurs, SFTP et Infrastructure.</string>
+    <string name="craka_console_shell_preview">Générer un aperçu</string>
+    <string name="craka_console_shell_apply">Appliquer le panneau</string>
+    <string name="craka_console_shell_undo">Annuler le dernier changement</string>
+    <string name="craka_console_shell_applied">Panneau installé. Balaye le bureau vers le bas.</string>
+    <string name="craka_console_shell_restored">Dernier changement annulé.</string>
+    <string name="craka_console_shell_invalid">La disposition est invalide. Indique les outils souhaités.</string>
+    <string name="craka_console_widget">Widget</string>
+    <string name="craka_console_widget_applied">Widget ajouté à la page actuelle.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux est actif</string>
+    <string name="craka_desk_stopped">Linux est arrêté</string>
+    <string name="craka_desk_setup">Configurer Linux</string>
+    <string name="craka_desk_projects">Projets</string>
+    <string name="craka_desk_projects_hint">Retrouve ici les projets de ~/Projects.</string>
+    <string name="craka_desk_services">Serveurs et connexions</string>
+    <string name="craka_desk_docker">Docker et machines virtuelles via SSH</string>
+    <string name="craka_desk_agent_hint">Chat local, dictée et personnalisation du bureau</string>
+    <string name="craka_desk_open_console">Ouvrir la console IA</string>
+    <string name="craka_desk_widgets">Widgets</string>
+    <string name="craka_desk_quick">Cherche une app ou demande à l’IA</string>
+</resources>

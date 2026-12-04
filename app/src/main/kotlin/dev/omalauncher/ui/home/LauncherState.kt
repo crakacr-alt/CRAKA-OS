@@ -55,6 +55,8 @@ class LauncherState {
 
     var faceShowing by mutableStateOf(false)
 
+    var showWorkspace by mutableStateOf(true)
+
     var barShift by mutableStateOf<() -> Float>({ 0f })
 
     var statusBarAway by mutableStateOf(false)

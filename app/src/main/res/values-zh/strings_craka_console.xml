@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">语音</string>
+    <string name="craka_console_stop_voice">停止</string>
+    <string name="craka_console_shell">工作区</string>
+    <string name="craka_console_prompt">输入或口述需求</string>
+    <string name="craka_console_phone_ready">手机本地模型 · Arch 已运行</string>
+    <string name="craka_console_phone_stopped">手机本地模型 · 请启动 Arch</string>
+    <string name="craka_console_lan">局域网模型</string>
+    <string name="craka_console_empty">提问、打开项目代理，或调整工作区。</string>
+    <string name="craka_console_session">会话 %1$d</string>
+    <string name="craka_console_session_limit">请先关闭一个会话再新建。</string>
+    <string name="craka_console_close_session">关闭会话</string>
+    <string name="craka_console_shell_task">描述快捷面板</string>
+    <string name="craka_console_shell_hint">例如创建包含服务器、SFTP 和基础设施的面板。</string>
+    <string name="craka_console_shell_preview">生成预览</string>
+    <string name="craka_console_shell_apply">应用面板</string>
+    <string name="craka_console_shell_undo">撤销上次修改</string>
+    <string name="craka_console_shell_applied">面板已安装，在工作区向下滑动即可打开。</string>
+    <string name="craka_console_shell_restored">已撤销上次修改。</string>
+    <string name="craka_console_shell_invalid">布局无效，请列出需要的工具。</string>
+    <string name="craka_console_widget">小组件</string>
+    <string name="craka_console_widget_applied">已将小组件添加到当前页面。</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux 正在运行</string>
+    <string name="craka_desk_stopped">Linux 已停止</string>
+    <string name="craka_desk_setup">设置 Linux</string>
+    <string name="craka_desk_projects">项目</string>
+    <string name="craka_desk_projects_hint">此处显示 ~/Projects 中的项目。</string>
+    <string name="craka_desk_services">服务器和连接</string>
+    <string name="craka_desk_docker">通过 SSH 管理 Docker 和虚拟机</string>
+    <string name="craka_desk_agent_hint">本地聊天、语音输入和工作区设置</string>
+    <string name="craka_desk_open_console">打开 AI 控制台</string>
+    <string name="craka_desk_widgets">小组件</string>
+    <string name="craka_desk_quick">查找应用或询问 AI</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">الصوت</string>
+    <string name="craka_console_stop_voice">إيقاف</string>
+    <string name="craka_console_shell">مساحة العمل</string>
+    <string name="craka_console_prompt">اكتب طلبك أو أمْلِه</string>
+    <string name="craka_console_phone_ready">نموذج الهاتف · Arch يعمل</string>
+    <string name="craka_console_phone_stopped">نموذج الهاتف · شغّل Arch</string>
+    <string name="craka_console_lan">نموذج الشبكة المحلية</string>
+    <string name="craka_console_empty">اطرح سؤالًا أو افتح وكيل المشروع أو عدّل مساحة العمل.</string>
+    <string name="craka_console_session">الجلسة %1$d</string>
+    <string name="craka_console_session_limit">أغلق جلسة قبل فتح جلسة جديدة.</string>
+    <string name="craka_console_close_session">إغلاق الجلسة</string>
+    <string name="craka_console_shell_task">صف لوحة الإجراءات السريعة</string>
+    <string name="craka_console_shell_hint">مثلًا لوحة للخوادم وSFTP والبنية التحتية.</string>
+    <string name="craka_console_shell_preview">إنشاء معاينة</string>
+    <string name="craka_console_shell_apply">تطبيق اللوحة</string>
+    <string name="craka_console_shell_undo">التراجع عن آخر تعديل</string>
+    <string name="craka_console_shell_applied">ثُبّتت اللوحة. اسحب لأسفل في مساحة العمل.</string>
+    <string name="craka_console_shell_restored">تم التراجع عن آخر تعديل.</string>
+    <string name="craka_console_shell_invalid">التخطيط غير صالح. اذكر الأدوات المطلوبة.</string>
+    <string name="craka_console_widget">أداة مصغّرة</string>
+    <string name="craka_console_widget_applied">أضيفت الأداة إلى الصفحة الحالية.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux يعمل</string>
+    <string name="craka_desk_stopped">Linux متوقف</string>
+    <string name="craka_desk_setup">إعداد Linux</string>
+    <string name="craka_desk_projects">المشاريع</string>
+    <string name="craka_desk_projects_hint">تظهر هنا مشاريع ~/Projects.</string>
+    <string name="craka_desk_services">الخوادم والاتصالات</string>
+    <string name="craka_desk_docker">Docker والأجهزة الافتراضية عبر SSH</string>
+    <string name="craka_desk_agent_hint">دردشة محلية وإملاء وإعداد مساحة العمل</string>
+    <string name="craka_desk_open_console">فتح وحدة تحكم الذكاء الاصطناعي</string>
+    <string name="craka_desk_widgets">الأدوات المصغّرة</string>
+    <string name="craka_desk_quick">ابحث عن تطبيق أو اسأل الذكاء الاصطناعي</string>
+</resources>

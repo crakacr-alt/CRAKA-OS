@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.window.PopupPositionProvider
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.agentInvocation
 import kotlinx.coroutines.flow.collectLatest
@@ -105,6 +106,7 @@ internal fun PromptBar(
     runtime: Runtime,
     state: LauncherState,
     modifier: Modifier = Modifier,
+    localWorkspace: Boolean = false,
 ) {
     val context = LocalContext.current
     val speech = remember { Speech(context.applicationContext) }
@@ -130,6 +132,14 @@ internal fun PromptBar(
     fun send(prompt: String) {
         val p = prompt.trim()
         if (p.isEmpty()) return
+        if (localWorkspace) {
+            state.query = ""
+            state.closeNow()
+            focusManager.clearFocus()
+            keyboard?.hide()
+            CrakaActivity.open(context, CrakaActivity.AI, prompt = p)
+            return
+        }
         if (!linux) return offerLinux()
         val target = runtime.agents.default
         if (target == null) {
@@ -177,7 +187,7 @@ internal fun PromptBar(
         }
 
     fun talk(hold: Boolean) {
-        if (!linux) return offerLinux()
+        if (!linux && !localWorkspace) return offerLinux()
         if (context.hasPermission(Manifest.permission.RECORD_AUDIO)) {
             listen(hold)
         } else {
@@ -186,6 +196,7 @@ internal fun PromptBar(
     }
 
     fun tapMic() {
+        if (localWorkspace) return talk(hold = false)
         val talker = agent?.takeIf { linux && runtime.voice.opensFor(it) } ?: return talk(hold = false)
         runtime.voice.prefer(talker)
         runtime.openVoice()
@@ -262,7 +273,11 @@ internal fun PromptBar(
                     .padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AgentName(runtime, agentsOpen, onToggle = { agentsOpen = !agentsOpen }, onManage = ::manageAgents)
+                if (localWorkspace) {
+                    Box(Modifier.clickable { CrakaActivity.open(context, CrakaActivity.AI) }.padding(horizontal = 10.dp, vertical = 13.dp)) {
+                        BasicText(stringResource(R.string.craka_ai), style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small))
+                    }
+                } else AgentName(runtime, agentsOpen, onToggle = { agentsOpen = !agentsOpen }, onManage = ::manageAgents)
                 val shown = if (listening) speech.text else text
                 BasicTextField(
                     value = shown,
@@ -314,6 +329,7 @@ internal fun PromptBar(
                             val hint =
                                 when {
                                     listening -> stringResource(R.string.prompt_listening)
+                                    localWorkspace -> stringResource(R.string.craka_desk_quick)
                                     !linux || agent == null -> stringResource(R.string.prompt_hint_apps)
                                     else -> stringResource(R.string.prompt_hint_ask, agent.bin)
                                 }
@@ -331,7 +347,7 @@ internal fun PromptBar(
                 }
                 MicButton(
                     listening = listening,
-                    voice = opensVoice,
+                    voice = opensVoice && !localWorkspace,
                     onTap = { if (speech.listening) speech.stop() else tapMic() },
                     onHold = { talk(hold = true) },
                     onRelease = { if (speech.listening) speech.stop() },

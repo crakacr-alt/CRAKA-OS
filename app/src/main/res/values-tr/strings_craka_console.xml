@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Ses</string>
+    <string name="craka_console_stop_voice">Durdur</string>
+    <string name="craka_console_shell">Çalışma alanı</string>
+    <string name="craka_console_prompt">İsteğini yaz veya söyle</string>
+    <string name="craka_console_phone_ready">Telefondaki model · Arch çalışıyor</string>
+    <string name="craka_console_phone_stopped">Telefondaki model · Arch’ı başlat</string>
+    <string name="craka_console_lan">Yerel ağdaki model</string>
+    <string name="craka_console_empty">Soru sor, proje aracısını aç veya çalışma alanını düzenle.</string>
+    <string name="craka_console_session">Oturum %1$d</string>
+    <string name="craka_console_session_limit">Yeni bir oturum açmadan önce birini kapat.</string>
+    <string name="craka_console_close_session">Oturumu kapat</string>
+    <string name="craka_console_shell_task">Hızlı işlem panelini tarif et</string>
+    <string name="craka_console_shell_hint">Örneğin sunucu, SFTP ve altyapı paneli.</string>
+    <string name="craka_console_shell_preview">Önizleme oluştur</string>
+    <string name="craka_console_shell_apply">Paneli uygula</string>
+    <string name="craka_console_shell_undo">Son değişikliği geri al</string>
+    <string name="craka_console_shell_applied">Panel kuruldu. Çalışma alanında aşağı kaydır.</string>
+    <string name="craka_console_shell_restored">Son değişiklik geri alındı.</string>
+    <string name="craka_console_shell_invalid">Düzen geçersiz. İstediğin araçları listele.</string>
+    <string name="craka_console_widget">Widget</string>
+    <string name="craka_console_widget_applied">Widget geçerli sayfaya eklendi.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux çalışıyor</string>
+    <string name="craka_desk_stopped">Linux durdu</string>
+    <string name="craka_desk_setup">Linux’u kur</string>
+    <string name="craka_desk_projects">Projeler</string>
+    <string name="craka_desk_projects_hint">~/Projects içindeki projeler burada görünür.</string>
+    <string name="craka_desk_services">Sunucular ve bağlantılar</string>
+    <string name="craka_desk_docker">SSH üzerinden Docker ve sanal makineler</string>
+    <string name="craka_desk_agent_hint">Yerel sohbet, dikte ve çalışma alanı ayarları</string>
+    <string name="craka_desk_open_console">Yapay zekâ konsolunu aç</string>
+    <string name="craka_desk_widgets">Widget’lar</string>
+    <string name="craka_desk_quick">Uygulama bul veya yapay zekâya sor</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Голос</string>
+    <string name="craka_console_stop_voice">Стоп</string>
+    <string name="craka_console_shell">Робочий стіл</string>
+    <string name="craka_console_prompt">Напишіть або продиктуйте запит</string>
+    <string name="craka_console_phone_ready">Модель на телефоні · Arch запущено</string>
+    <string name="craka_console_phone_stopped">Модель на телефоні · Запустіть Arch</string>
+    <string name="craka_console_lan">Модель у локальній мережі</string>
+    <string name="craka_console_empty">Поставте запитання, відкрийте агента проєкту або налаштуйте стіл.</string>
+    <string name="craka_console_session">Сесія %1$d</string>
+    <string name="craka_console_session_limit">Закрийте одну сесію перед відкриттям нової.</string>
+    <string name="craka_console_close_session">Закрити сесію</string>
+    <string name="craka_console_shell_task">Опишіть панель швидких дій</string>
+    <string name="craka_console_shell_hint">Наприклад, панель із серверами, SFTP та інфраструктурою.</string>
+    <string name="craka_console_shell_preview">Створити попередній перегляд</string>
+    <string name="craka_console_shell_apply">Застосувати панель</string>
+    <string name="craka_console_shell_undo">Скасувати останню зміну</string>
+    <string name="craka_console_shell_applied">Панель встановлено. Проведіть униз на робочому столі.</string>
+    <string name="craka_console_shell_restored">Останню зміну скасовано.</string>
+    <string name="craka_console_shell_invalid">Некоректна розкладка. Перелічіть потрібні інструменти.</string>
+    <string name="craka_console_widget">Віджет</string>
+    <string name="craka_console_widget_applied">Віджет додано на поточну сторінку.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux запущено</string>
+    <string name="craka_desk_stopped">Linux зупинено</string>
+    <string name="craka_desk_setup">Налаштувати Linux</string>
+    <string name="craka_desk_projects">Проєкти</string>
+    <string name="craka_desk_projects_hint">Тут з’являються проєкти з ~/Projects.</string>
+    <string name="craka_desk_services">Сервери та з’єднання</string>
+    <string name="craka_desk_docker">Docker і віртуальні машини через SSH</string>
+    <string name="craka_desk_agent_hint">Локальний чат, диктування й налаштування робочого столу</string>
+    <string name="craka_desk_open_console">Відкрити консоль ШІ</string>
+    <string name="craka_desk_widgets">Віджети</string>
+    <string name="craka_desk_quick">Знайдіть застосунок або запитайте ШІ</string>
+</resources>

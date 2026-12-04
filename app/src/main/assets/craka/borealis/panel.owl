@@ -1,29 +1,48 @@
 panel "Borealis Control Centre" {
   meta { owl: 16; category: "system"; license: "MIT" }
   keyboard: false
-  opacity: 0.88
+  opacity: 0.94
+  source now = clock every 30s
+  source battery = android.battery every 60s
   strings {
-    en { title: "Control centre"; terminal: "Terminal"; servers: "Servers"; network: "Network"; packs: "Workspace packs"; theme: "Appearance" }
-    ru { title: "Центр управления"; terminal: "Терминал"; servers: "Серверы"; network: "Сеть"; packs: "Пакеты"; theme: "Оформление" }
+    en { title: "Control centre"; terminal: "Terminal"; servers: "Servers"; network: "Network"; packs: "Packages"; theme: "Appearance"; files: "Files"; infra: "Infrastructure" }
+    ru { title: "Центр управления"; terminal: "Терминал"; servers: "Серверы"; network: "Сеть"; packs: "Пакеты"; theme: "Оформление"; files: "Файлы"; infra: "Инфраструктура" }
   }
   let tools = [
-    {label: str.terminal, action: "craka:terminal"}, {label: str.servers, action: "craka:servers"},
-    {label: "SFTP", action: "craka:sftp"}, {label: str.network, action: "craka:network"},
-    {label: "CRM", action: "craka:crm"}, {label: "CRAKA AI", action: "craka:ai"},
-    {label: str.packs, action: "craka:packs"}, {label: str.theme, action: "craka:aura"}
+    {label: str.terminal, action: "craka:terminal", glyph: "›_", accent: "#ffb289"},
+    {label: str.files, action: "craka:files", glyph: "▣", accent: "#a8f0d8"},
+    {label: "Git", action: "craka:git", glyph: "⌘", accent: "#a8c5ff"},
+    {label: "CRAKA AI", action: "craka:ai", glyph: "✧", accent: "#cfbaff"},
+    {label: str.servers, action: "craka:servers", glyph: "≡", accent: "#a8f0d8"},
+    {label: "SFTP", action: "craka:sftp", glyph: "↗", accent: "#a8c5ff"},
+    {label: str.network, action: "craka:network", glyph: "⌁", accent: "#a8f0d8"},
+    {label: str.infra, action: "craka:infra", glyph: "▦", accent: "#ffb289"},
+    {label: "CRM", action: "craka:crm", glyph: "◇", accent: "#cfbaff"},
+    {label: str.packs, action: "craka:packs", glyph: "⊞", accent: "#a8c5ff"},
+    {label: str.theme, action: "craka:aura", glyph: "◉", accent: "#a8f0d8"}
   ]
   Column {
-    align: center; fill: width; padding: [16, 20]
+    align: center; fill: width; padding: [14, 14]
     Column {
-      width: min(screenWidth - 32, 500); gap: 13
-      Text { text: str.title; font: sans; fontSize: 22; bold: true; color: "#effbfb" }
+      width: min(screenWidth - 28, 700); gap: 9
+      Row {
+        fill: width; padding: [13, 9]; align: center; gap: 10; radius: 11; background: "#182930"
+        Column {
+          weight: 1; gap: 0
+          Text { text: str.title; font: sans; fontSize: 20; bold: true; color: "#effbfb"; maxLines: 1 }
+          Text { text: fmtTime(now, "EEE, d MMMM"); style: small; color: "#a5c7d5"; maxLines: 1 }
+        }
+        Text { text: fmtTime(now, "HH:mm"); color: "#a8f0d8"; bold: true; maxLines: 1 }
+        Text { text: fmtNum(battery.level ?? 0, 0) + "%"; color: "#a8f0d8"; style: small; maxLines: 1 }
+      }
       Grid {
-        columns: 2; gap: 8; fill: width
+        columns: screenWidth > 600 ? 4 : 2; gap: 7; fill: width
         for tool in tools key tool.action {
-          Box {
-            height: 43; fill: width; align: center; radius: 11; background: "#233b51"
+          Row {
+            height: 45; fill: width; align: center; radius: 8; padding: [8, 0]; gap: 6; background: "#263940"
             onTap: launcher(tool.action)
-            Text { text: tool.label; font: sans; align: center; style: small; bold: true; color: "#c5e7ee"; maxLines: 1 }
+            Text { text: tool.glyph; color: tool.accent; fontSize: 17; bold: true; maxLines: 1 }
+            Text { text: tool.label; weight: 1; font: sans; style: small; bold: true; color: "#eef8f7"; maxLines: 1 }
           }
         }
       }

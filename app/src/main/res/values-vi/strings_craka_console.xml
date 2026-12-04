@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Giọng nói</string>
+    <string name="craka_console_stop_voice">Dừng</string>
+    <string name="craka_console_shell">Không gian làm việc</string>
+    <string name="craka_console_prompt">Nhập hoặc đọc yêu cầu</string>
+    <string name="craka_console_phone_ready">Mô hình trên điện thoại · Arch đang chạy</string>
+    <string name="craka_console_phone_stopped">Mô hình trên điện thoại · Khởi động Arch</string>
+    <string name="craka_console_lan">Mô hình trên mạng nội bộ</string>
+    <string name="craka_console_empty">Hỏi, mở tác nhân dự án hoặc tùy chỉnh không gian làm việc.</string>
+    <string name="craka_console_session">Phiên %1$d</string>
+    <string name="craka_console_session_limit">Đóng một phiên trước khi mở phiên mới.</string>
+    <string name="craka_console_close_session">Đóng phiên</string>
+    <string name="craka_console_shell_task">Mô tả bảng thao tác nhanh</string>
+    <string name="craka_console_shell_hint">Ví dụ bảng máy chủ, SFTP và hạ tầng.</string>
+    <string name="craka_console_shell_preview">Tạo bản xem trước</string>
+    <string name="craka_console_shell_apply">Áp dụng bảng</string>
+    <string name="craka_console_shell_undo">Hoàn tác thay đổi cuối</string>
+    <string name="craka_console_shell_applied">Đã cài bảng. Vuốt xuống trên màn hình làm việc.</string>
+    <string name="craka_console_shell_restored">Đã hoàn tác thay đổi cuối.</string>
+    <string name="craka_console_shell_invalid">Bố cục không hợp lệ. Hãy liệt kê công cụ bạn muốn.</string>
+    <string name="craka_console_widget">Tiện ích</string>
+    <string name="craka_console_widget_applied">Đã thêm tiện ích vào trang hiện tại.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux đang chạy</string>
+    <string name="craka_desk_stopped">Linux đã dừng</string>
+    <string name="craka_desk_setup">Thiết lập Linux</string>
+    <string name="craka_desk_projects">Dự án</string>
+    <string name="craka_desk_projects_hint">Dự án từ ~/Projects xuất hiện ở đây.</string>
+    <string name="craka_desk_services">Máy chủ và kết nối</string>
+    <string name="craka_desk_docker">Docker và máy ảo qua SSH</string>
+    <string name="craka_desk_agent_hint">Trò chuyện cục bộ, nhập giọng nói và tùy chỉnh màn hình</string>
+    <string name="craka_desk_open_console">Mở bảng điều khiển AI</string>
+    <string name="craka_desk_widgets">Tiện ích</string>
+    <string name="craka_desk_quick">Tìm ứng dụng hoặc hỏi AI</string>
+</resources>

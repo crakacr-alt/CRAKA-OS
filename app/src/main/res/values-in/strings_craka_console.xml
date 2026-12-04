@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Suara</string>
+    <string name="craka_console_stop_voice">Hentikan</string>
+    <string name="craka_console_shell">Ruang kerja</string>
+    <string name="craka_console_prompt">Ketik atau diktekan permintaan</string>
+    <string name="craka_console_phone_ready">Model di ponsel · Arch aktif</string>
+    <string name="craka_console_phone_stopped">Model di ponsel · Jalankan Arch</string>
+    <string name="craka_console_lan">Model di jaringan lokal</string>
+    <string name="craka_console_empty">Ajukan pertanyaan, buka agen proyek, atau atur ruang kerja.</string>
+    <string name="craka_console_session">Sesi %1$d</string>
+    <string name="craka_console_session_limit">Tutup satu sesi sebelum membuka sesi baru.</string>
+    <string name="craka_console_close_session">Tutup sesi</string>
+    <string name="craka_console_shell_task">Jelaskan panel pintasan yang diinginkan</string>
+    <string name="craka_console_shell_hint">Misalnya panel server, SFTP, dan infrastruktur.</string>
+    <string name="craka_console_shell_preview">Buat pratinjau</string>
+    <string name="craka_console_shell_apply">Terapkan panel</string>
+    <string name="craka_console_shell_undo">Urungkan perubahan terakhir</string>
+    <string name="craka_console_shell_applied">Panel terpasang. Usap ke bawah di ruang kerja.</string>
+    <string name="craka_console_shell_restored">Perubahan terakhir dibatalkan.</string>
+    <string name="craka_console_shell_invalid">Tata letak tidak valid. Sebutkan alat yang diinginkan.</string>
+    <string name="craka_console_widget">Widget</string>
+    <string name="craka_console_widget_applied">Widget ditambahkan ke halaman ini.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux berjalan</string>
+    <string name="craka_desk_stopped">Linux berhenti</string>
+    <string name="craka_desk_setup">Siapkan Linux</string>
+    <string name="craka_desk_projects">Proyek</string>
+    <string name="craka_desk_projects_hint">Proyek dari ~/Projects tampil di sini.</string>
+    <string name="craka_desk_services">Server dan koneksi</string>
+    <string name="craka_desk_docker">Docker dan mesin virtual lewat SSH</string>
+    <string name="craka_desk_agent_hint">Obrolan lokal, dikte, dan pengaturan ruang kerja</string>
+    <string name="craka_desk_open_console">Buka konsol AI</string>
+    <string name="craka_desk_widgets">Widget</string>
+    <string name="craka_desk_quick">Cari aplikasi atau tanya AI</string>
+</resources>

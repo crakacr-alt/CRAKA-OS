@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Голос</string>
+    <string name="craka_console_stop_voice">Стоп</string>
+    <string name="craka_console_shell">Рабочий стол</string>
+    <string name="craka_console_prompt">Напишите запрос или продиктуйте его</string>
+    <string name="craka_console_phone_ready">Модель на телефоне · Arch запущен</string>
+    <string name="craka_console_phone_stopped">Модель на телефоне · Запустите Arch</string>
+    <string name="craka_console_lan">Модель в локальной сети</string>
+    <string name="craka_console_empty">Задайте вопрос, запустите агента проекта или настройте рабочий стол.</string>
+    <string name="craka_console_session">Сессия %1$d</string>
+    <string name="craka_console_session_limit">Закройте одну из сессий, чтобы создать новую.</string>
+    <string name="craka_console_close_session">Закрыть сессию</string>
+    <string name="craka_console_shell_task">Опишите панель быстрых действий</string>
+    <string name="craka_console_shell_hint">Например, «Сделай панель Администрирование с серверами, SFTP и инфраструктурой».</string>
+    <string name="craka_console_shell_preview">Подготовить панель</string>
+    <string name="craka_console_shell_apply">Применить</string>
+    <string name="craka_console_shell_undo">Отменить последнее изменение</string>
+    <string name="craka_console_shell_applied">Панель установлена. Откройте её свайпом вниз на рабочем столе.</string>
+    <string name="craka_console_shell_restored">Последнее изменение отменено.</string>
+    <string name="craka_console_shell_invalid">Модель вернула некорректную раскладку. Укажите нужные инструменты списком.</string>
+    <string name="craka_console_widget">Виджет</string>
+    <string name="craka_console_widget_applied">Виджет добавлен на текущую страницу виджетов.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux запущен</string>
+    <string name="craka_desk_stopped">Linux остановлен</string>
+    <string name="craka_desk_setup">Настройте среду Linux</string>
+    <string name="craka_desk_projects">Проекты</string>
+    <string name="craka_desk_projects_hint">Здесь появляются проекты из ~/Projects.</string>
+    <string name="craka_desk_services">Серверы и подключения</string>
+    <string name="craka_desk_docker">Docker и виртуальные машины по SSH</string>
+    <string name="craka_desk_agent_hint">Локальный чат, диктовка и настройка рабочего стола</string>
+    <string name="craka_desk_open_console">Открыть консоль AI</string>
+    <string name="craka_desk_widgets">Виджеты</string>
+    <string name="craka_desk_quick">Найти приложение или спросить AI</string>
+</resources>

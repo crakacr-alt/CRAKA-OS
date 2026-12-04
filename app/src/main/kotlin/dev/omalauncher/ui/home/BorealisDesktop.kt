@@ -6,6 +6,12 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -144,22 +150,53 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            for (item in DockItem.entries) {
-                DockButton(item, animate, Modifier.weight(1f)) {
+            DockButton(DockItem.Apps, animate, Modifier.width(48.dp)) { state.open() }
+            val pinned = runtime.widgets.shortcuts.items
+            val recent = if (pinned.isEmpty()) recentApps(runtime, 8) else emptyList()
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (shortcut in pinned) key(shortcut.key) {
+                    DockApp(runtime.shortcutLabel(shortcut), runtime.shortcutIcon(shortcut, false)) { runtime.open(shortcut) }
+                }
+                for (hit in recent) key(hit.key) {
+                    DockApp(hit.label, hit.icons(runtime).first) { hit.open(runtime) }
+                }
+                DockButton(DockItem.Terminal, animate, Modifier.width(55.dp)) {
+                    runtime.terminal(null, context.getString(R.string.craka_terminal))
+                }
+                DockButton(DockItem.Files, animate, Modifier.width(48.dp)) { runtime.openFiles() }
+            }
+            for (item in listOf(DockItem.Ai, DockItem.Panel)) {
+                DockButton(item, animate, Modifier.width(if (item == DockItem.Panel) 56.dp else 42.dp)) {
                     when (item) {
-                        DockItem.Apps -> state.open()
-                        DockItem.Terminal -> runtime.terminal(null, context.getString(R.string.craka_terminal))
-                        DockItem.Files -> runtime.openFiles()
                         DockItem.Ai -> CrakaActivity.open(context, CrakaActivity.AI)
                         DockItem.Panel -> {
                             val name = runtime.aura.appearance.borealisPanel
                             if (name != null && runtime.widgets.panelInstance(name) != null) state.openPull(name)
                             else CrakaActivity.open(context, CrakaActivity.PACK)
                         }
+                        else -> Unit
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DockApp(label: String, icon: ImageBitmap?, onClick: () -> Unit) {
+    Column(
+        Modifier.width(52.dp).height(45.dp).clip(RoundedCornerShape(10.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) Image(icon, null, Modifier.size(25.dp))
+        else CrakaText(label.take(2), color = BorealisMint, bold = true, maxLines = 1)
+        CrakaText(label, color = DockInk, size = 10, maxLines = 1)
     }
 }
 

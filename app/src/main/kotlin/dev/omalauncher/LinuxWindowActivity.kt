@@ -60,6 +60,7 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import dev.omalauncher.craka.Action
 import dev.omalauncher.craka.AuraSurface
 import dev.omalauncher.craka.CrakaActivity
+import dev.omalauncher.craka.ConsoleVoice
 import dev.omalauncher.craka.CrakaText
 import dev.omalauncher.craka.auraWallpaper
 import androidx.compose.ui.viewinterop.AndroidView
@@ -151,7 +152,10 @@ class LinuxWindowActivity : InstantActivity() {
         var sink by remember { mutableStateOf<KeyboardSink?>(null) }
         val density = LocalDensity.current
         val keyboard = (WindowInsets.imeAnimationTarget.getBottom(density) - WindowInsets.navigationBars.getBottom(density)).coerceAtLeast(0)
-        AuraWindowLayout(runtime, terminal.name) {
+        AuraWindowLayout(
+            runtime, terminal.name,
+            controls = { ConsoleVoice { text -> terminal.session?.paste(text) } },
+        ) {
             AndroidView(factory = { KeyboardSink(it, runtime.keyboard).also { v -> sink = v } }, modifier = Modifier.size(1.dp))
             Column(Modifier.fillMaxSize().padding(bottom = with(density) { keyboard.toDp() })) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -353,18 +357,19 @@ private fun AppWindow(
 private fun AuraWindowLayout(
     runtime: Runtime,
     title: String,
+    controls: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val context = LocalContext.current
     val appearance = runtime.aura.appearance
-    if (!appearance.enabled) {
+    if (!appearance.enabled && controls == null) {
         Box(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding()) { content() }
         return
     }
     val wallpaper = auraWallpaper(runtime)
     val shape = RoundedCornerShape(12.dp)
     Box(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding()) {
-        AuraSurface(appearance, wallpaper, Modifier.fillMaxSize(), tint = Palette.background, shade = .40f)
+        if (appearance.enabled) AuraSurface(appearance, wallpaper, Modifier.fillMaxSize(), tint = Palette.background, shade = .52f)
         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 5.dp),
@@ -372,6 +377,7 @@ private fun AuraWindowLayout(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CrakaText(title, Modifier.weight(1f), size = 14, bold = true, maxLines = 1)
+                controls?.invoke()
                 Action(stringResource(R.string.craka_aura_short)) { CrakaActivity.open(context, CrakaActivity.AURA) }
             }
             Box(Modifier.weight(1f).fillMaxWidth().clip(shape)) { content() }

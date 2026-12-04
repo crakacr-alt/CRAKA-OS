@@ -3,6 +3,10 @@ package dev.omalauncher.craka
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -57,7 +61,7 @@ internal data class ModelSettings(val endpoint: String = PHONE_ENDPOINT, val mod
     fun json() = JSONObject().put("endpoint", endpoint).put("model", model)
 }
 
-private data class Message(val role: String, val text: String) {
+internal data class Message(val role: String, val text: String) {
     fun json(): JSONObject = JSONObject().put("role", role).put("content", text)
 }
 
@@ -140,6 +144,7 @@ private fun complete(settings: ModelSettings, messages: List<Message>, token: St
         connection.connectTimeout = 8000
         connection.readTimeout = 150000
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+        connection.setRequestProperty("Connection", "close")
         token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
         val request = payload.toString().encodeToByteArray()
         connection.setFixedLengthStreamingMode(request.size)
@@ -204,7 +209,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var showProject by rememberSaveable { mutableStateOf(reviewTask) }
     var projectTask by rememberSaveable { mutableStateOf(if (reviewTask) initial else "") }
     var projectName by rememberSaveable { mutableStateOf("") }
-    var history by remember { mutableStateOf<List<Message>>(emptyList()) }
+    val console = remember { ConsoleSessions(context) }
+    var sessions by remember { mutableStateOf(console.read()) }
+    var active by rememberSaveable { mutableIntStateOf(console.active().takeIf { id -> sessions.any { it.id == id } } ?: sessions.first().id) }
+    var showWorkspace by rememberSaveable { mutableStateOf(false) }
+    var voiceStatus by remember { mutableStateOf<String?>(null) }
+    var voiceFailed by remember { mutableStateOf(false) }
+    val history = sessions.firstOrNull { it.id == active }?.messages.orEmpty()
+    fun updateHistory(messages: List<Message>, persist: Boolean = true) {
+        sessions = sessions.map { if (it.id == active) it.copy(messages = messages) else it }
+        if (persist) console.save(sessions, active)
+    }
     var busy by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -221,7 +236,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         }
         val turn = Message("user", input)
         val previous = history
-        history += turn
+        updateHistory(previous + turn, persist = false)
         prompt = ""
         busy = true
         error = null
@@ -237,11 +252,11 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                         complete(current, listOf(turn), token) to true
                     }
                 }
-                history = (if (reset) listOf(turn) else history.takeLast(40)) + Message("assistant", response)
+                updateHistory((if (reset) listOf(turn) else (previous + turn).takeLast(39)) + Message("assistant", response))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                history = previous
+                updateHistory(previous)
                 prompt = input
                 error = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
@@ -288,43 +303,100 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         }
     }
 
-    LaunchedEffect(history.size) { if (history.isNotEmpty()) scroll.scrollToItem(history.lastIndex) }
+    LaunchedEffect(active, history.size) { if (history.isNotEmpty()) scroll.scrollToItem(history.lastIndex) }
     LaunchedEffect(Unit) { if (!reviewTask && initial.isNotBlank()) send() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        CrakaText(settings.model, color = Violet, mono = true, maxLines = 1)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(stringResource(R.string.craka_chat_settings), Modifier.weight(1f), enabled = !busy) { adjust = true }
-            Action(stringResource(R.string.craka_new_chat), Modifier.weight(1f), enabled = !busy) { history = emptyList(); error = null }
-            Action(stringResource(R.string.craka_auto_open), Modifier.weight(1f), enabled = !busy) {
-                if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
-                showProject = true
+        Row(
+            Modifier.fillMaxWidth().background(ConsoleSurface).padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val status = when {
+                !settings.onPhone -> R.string.craka_console_lan
+                runtime.linuxRunning -> R.string.craka_console_phone_ready
+                else -> R.string.craka_console_phone_stopped
             }
+            CrakaText(stringResource(status), Modifier.weight(1f), color = Mint, mono = true, size = 11)
+            CrakaText(settings.model, Modifier.weight(.9f), color = Violet, mono = true, size = 11, maxLines = 1)
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = scroll, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (history.isEmpty()) item {
-                SurfaceCard(Modifier.fillMaxWidth()) {
-                    CrakaText(stringResource(R.string.craka_local_help), color = Muted)
-                    if (settings.onPhone && !runtime.linuxRunning) {
-                        Action(stringResource(R.string.craka_linux_setup)) { runtime.openSettings(SettingsPage.Linux) }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for ((index, session) in sessions.withIndex()) key(session.id) {
+                Action(
+                    session.title ?: stringResource(R.string.craka_console_session, index + 1),
+                    highlight = active == session.id, enabled = !busy,
+                ) {
+                    if (active != session.id) {
+                        active = session.id
+                        prompt = ""
+                        error = null
+                        console.save(sessions, active)
                     }
                 }
             }
-            items(history) { message ->
-                SurfaceCard(Modifier.fillMaxWidth()) {
+            Action(stringResource(R.string.craka_new_chat), enabled = !busy) {
+                if (sessions.size >= CONSOLE_SESSION_LIMIT) {
+                    error = context.getString(R.string.craka_console_session_limit)
+                } else {
+                    active = (sessions.maxOfOrNull { it.id } ?: 0) + 1
+                    sessions = sessions + ConsoleSession(active)
+                    prompt = ""
+                    error = null
+                    console.save(sessions, active)
+                }
+            }
+            if (sessions.size > 1) Action(stringResource(R.string.craka_console_close_session), enabled = !busy) {
+                sessions = sessions.filterNot { it.id == active }
+                active = sessions.last().id
+                prompt = ""
+                error = null
+                console.save(sessions, active)
+            }
+        }
+        ConsoleGrid(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(11.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                if (history.isEmpty()) item {
+                    CrakaText(stringResource(R.string.craka_console_empty), color = Muted, mono = true)
+                    if (settings.onPhone && !runtime.linuxRunning) {
+                        Spacer(Modifier.height(9.dp))
+                        Action(stringResource(R.string.craka_linux_setup)) { runtime.openSettings(SettingsPage.Linux) }
+                    }
+                }
+                items(history) { message ->
                     val me = message.role == "user"
-                    CrakaText(stringResource(if (me) R.string.craka_ai_me else R.string.craka_ai_reply), color = if (me) Blue else Violet, bold = true)
-                    CrakaText(message.text)
+                    val accent = if (me) Violet else Mint
+                    Row(Modifier.fillMaxWidth().background(ConsoleSurface)) {
+                        Spacer(Modifier.width(3.dp).height(32.dp).background(accent))
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CrakaText(stringResource(if (me) R.string.craka_ai_me else R.string.craka_ai_reply), color = accent, bold = true, mono = true, size = 12)
+                            SelectionContainer { CrakaText(message.text, mono = true) }
+                        }
+                    }
                 }
             }
         }
-        error?.let { CrakaText(it, color = Pink, maxLines = 3) }
-        if (busy) CrakaText(stringResource(R.string.craka_wait), color = Muted)
+        error?.let { CrakaText(it, color = Pink, mono = true, size = 12, maxLines = 3) }
+        if (busy) CrakaText(stringResource(R.string.craka_wait), color = Mint, mono = true)
+        voiceStatus?.let { CrakaText(it, color = if (voiceFailed) Pink else Mint, mono = true, size = 11, maxLines = 2) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field(prompt, { prompt = it }, stringResource(R.string.craka_ai_placeholder), Modifier.weight(1f), onSubmit = ::send)
+            ConsoleInput(prompt, { prompt = it }, stringResource(R.string.craka_console_prompt), Modifier.weight(1f), ::send)
+            ConsoleVoice(enabled = !busy, onStatus = { text, failed ->
+                voiceStatus = text
+                voiceFailed = failed
+            }) { heard ->
+                prompt = listOf(prompt, heard).filter(String::isNotBlank).joinToString(" ").take(MAX_AGENT_TASK)
+            }
             Action(stringResource(R.string.craka_send), highlight = true, enabled = !busy && prompt.isNotBlank(), onClick = ::send)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(stringResource(R.string.craka_chatgpt), Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Action(stringResource(R.string.craka_auto_open), enabled = !busy) {
+                if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
+                showProject = true
+            }
+            Action(stringResource(R.string.craka_console_shell), enabled = !busy) { showWorkspace = true }
+            Action(stringResource(R.string.craka_chat_settings), enabled = !busy) { adjust = true }
+            Action(stringResource(R.string.craka_chatgpt)) {
                 if (prompt.isNotBlank()) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
                         ClipData.newPlainText(context.getString(R.string.craka_chatgpt), prompt),
@@ -332,15 +404,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 }
                 context.openWeb("https://chatgpt.com/")
             }
-            Action(stringResource(R.string.craka_import_reply), Modifier.weight(1.25f), enabled = !busy) {
+            Action(stringResource(R.string.craka_import_reply), enabled = !busy) {
                 val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
                 if (clip != null && clip.itemCount > 0) {
-                    prompt = clip.getItemAt(0).text?.toString()?.take(16000).orEmpty().ifBlank { prompt }
+                    prompt = clip.getItemAt(0).text?.toString()?.take(MAX_AGENT_TASK).orEmpty().ifBlank { prompt }
                 }
             }
-            Action(stringResource(R.string.craka_codex), Modifier.weight(.85f)) { context.openWeb("https://chatgpt.com/codex") }
+            Action(stringResource(R.string.craka_codex)) { context.openWeb("https://chatgpt.com/codex") }
         }
     }
+
+    if (showWorkspace) ShellWorkspace(runtime, prompt) { showWorkspace = false }
 
     if (showProject) {
         ProjectAgentDialog(
@@ -369,7 +443,6 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                     } else {
                         prefs.edit().putString("local_model", updated.json().toString()).apply()
                         settings = updated
-                        history = emptyList()
                         error = null
                         adjust = false
                     }

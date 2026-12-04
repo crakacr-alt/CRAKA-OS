@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">sprache</string>
+    <string name="craka_console_stop_voice">stopp</string>
+    <string name="craka_console_shell">arbeitsfläche</string>
+    <string name="craka_console_prompt">schreib oder diktiere deine anfrage</string>
+    <string name="craka_console_phone_ready">modell auf dem handy · arch läuft</string>
+    <string name="craka_console_phone_stopped">modell auf dem handy · starte arch</string>
+    <string name="craka_console_lan">modell im lokalen netz</string>
+    <string name="craka_console_empty">frag etwas, öffne den projektagenten oder passe die arbeitsfläche an.</string>
+    <string name="craka_console_session">sitzung %1$d</string>
+    <string name="craka_console_session_limit">schließe zuerst eine sitzung.</string>
+    <string name="craka_console_close_session">sitzung schließen</string>
+    <string name="craka_console_shell_task">beschreib dein schnellmenü</string>
+    <string name="craka_console_shell_hint">zum beispiel ein menü für server, sftp und infrastruktur.</string>
+    <string name="craka_console_shell_preview">vorschau erzeugen</string>
+    <string name="craka_console_shell_apply">menü anwenden</string>
+    <string name="craka_console_shell_undo">letzte änderung rückgängig machen</string>
+    <string name="craka_console_shell_applied">menü installiert. wisch auf der arbeitsfläche nach unten.</string>
+    <string name="craka_console_shell_restored">letzte änderung rückgängig gemacht.</string>
+    <string name="craka_console_shell_invalid">das layout ist ungültig. liste die gewünschten werkzeuge auf.</string>
+    <string name="craka_console_widget">widget</string>
+    <string name="craka_console_widget_applied">widget zur aktuellen seite hinzugefügt.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">linux läuft</string>
+    <string name="craka_desk_stopped">linux angehalten</string>
+    <string name="craka_desk_setup">linux einrichten</string>
+    <string name="craka_desk_projects">projekte</string>
+    <string name="craka_desk_projects_hint">hier siehst du projekte aus ~/Projects.</string>
+    <string name="craka_desk_services">server und verbindungen</string>
+    <string name="craka_desk_docker">docker und vms über ssh</string>
+    <string name="craka_desk_agent_hint">lokaler chat, diktat und änderungen an der arbeitsfläche</string>
+    <string name="craka_desk_open_console">ki-konsole öffnen</string>
+    <string name="craka_desk_widgets">widgets</string>
+    <string name="craka_desk_quick">app suchen oder die ki fragen</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">Voice</string>
+    <string name="craka_console_stop_voice">Stop</string>
+    <string name="craka_console_shell">Workspace</string>
+    <string name="craka_console_prompt">Type a request or dictate it</string>
+    <string name="craka_console_phone_ready">Model on phone · Arch running</string>
+    <string name="craka_console_phone_stopped">Model on phone · Start Arch</string>
+    <string name="craka_console_lan">Local network model</string>
+    <string name="craka_console_empty">Ask a question, launch the project agent, or change the workspace.</string>
+    <string name="craka_console_session">Session %1$d</string>
+    <string name="craka_console_session_limit">Close a session before opening another.</string>
+    <string name="craka_console_close_session">Close session</string>
+    <string name="craka_console_shell_task">Describe your quick settings panel</string>
+    <string name="craka_console_shell_hint">For example, “Make an Operations panel with Servers, SFTP, and Infrastructure.”</string>
+    <string name="craka_console_shell_preview">Generate preview</string>
+    <string name="craka_console_shell_apply">Apply</string>
+    <string name="craka_console_shell_undo">Undo last change</string>
+    <string name="craka_console_shell_applied">Panel installed. Swipe down on the workspace to open it.</string>
+    <string name="craka_console_shell_restored">Last change undone.</string>
+    <string name="craka_console_shell_invalid">The model returned an invalid layout. Try listing the tools you want.</string>
+    <string name="craka_console_widget">Widget</string>
+    <string name="craka_console_widget_applied">Widget added to the current widget page.</string>
+    <string name="craka_desk_shell_mark" translatable="false">›_</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">Linux session running</string>
+    <string name="craka_desk_stopped">Linux session stopped</string>
+    <string name="craka_desk_setup">Set up the Linux environment</string>
+    <string name="craka_desk_projects">Projects</string>
+    <string name="craka_desk_projects_hint">Projects appear here from ~/Projects.</string>
+    <string name="craka_desk_services">Servers and connections</string>
+    <string name="craka_desk_docker">Docker and VMs over SSH</string>
+    <string name="craka_desk_agent_hint">Local chat, voice input, and workspace changes</string>
+    <string name="craka_desk_open_console">Open AI console</string>
+    <string name="craka_desk_widgets">Widgets</string>
+    <string name="craka_desk_quick">Find an app or ask AI</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_console_voice">صدا</string>
+    <string name="craka_console_stop_voice">توقف</string>
+    <string name="craka_console_shell">فضای کار</string>
+    <string name="craka_console_prompt">درخواست را بنویسید یا بگویید</string>
+    <string name="craka_console_phone_ready">مدل روی گوشی · Arch در حال اجرا</string>
+    <string name="craka_console_phone_stopped">مدل روی گوشی · Arch را اجرا کنید</string>
+    <string name="craka_console_lan">مدل شبکه محلی</string>
+    <string name="craka_console_empty">سؤال بپرسید، عامل پروژه را باز کنید یا فضای کار را تنظیم کنید.</string>
+    <string name="craka_console_session">جلسه %1$d</string>
+    <string name="craka_console_session_limit">پیش از باز کردن جلسه تازه، یک جلسه را ببندید.</string>
+    <string name="craka_console_close_session">بستن جلسه</string>
+    <string name="craka_console_shell_task">پنل میان‌بر را توصیف کنید</string>
+    <string name="craka_console_shell_hint">برای نمونه پنل سرورها، SFTP و زیرساخت.</string>
+    <string name="craka_console_shell_preview">ساخت پیش‌نمایش</string>
+    <string name="craka_console_shell_apply">اعمال پنل</string>
+    <string name="craka_console_shell_undo">بازگرداندن آخرین تغییر</string>
+    <string name="craka_console_shell_applied">پنل نصب شد. در فضای کار به پایین بکشید.</string>
+    <string name="craka_console_shell_restored">آخرین تغییر بازگردانده شد.</string>
+    <string name="craka_console_shell_invalid">چیدمان نامعتبر است. ابزارهای موردنیاز را فهرست کنید.</string>
+    <string name="craka_console_widget">ابزارک</string>
+    <string name="craka_console_widget_applied">ابزارک به صفحه کنونی اضافه شد.</string>
+    <string name="craka_desk_arch">Arch Linux ARM</string>
+    <string name="craka_desk_running">لینوکس در حال اجرا</string>
+    <string name="craka_desk_stopped">لینوکس متوقف است</string>
+    <string name="craka_desk_setup">راه‌اندازی لینوکس</string>
+    <string name="craka_desk_projects">پروژه‌ها</string>
+    <string name="craka_desk_projects_hint">پروژه‌های ~/Projects اینجا نمایش داده می‌شوند.</string>
+    <string name="craka_desk_services">سرورها و اتصال‌ها</string>
+    <string name="craka_desk_docker">Docker و ماشین‌های مجازی از طریق SSH</string>
+    <string name="craka_desk_agent_hint">گفت‌وگوی محلی، گفتار و تنظیم فضای کار</string>
+    <string name="craka_desk_open_console">باز کردن کنسول هوش مصنوعی</string>
+    <string name="craka_desk_widgets">ابزارک‌ها</string>
+    <string name="craka_desk_quick">برنامه بیابید یا از هوش مصنوعی بپرسید</string>
+</resources>
