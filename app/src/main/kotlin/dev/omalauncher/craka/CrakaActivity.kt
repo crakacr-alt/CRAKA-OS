@@ -1,0 +1,285 @@
+package dev.omalauncher.craka
+
+import android.app.ActivityManager
+import android.app.PendingIntent
+import android.app.StatusBarManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Build
+import android.os.Bundle
+import android.os.StatFs
+import android.provider.Settings
+import android.service.quicksettings.Tile
+import android.service.quicksettings.TileService
+import android.text.format.Formatter
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.omalauncher.App
+import dev.omalauncher.BuildConfig
+import dev.omalauncher.MainActivity
+import dev.omalauncher.R
+import dev.omalauncher.Runtime
+import dev.omalauncher.ui.settings.SettingsPage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.InetAddress
+import java.net.URI
+import java.security.cert.X509Certificate
+import javax.net.ssl.HttpsURLConnection
+
+class CrakaActivity : ComponentActivity() {
+    private val runtime get() = (application as App).runtime
+    private val tool get() = intent.getStringExtra(EXTRA_TOOL) ?: SETTINGS
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.rgb(11, 15, 25)
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.rgb(11, 15, 25)
+        runtime.start()
+        val store = ProfileStore.get(this)
+        val title = when (tool) {
+            SERVERS -> R.string.craka_servers
+            SSH -> R.string.craka_ssh
+            FILES -> R.string.craka_sftp
+            AI -> R.string.craka_ai
+            NETWORK -> R.string.craka_network
+            AURA -> R.string.craka_aura
+            GIT -> R.string.craka_git
+            PACK -> R.string.craka_pack
+            else -> R.string.craka_settings
+        }
+        setContent {
+            Column(
+                Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding().padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Action(stringResource(R.string.craka_close)) { onBackPressedDispatcher.onBackPressed() }
+                    CrakaText(stringResource(title), size = 22, bold = true, maxLines = 1)
+                }
+                when (tool) {
+                    SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
+                    SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
+                    FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
+                    AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
+                    NETWORK -> NetworkScreen()
+                    AURA -> AuraStudio(runtime)
+                    GIT -> GitWorkspace(runtime)
+                    PACK -> WorkspacePackScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
+                    else -> PersonalSettings(runtime)
+                }
+            }
+        }
+    }
+
+    override fun onPause() {
+        if (tool == SSH) {
+            runtime.keyboard.flush()
+            runtime.keyboard.target = null
+        }
+        super.onPause()
+    }
+
+    @Suppress("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        (tool == SSH && runtime.keyboard.target != null && runtime.keyboard.handle(event)) || super.dispatchKeyEvent(event)
+
+    companion object {
+        internal const val SERVERS = "servers"
+        internal const val SSH = "ssh"
+        internal const val FILES = "sftp"
+        internal const val CRM = "crm"
+        internal const val AI = "ai"
+        internal const val NETWORK = "network"
+        internal const val AURA = "aura"
+        internal const val GIT = "git"
+        internal const val PACK = "workspace_pack"
+        internal const val SETTINGS = "settings"
+        private const val EXTRA_TOOL = "craka.tool"
+        private const val EXTRA_MESSAGE = "craka.message"
+
+        internal fun open(context: Context, tool: String, prompt: String? = null) {
+            val target = if (tool == CRM) CrmActivity::class.java else CrakaActivity::class.java
+            context.startActivity(Intent(context, target).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt))
+        }
+    }
+}
+
+@Composable
+private fun PersonalSettings(runtime: Runtime) {
+    val context = LocalContext.current
+    val summary = remember {
+        val ram = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
+        context.getString(
+            R.string.craka_device_info,
+            Build.MODEL, Build.VERSION.RELEASE,
+            Formatter.formatFileSize(context, StatFs(context.filesDir.path).availableBytes),
+            Formatter.formatFileSize(context, ram.availMem),
+        )
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            CrakaText(stringResource(R.string.craka_test_info), bold = true, color = Mint)
+            CrakaText(summary, color = Muted)
+        }
+        Action(stringResource(R.string.craka_pack), Modifier.fillMaxWidth(), highlight = true) { CrakaActivity.open(context, CrakaActivity.PACK) }
+        Action(stringResource(R.string.craka_aura), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.AURA) }
+        Action(stringResource(R.string.craka_add_tile), Modifier.fillMaxWidth()) { addCrakaTile(context) }
+        Action(stringResource(R.string.craka_home_settings), Modifier.fillMaxWidth()) { showHomeSettings(context) }
+        Action(stringResource(R.string.craka_owl_settings), Modifier.fillMaxWidth()) { runtime.openSettings() }
+        Action(stringResource(R.string.craka_linux_setup), Modifier.fillMaxWidth()) { runtime.openSettings(SettingsPage.Linux) }
+        Action(stringResource(R.string.craka_servers), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SERVERS) }
+        Action(businessLabel(context), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.CRM) }
+    }
+}
+
+@Composable
+private fun NetworkScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var url by rememberSaveable { mutableStateOf(BuildConfig.CRAKA_SITE_URL) }
+    var result by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            CrakaText(stringResource(R.string.craka_audit), color = Blue, bold = true)
+            LabeledField(R.string.craka_url, url) { url = it }
+            Action(stringResource(R.string.craka_ask_network), highlight = true, enabled = !busy) {
+                val parsed = runCatching { URI(url.trim()) }.getOrNull()
+                if (parsed?.scheme != "https" || parsed.host == null || parsed.userInfo != null) {
+                    result = context.getString(R.string.craka_invalid_url)
+                    return@Action
+                }
+                busy = true
+                result = null
+                scope.launch {
+                    try {
+                        result = withContext(Dispatchers.IO) {
+                            val start = System.nanoTime()
+                            val connection = parsed.toURL().openConnection() as HttpsURLConnection
+                            try {
+                                connection.requestMethod = "HEAD"
+                                connection.connectTimeout = 8000
+                                connection.readTimeout = 8000
+                                connection.instanceFollowRedirects = false
+                                val status = connection.responseCode
+                                val duration = (System.nanoTime() - start) / 1000000
+                                val peers = connection.serverCertificates.firstOrNull() as? X509Certificate
+                                val addresses = InetAddress.getAllByName(parsed.host.removeSurrounding("[", "]"))
+                                    .mapNotNull { it.hostAddress }.distinct().joinToString(", ")
+                                buildList {
+                                    add(context.getString(R.string.craka_network_result, status, duration))
+                                    add(context.getString(R.string.craka_network_dns, addresses))
+                                    peers?.let { cert ->
+                                        val short = java.text.DateFormat.getDateTimeInstance().format(cert.notAfter)
+                                        add(context.getString(R.string.craka_network_valid, short))
+                                        add(sha256Fingerprint(cert.encoded))
+                                    }
+                                }.joinToString("\n")
+                            } finally {
+                                connection.disconnect()
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        result = e.localizedMessage.orEmpty().take(240)
+                    } finally {
+                        busy = false
+                    }
+                }
+            }
+            if (busy) CrakaText(stringResource(R.string.craka_wait), color = Muted)
+            result?.let { report ->
+                CrakaText(report, color = Mint, mono = true)
+                Action(stringResource(R.string.craka_copy)) {
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                        ClipData.newPlainText(context.getString(R.string.craka_audit), report),
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun showHomeSettings(context: Context) {
+    context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+internal fun openAndroidHome(context: Context) {
+    val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    @Suppress("DEPRECATION")
+    val candidates = context.packageManager.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
+        .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+        .filter { it.packageName != context.packageName && it.packageName != "dev.omalauncher" }
+    val target = candidates.firstOrNull { it.packageName == "com.sec.android.app.launcher" } ?: candidates.firstOrNull()
+    if (target != null && runCatching { context.startActivity(home.setComponent(target)) }.isSuccess) return
+    showHomeSettings(context)
+}
+
+private fun addCrakaTile(context: Context) {
+    if (Build.VERSION.SDK_INT >= 33) {
+        context.getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(context, DesktopTile::class.java),
+            context.getString(R.string.craka_tile),
+            android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_craka_tile),
+            context.mainExecutor,
+        ) {}
+    } else {
+        Toast.makeText(context, R.string.craka_tile_hint, Toast.LENGTH_LONG).show()
+    }
+}
+
+class DesktopTile : TileService() {
+    override fun onStartListening() {
+        qsTile?.apply {
+            state = Tile.STATE_INACTIVE
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        if (isLocked) unlockAndRun(::switchDesktop) else switchDesktop()
+    }
+
+    private fun switchDesktop() {
+        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(SWITCH_ANDROID, MainActivity.crakaVisible)
+            .setAction(SWITCH_ACTION)
+        if (Build.VERSION.SDK_INT >= 34) {
+            val launch = PendingIntent.getActivity(this, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            startActivityAndCollapse(launch)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    internal companion object {
+        const val SWITCH_ACTION = "io.craka.os.SWITCH_DESKTOP"
+        const val SWITCH_ANDROID = "craka.showAndroid"
+    }
+}

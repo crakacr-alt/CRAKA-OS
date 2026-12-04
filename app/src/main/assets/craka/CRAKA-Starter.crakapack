@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "engineering",
+  "title": "CRAKA Engineering",
+  "aura": {
+    "material": "liquid",
+    "strength": 76
+  },
+  "components": [
+    "workbench",
+    "battery",
+    "clock",
+    "notebook",
+    "quick-panel"
+  ],
+  "linux": [
+    "git",
+    "openssh",
+    "neovim",
+    "tmux",
+    "ripgrep",
+    "python",
+    "curl",
+    "bind",
+    "iproute2"
+  ]
+}

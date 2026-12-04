@@ -1,0 +1,24 @@
+app "CRAKA Notebook" {
+  meta { owl: 8; category: "productivity"; license: "MIT" }
+  title: "CRAKA Notebook"
+  state notes = [] persist
+  Column {
+    fill: true
+    gap: 10
+    padding: [14, 12]
+    Text { text: "Notes"; style: title; color: accent }
+    Input { placeholder: "Add a note…"; clear: true; onSubmit: notes = trim(value) == "" ? notes : ([trim(value).take(1000)] + notes).take(50) }
+    Column {
+      scroll: true
+      weight: 1
+      gap: 8
+      for note, i in notes {
+        Row {
+          gap: 12
+          Text { text: note; weight: 1 }
+          Text { text: "Remove"; style: small; color: accent; onTap: notes = notes.take(i) + notes.drop(i + 1) }
+        }
+      }
+    }
+  }
+}

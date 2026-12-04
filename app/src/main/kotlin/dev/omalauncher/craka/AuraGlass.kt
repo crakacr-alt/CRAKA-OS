@@ -1,0 +1,351 @@
+package dev.omalauncher.craka
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas as BitmapCanvas
+import android.graphics.ImageDecoder
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import android.os.PowerManager
+import android.net.Uri
+import androidx.annotation.RequiresApi
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import dev.omalauncher.R
+import dev.omalauncher.Runtime
+import dev.omalauncher.upgrade.writeAtomically
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+internal enum class AuraMaterial(val label: Int) {
+    Off(R.string.craka_aura_off),
+    Liquid(R.string.craka_aura_liquid),
+    Ice(R.string.craka_aura_ice),
+    Rain(R.string.craka_aura_rain),
+}
+
+internal data class AuraAppearance(
+    val material: AuraMaterial = AuraMaterial.Liquid,
+    val strength: Int = 70,
+    val reducedMotion: Boolean = false,
+) {
+    val enabled get() = material != AuraMaterial.Off
+    val terminalOpacity get() = if (enabled) .90f - strength * .004f else 1f
+}
+
+internal class AuraStore(context: Context) {
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("craka-aura", Context.MODE_PRIVATE)
+    private val file = File(app.filesDir, "craka-wallpaper.jpg")
+    var appearance by mutableStateOf(
+        AuraAppearance(
+            AuraMaterial.entries.firstOrNull { it.name == prefs.getString("material", null) } ?: AuraMaterial.Liquid,
+            prefs.getInt("strength", 70).coerceIn(0, 100),
+            prefs.getBoolean("reduced_motion", false),
+        ),
+    )
+        private set
+    var revision by mutableIntStateOf(0)
+        private set
+    val custom get() = file.isFile
+
+    fun update(next: AuraAppearance) {
+        appearance = next
+        prefs.edit().putString("material", next.material.name)
+            .putInt("strength", next.strength).putBoolean("reduced_motion", next.reducedMotion).apply()
+    }
+
+    suspend fun import(uri: Uri) {
+        withContext(Dispatchers.IO) {
+            val bitmap = decode(ImageDecoder.createSource(app.contentResolver, uri))
+            try {
+                val out = ByteArrayOutputStream()
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out))
+                writeAtomically(file, out.toByteArray())
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        revision++
+    }
+
+    suspend fun clear() {
+        withContext(Dispatchers.IO) { check(!file.exists() || file.delete()) }
+        revision++
+    }
+
+    suspend fun picture(themeFile: File?): Bitmap? = withContext(Dispatchers.IO) {
+        val sources = listOfNotNull(file.takeIf(File::isFile), themeFile?.takeIf(File::isFile))
+        sources.firstNotNullOfOrNull { source ->
+            runCatching { decode(ImageDecoder.createSource(source)) }.getOrNull()
+        }
+    }
+
+    private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val width = info.size.width
+        val height = info.size.height
+        val scale = minOf(1f, 1600f / max(width, height))
+        decoder.setTargetSize((width * scale).roundToInt().coerceAtLeast(1), (height * scale).roundToInt().coerceAtLeast(1))
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+}
+
+@Composable
+internal fun auraWallpaper(runtime: Runtime): Bitmap? {
+    val aura = runtime.aura
+    val themeFile = runtime.themes.background
+    val source by produceState<Bitmap?>(null, aura, aura.revision, themeFile) { value = aura.picture(themeFile) }
+    return source ?: runtime.themes.wallpaper?.asAndroidBitmap()
+}
+
+@Composable
+internal fun AuraSurface(
+    appearance: AuraAppearance,
+    wallpaper: Bitmap?,
+    modifier: Modifier = Modifier,
+    tint: Color = Backdrop,
+    shade: Float = .28f,
+    interactive: Boolean = false,
+) {
+    val photo = wallpaper ?: AuraSample.image
+    val ripple = remember { Animatable(1f) }
+    var center by remember { mutableStateOf(Offset.Zero) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    val canTouch = interactive && appearance.enabled && !appearance.reducedMotion
+    val touch = if (canTouch) Modifier.pointerInput(power) {
+        detectTapGestures { point ->
+            if (power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) return@detectTapGestures
+            center = Offset(point.x / size.width, point.y / size.height)
+            scope.launch {
+                ripple.snapTo(0f)
+                ripple.animateTo(1f, tween(650))
+            }
+        }
+    } else Modifier
+    Canvas(
+        modifier.then(touch).drawWithCache {
+            val bitmap = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            val scale = max(size.width / photo.width, size.height / photo.height)
+            bitmap.setLocalMatrix(Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((size.width - photo.width * scale) / 2f, (size.height - photo.height * scale) / 2f)
+            })
+            val original = ShaderBrush(bitmap)
+            val lens = if (Build.VERSION.SDK_INT >= 33 && appearance.enabled) AuraLens.create(bitmap) else null
+            onDrawBehind {
+                if (size.width < 1f || size.height < 1f) return@onDrawBehind
+                if (lens != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                    lens.update(size.width, size.height, appearance, center, if (canTouch) ripple.value else 1f)
+                    drawRect(lens.brush)
+                } else {
+                    drawRect(original)
+                }
+                if (shade > 0) drawRect(tint.copy(alpha = shade))
+            }
+        },
+    ) {}
+}
+
+@RequiresApi(33)
+private class AuraLens(private val shader: RuntimeShader) {
+    val brush = ShaderBrush(shader)
+
+    fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float) {
+        shader.setFloatUniform("extent", width, height)
+        shader.setFloatUniform("amount", appearance.strength / 100f)
+        shader.setFloatUniform("material", appearance.material.ordinal.toFloat())
+        shader.setFloatUniform("contact", touch.x, touch.y)
+        shader.setFloatUniform("phase", phase)
+    }
+
+    companion object {
+        fun create(input: BitmapShader): AuraLens? = runCatching {
+            AuraLens(RuntimeShader(OPTICS).apply { setInputShader("wallpaper", input) })
+        }.getOrNull()
+    }
+}
+
+private object AuraSample {
+    val image by lazy {
+        val width = 720
+        val height = 500
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = BitmapCanvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(
+            0f, 0f, width.toFloat(), height.toFloat(),
+            intArrayOf(0xff10152d.toInt(), 0xff244d77.toInt(), 0xff3e3467.toInt(), 0xff124759.toInt()),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.shader = null
+        paint.strokeWidth = 3f
+        for (x in -360..900 step 38) {
+            paint.color = 0xffa4daef.toInt()
+            paint.alpha = if (x % 3 == 0) 105 else 50
+            canvas.drawLine(x.toFloat(), height.toFloat(), x + 245f, 0f, paint)
+        }
+        for (y in 84..500 step 38) {
+            paint.color = 0x527fb9ef
+            canvas.drawLine(0f, y.toFloat(), width.toFloat(), y - 100f, paint)
+        }
+        bitmap
+    }
+}
+
+private const val OPTICS = """
+uniform shader wallpaper;
+uniform float2 extent;
+uniform float amount;
+uniform float material;
+uniform float2 contact;
+uniform float phase;
+
+float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+half4 main(float2 p) {
+    float2 uv = p / extent;
+    float2 n = uv * 2.0 - 1.0;
+    float edge = smoothstep(.50, 1.0, max(abs(n.x), abs(n.y)));
+    float2 ray = n * (7.0 + 26.0 * edge);
+    float frost = 0.0;
+    if (material == 2.0) {
+        float2 facets = float2(uv.x * 17.0 + uv.y * 6.0, uv.y * 19.0 - uv.x * 7.0);
+        float2 local = fract(facets) - .5;
+        float gain = hash(floor(facets)) * .7 + .3;
+        float nearEdge = smoothstep(.32, .50, max(abs(local.x), abs(local.y)));
+        ray += (floor(facets) + local * .4) * .17 + local * 17.0 * gain * (edge + .3);
+        frost = nearEdge * gain * edge;
+    }
+    if (material == 3.0) {
+        float2 grid = uv * float2(13.0, 10.0);
+        float2 cell = floor(grid);
+        float seed = hash(cell);
+        float2 lens = fract(grid) - float2(.28 + .42 * seed, .28 + .38 * hash(cell + 7.0));
+        float distance = length(lens * float2(1.0, .66));
+        float radius = .11 + .16 * seed;
+        float drop = 1.0 - smoothstep(radius * .58, radius, distance);
+        ray += 48.0 * lens * drop;
+        frost = drop * smoothstep(.02, .10, -lens.y) * .5;
+    }
+    float2 fromTouch = (uv - contact) * float2(extent.x / max(extent.y, 1.0), 1.0);
+    float dist = length(fromTouch);
+    float wave = exp(-24.0 * abs(dist - phase * .78)) * (1.0 - phase);
+    ray += fromTouch / max(dist, .01) * wave * 30.0;
+    float2 refracted = p - ray * amount * clamp(min(extent.x, extent.y) / 180.0, .32, 2.0);
+    float2 dispersion = ray * amount * .065;
+    half3 color = half3(wallpaper.eval(refracted + dispersion).r,
+                       wallpaper.eval(refracted).g,
+                       wallpaper.eval(refracted - dispersion).b);
+    half shine = half(amount * (pow(edge, 4.0) * .25 + frost * .25 + wave * .19));
+    return half4(color + half3(.53,.73,.92) * shine, 1.0);
+}
+"""
+
+@Composable
+internal fun AuraStudio(runtime: Runtime) {
+    val store = runtime.aura
+    val appearance = store.appearance
+    val picture = auraWallpaper(runtime)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var error by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun editImage(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = false
+        scope.launch {
+            try {
+                action()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = true
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) editImage { store.import(uri) }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(192.dp).clip(RoundedCornerShape(18.dp))) {
+            AuraSurface(appearance, picture, Modifier.fillMaxSize(), shade = .42f, interactive = true)
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                CrakaText(stringResource(R.string.craka_aura_preview), bold = true, size = 17)
+                CrakaText("craka@arch ~ $", color = Mint, mono = true)
+            }
+        }
+        for (row in AuraMaterial.entries.chunked(2)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                row.forEach { material ->
+                    Action(stringResource(material.label), Modifier.weight(1f), highlight = material == appearance.material) {
+                        store.update(appearance.copy(material = material))
+                    }
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT < 33) CrakaText(stringResource(R.string.craka_aura_fallback), color = Muted)
+        CrakaText(stringResource(R.string.craka_aura_strength, appearance.strength), bold = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Action(stringResource(R.string.craka_aura_less), Modifier.weight(1f), enabled = appearance.strength > 0) {
+                store.update(appearance.copy(strength = (appearance.strength - 10).coerceAtLeast(0)))
+            }
+            Action(stringResource(R.string.craka_aura_more), Modifier.weight(1f), enabled = appearance.strength < 100) {
+                store.update(appearance.copy(strength = (appearance.strength + 10).coerceAtMost(100)))
+            }
+        }
+        Action(
+            stringResource(if (appearance.reducedMotion) R.string.craka_aura_motion_off else R.string.craka_aura_motion_on),
+            Modifier.fillMaxWidth(), highlight = appearance.reducedMotion,
+        ) { store.update(appearance.copy(reducedMotion = !appearance.reducedMotion)) }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Action(stringResource(R.string.craka_aura_pick_photo), Modifier.weight(1f), enabled = !busy) { photo.launch("image/*") }
+            Action(stringResource(R.string.craka_aura_theme_photo), Modifier.weight(1f), enabled = !busy && store.custom) {
+                editImage { store.clear() }
+            }
+        }
+        if (error) CrakaText(context.getString(R.string.craka_aura_photo_error), color = Pink)
+    }
+}

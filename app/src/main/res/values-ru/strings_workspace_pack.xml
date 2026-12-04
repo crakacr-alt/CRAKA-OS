@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Пакеты рабочего стола</string>
+    <string name="craka_pack_intro">Установите рабочий стол, оформление AURA, виджеты, приложение и панель OWL. Перед установкой можно посмотреть состав.</string>
+    <string name="craka_pack_link">HTTPS-ссылка на .crakapack</string>
+    <string name="craka_pack_load">Открыть ссылку</string>
+    <string name="craka_pack_scan">Сканировать QR</string>
+    <string name="craka_pack_file">Выбрать файл или QR</string>
+    <string name="craka_pack_starter">Встроенный пакет Starter</string>
+    <string name="craka_pack_working">Выполняется…</string>
+    <string name="craka_pack_load_error">Не удалось прочитать пакет. Проверьте HTTPS-ссылку, QR-код или версию пакета.</string>
+    <string name="craka_pack_install_error">Не удалось установить рабочий стол. Проверьте свободное место и повторите.</string>
+    <string name="craka_pack_camera_error">Не удалось запустить камеру. Можно выбрать изображение с QR-кодом.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Установить рабочий стол</string>
+    <string name="craka_pack_done">Рабочий стол установлен</string>
+    <string name="craka_pack_open">Открыть рабочий стол OWL</string>
+    <string name="craka_pack_linux">Установить инструменты Linux</string>
+    <string name="craka_pack_linux_error">Не удалось установить Linux-пакеты. Проверьте сеть Arch Linux и повторите.</string>
+    <string name="craka_pack_linux_done">Инструменты Linux установлены</string>
+    <string name="craka_pack_panel_ready">Смахните вниз на рабочем столе OWL, чтобы открыть панель Quick Tools.</string>
+    <string name="craka_pack_panel_on">Панель по свайпу вниз · вкл</string>
+    <string name="craka_pack_panel_off">Панель по свайпу вниз · выкл</string>
+    <string name="craka_pack_workbench">Виджет · Workbench</string>
+    <string name="craka_pack_clock">Виджет · Часы</string>
+    <string name="craka_pack_battery">Виджет · Батарея</string>
+    <string name="craka_pack_notebook">Приложение OWL · Блокнот</string>
+    <string name="craka_pack_quick_tools">Панель OWL · Quick Tools</string>
+</resources>

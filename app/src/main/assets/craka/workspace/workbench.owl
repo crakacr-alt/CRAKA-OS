@@ -1,0 +1,16 @@
+widget "CRAKA Workbench" {
+  meta { owl: 4; category: "productivity"; license: "MIT" }
+  size: 6x3
+  minSize: 3x2
+  order: 1
+  Column {
+    gap: 7
+    Text { text: "CRAKA / ENGINEERING"; style: small; color: accent }
+    Text { text: "Workbench"; style: title }
+    Row {
+      gap: 12
+      Text { text: "▸ Terminal"; color: green; onTap: terminal("bash -l") }
+      Text { text: "Linux ↗"; color: accent; onTap: launcher("linux") }
+    }
+  }
+}
