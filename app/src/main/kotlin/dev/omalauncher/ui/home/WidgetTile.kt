@@ -1,6 +1,12 @@
 package dev.omalauncher.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import dev.omalauncher.craka.AuraSurface
+import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.Rounded
+import dev.omalauncher.craka.WorkspacePack
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import dev.omalauncher.widgets.WidgetEngine
@@ -67,17 +73,24 @@ internal fun WidgetTile(
     onInstallLinux: () -> Unit = {},
     keyboard: Float = 0f,
 ) {
+    val glass = LocalWorkspaceGlass.current?.takeIf { !spec.isFace && spec.file.name.startsWith(WorkspacePack.FILE_PREFIX) }
     val bare = spec.isFace && waitsForLinux == null && instance != null && needs.isEmpty()
     Box(
         modifier
             .then(
                 when {
+                    glass != null -> Modifier.clip(Rounded).border(
+                        if (focused) 2.dp else 1.dp,
+                        if (focused) Color(0xFFB8CEFF) else Color(0x806D87BA),
+                        Rounded,
+                    )
                     !bare -> Modifier.tile(focused)
                     focused -> Modifier.frame(LauncherStyle.focusWidth, LauncherStyle.focusBorder)
                     else -> Modifier
                 },
             ).pointerInput(spec) { detectTapGestures(onTap = { onTap() }) },
     ) {
+        if (glass != null) AuraSurface(glass.appearance, glass.wallpaper, Modifier.matchParentSize(), shade = .59f)
         if (waitsForLinux != null) {
             if (waitsForLinux != LinuxPhase.Checking && waitsForLinux != LinuxPhase.Installed) {
                 LinuxPlaceholder(spec.name, waitsForLinux, onInstallLinux)

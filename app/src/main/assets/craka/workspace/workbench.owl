@@ -1,16 +1,20 @@
 widget "CRAKA Workbench" {
-  meta { owl: 4; category: "productivity"; license: "MIT" }
+  meta { owl: 10; category: "productivity"; license: "MIT" }
   size: 6x3
   minSize: 3x2
   order: 1
   Column {
+    fill: true
     gap: 7
-    Text { text: "CRAKA / ENGINEERING"; style: small; color: accent }
-    Text { text: "Workbench"; style: title }
+    justify: center
+    padding: [11, 6]
+    Text { text: "CRAKA / ENGINEERING"; style: small; color: "#b8ceff"; maxLines: 1 }
+    Text { text: "Workbench"; style: title; color: "#f0f4ff"; maxLines: 1 }
     Row {
-      gap: 12
-      Text { text: "▸ Terminal"; color: green; onTap: terminal("bash -l") }
-      Text { text: "Linux ↗"; color: accent; onTap: launcher("linux") }
+      fill: width
+      gap: 8
+      Button { text: "Terminal"; color: "#9ce5d2"; weight: 1; onTap: terminal("bash -l") }
+      Button { text: "Linux"; color: "#b8ceff"; weight: 1; onTap: launcher("linux") }
     }
   }
 }

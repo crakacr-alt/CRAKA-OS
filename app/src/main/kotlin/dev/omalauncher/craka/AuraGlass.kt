@@ -122,6 +122,10 @@ internal class AuraStore(context: Context) {
     }
 }
 
+internal data class WorkspaceGlass(val appearance: AuraAppearance, val wallpaper: Bitmap?)
+
+internal val LocalWorkspaceGlass = androidx.compose.runtime.staticCompositionLocalOf<WorkspaceGlass?> { null }
+
 @Composable
 internal fun auraWallpaper(runtime: Runtime): Bitmap? {
     val aura = runtime.aura

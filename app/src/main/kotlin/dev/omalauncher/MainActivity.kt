@@ -26,6 +26,10 @@ import androidx.compose.runtime.setValue
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaHome
 import dev.omalauncher.craka.workspaceUri
+import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.WorkspaceGlass
+import dev.omalauncher.craka.auraWallpaper
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.omalauncher.craka.DesktopTile
 import dev.omalauncher.craka.openAndroidHome
@@ -90,7 +94,11 @@ class MainActivity : ComponentActivity() {
             BackHandler(owlVisible) { owlVisible = false }
             if (owlVisible) {
                 Box(Modifier.fillMaxSize()) {
-                    KeyIndicated { LauncherDirection { LauncherRoot(runtime, state) } }
+                    val appearance = runtime.aura.appearance
+                    val glass = if (appearance.enabled) WorkspaceGlass(appearance, auraWallpaper(runtime)) else null
+                    CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
+                        KeyIndicated { LauncherDirection { LauncherRoot(runtime, state) } }
+                    }
                     if (!state.homeCovered && !runtime.terminals.typing && runtime.widgets.openScreen == null) {
                         Action(
                             stringResource(R.string.craka_home),

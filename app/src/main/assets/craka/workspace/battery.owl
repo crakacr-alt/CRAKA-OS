@@ -1,0 +1,17 @@
+widget "CRAKA Battery" {
+  meta { owl: 10; category: "system"; license: "MIT" }
+  size: 3x3
+  minSize: 2x2
+  order: 3
+  source bat = android.battery every 60s
+  let chargeColor = bat.level < 20 ? "#ffadb3" : "#9ce5d2"
+  Column {
+    fill: true
+    gap: 6
+    align: center
+    justify: center
+    Text { text: "Battery"; style: small; color: "#b8ceff"; maxLines: 1 }
+    Text { text: str(bat.level) + "%"; style: title; color: chargeColor; maxLines: 1 }
+    Progress { value: bat.level; color: chargeColor; track: "#29364b"; width: 56; height: 4 }
+  }
+}

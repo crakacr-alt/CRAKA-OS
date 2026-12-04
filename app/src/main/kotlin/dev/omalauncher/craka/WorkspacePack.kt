@@ -30,12 +30,13 @@ import java.io.File
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 
 internal enum class WorkspaceComponent(val key: String, val label: Int, val asset: String, val kind: OwlKind) {
     Workbench("workbench", R.string.craka_pack_workbench, "craka/workspace/workbench.owl", OwlKind.Widget),
     Clock("clock", R.string.craka_pack_clock, "craka/workspace/clock.owl", OwlKind.Widget),
-    Battery("battery", R.string.craka_pack_battery, "widgets/examples/40-battery.owl", OwlKind.Widget),
+    Battery("battery", R.string.craka_pack_battery, "craka/workspace/battery.owl", OwlKind.Widget),
     Notebook("notebook", R.string.craka_pack_notebook, "craka/workspace/notebook.owl", OwlKind.App),
     QuickPanel("quick-panel", R.string.craka_pack_quick_tools, "craka/workspace/quick-panel.owl", OwlKind.Panel),
 }
@@ -48,9 +49,10 @@ internal data class WorkspacePack(
     val components: List<WorkspaceComponent>,
     val linux: List<String>,
 ) {
-    fun filename(component: WorkspaceComponent) = "craka-pack-" + id + "-" + component.key + ".owl"
+    fun filename(component: WorkspaceComponent) = FILE_PREFIX + id + "-" + component.key + ".owl"
 
     companion object {
+        const val FILE_PREFIX = "craka-pack-"
         const val STARTER = "craka/CRAKA-Starter.crakapack"
         const val MAX_BYTES = 16_384
         private val PACKAGES = setOf("git", "openssh", "neovim", "tmux", "ripgrep", "python", "curl", "bind", "iproute2")
@@ -140,6 +142,22 @@ internal data class WorkspaceInstallation(val page: Int?, val quickPanel: String
 
 private val workspaceInstallLock = Mutex()
 
+private val olderComponents = mapOf(
+    WorkspaceComponent.Workbench to "18dbc31995f0d1e2a594859946231daceb87c9d6c25a43f9acb0360badc992de",
+    WorkspaceComponent.Clock to "c4edf0f0ae3b1ba8580261ef90c8f7f3f66cbc3c029fea26d6646e13cce34227",
+    WorkspaceComponent.Battery to "4cca20e920622318d5f947a8051b04c80eae1c7079c19660ac4cbb696c7edcab",
+)
+
+private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
+    val expected = olderComponents[component] ?: return null
+    if (file.length() !in 1..16_384) return null
+    val current = file.inputStream().use { it.readBoundedBytes(16_385) }
+    val normalized = current.decodeToString().replace("\r\n", "\n").encodeToByteArray()
+    val hash = MessageDigest.getInstance("SHA-256").digest(normalized)
+        .joinToString("") { "%02x".format(it) }
+    return current.takeIf { hash == expected }
+}
+
 internal suspend fun installWorkspacePack(
     context: Context,
     runtime: Runtime,
@@ -163,11 +181,16 @@ internal suspend fun installWorkspacePack(
     withContext(NonCancellable) {
         withContext(Dispatchers.IO) {
             val created = mutableListOf<File>()
+            val originals = mutableMapOf<File, ByteArray>()
             try {
                 for ((component, bytes) in componentData) {
                     val file = File(engine.dir, pack.filename(component))
                     if (Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                         check(Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS))
+                        oldStock(file, component)?.let { original ->
+                            writeAtomically(file, bytes)
+                            originals[file] = original
+                        }
                     } else {
                         writeAtomically(file, bytes)
                         created.add(file)
@@ -175,6 +198,7 @@ internal suspend fun installWorkspacePack(
                 }
             } catch (e: Exception) {
                 created.forEach { it.delete() }
+                originals.forEach { (file, original) -> writeAtomically(file, original) }
                 throw e
             }
         }
