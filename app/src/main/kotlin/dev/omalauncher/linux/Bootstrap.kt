@@ -179,8 +179,12 @@ class Bootstrap(
             },
             Step("keymap-1", Stage.Packages, R.string.linux_step_keymap, network = false, isDone = { proot.keymap.exists() }) { compileKeymap() },
             Step("cliamp-$CLIAMP_VERSION", Stage.Packages, R.string.linux_step_cliamp, network = true) { installCliamp() },
-            Step("craka-model-1", Stage.Agents, R.string.craka_ai_install, network = true, optional = true,
-                isDone = { File(proot.home, ".local/share/craka-ai/model-1.ready").isFile },
+            Step("craka-model-2", Stage.Agents, R.string.craka_ai_install, network = true, optional = true,
+                isDone = {
+                    val models = File(proot.home, ".local/share/craka-ai")
+                    File(models, "llama-b12969/llama-server").isFile &&
+                        (File(models, "model-1.ready").isFile || File(models, "qwen3.5-0.8b.gguf").length() == 563036064L)
+                },
             ) {
                 val path = File(proot.home, ".local/share/craka-ai/install-local-model.sh")
                 check(path.parentFile!!.isDirectory || path.parentFile!!.mkdirs())

@@ -1,8 +1,8 @@
 # CRAKA OS
 
-CRAKA OS is a mobile engineering workspace for ARM64 Android, with Arch Linux ARM, AURA Glass for the terminal and Wayland windows, SSH/SFTP, Git, CRM and local AI.
+CRAKA OS is a mobile engineering workspace for ARM64 Android, with Arch Linux ARM, AURA Glass for the terminal and Wayland windows, SSH/SFTP, Git, local AI and CRAKA Assistant.
 
-[Download the Community APK](https://github.com/crakacr-alt/CRAKA-OS/releases/latest) · [Borealis theme and QR](docs/CRAKA_BOREALIS.md) · [Install the Starter workspace by QR](docs/CRAKA_WORKSPACE_PACK.md) · [Community documentation in Russian](docs/CRAKA_COMMUNITY.md) · [AURA rendering](docs/CRAKA_AURA.md) · [Project and infrastructure automation](docs/CRAKA_AUTOMATION.md) · [Test results](docs/CRAKA_TEST_RESULTS.md)
+[Download the Community APK](https://github.com/crakacr-alt/CRAKA-OS/releases/latest) · [Borealis theme and QR](docs/CRAKA_BOREALIS.md) · [Install the Starter workspace by QR](docs/CRAKA_WORKSPACE_PACK.md) · [Community documentation in Russian](docs/CRAKA_COMMUNITY.md) · [AURA rendering](docs/CRAKA_AURA.md) · [Project and infrastructure automation](docs/CRAKA_AUTOMATION.md) · [CRAKA Assistant](docs/CRAKA_ASSISTANT.md) · [Test results](docs/CRAKA_TEST_RESULTS.md)
 
 The project retains Omalauncher's MIT license and its native Linux, Wayland and OWL implementation. The upstream README follows.
 

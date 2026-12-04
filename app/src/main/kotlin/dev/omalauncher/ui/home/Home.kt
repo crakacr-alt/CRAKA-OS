@@ -192,13 +192,16 @@ fun HomeScreen(
                     state.closePull()
                     runtime.terminal(null, context.getString(R.string.craka_terminal))
                 }
-                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:crm", "craka:ai", "craka:packs", "craka:infra", "craka:aura" -> {
+                "craka:assistant", "craka:crm" -> {
+                    state.closePull()
+                    context.startActivity(android.content.Intent(context, dev.omalauncher.craka.AssistantActivity::class.java))
+                }
+                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:ai", "craka:packs", "craka:infra", "craka:aura" -> {
                     val tool = when (action) {
                         "craka:git" -> CrakaActivity.GIT
                         "craka:servers" -> CrakaActivity.SERVERS
                         "craka:sftp" -> CrakaActivity.FILES
                         "craka:network" -> CrakaActivity.NETWORK
-                        "craka:crm" -> CrakaActivity.CRM
                         "craka:ai" -> CrakaActivity.AI
                         "craka:packs" -> CrakaActivity.PACK
                         "craka:infra" -> CrakaActivity.INFRA

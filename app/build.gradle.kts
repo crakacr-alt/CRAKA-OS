@@ -17,18 +17,6 @@ val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }
 val prootNdk = rootProject.file("scripts/fetch-proot.sh").readLines().first { it.startsWith("NDK_VERSION=") }.substringAfter('=')
 
 val sherpaAar = file("libs/sherpa-onnx.aar")
-val personalDefaults = Properties().apply {
-    if (providers.gradleProperty("craka.community").orNull != "true") {
-        rootProject.file("craka-personal.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use(::load)
-    }
-}
-val isPersonal = personalDefaults.getProperty("personal") == "true"
-
-fun configString(name: String): String {
-    val value = personalDefaults.getProperty(name, "")
-    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
-}
-
 val bundledNative = providers.gradleProperty("craka.prebuiltNative").orNull == "true"
 
 extensions.configure<ApplicationExtension> {
@@ -39,15 +27,11 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = if (isPersonal) "io.craka.os" else "io.craka.os.community"
+        applicationId = "io.craka.os.community"
         minSdk = 29
         targetSdk = 37
-        versionCode = 8
-        versionName = if (isPersonal) "0.5.0-personal" else "0.5.0-community"
-        buildConfigField("boolean", "CRAKA_PERSONAL", isPersonal.toString())
-        listOf("SITE_URL", "CRM_URL", "SITE_PROFILE_ID", "CRM_PROFILE_ID", "BUSINESS_EN", "BUSINESS_RU", "LEGACY_SLOT").forEach {
-            buildConfigField("String", "CRAKA_$it", configString(it))
-        }
+        versionCode = 9
+        versionName = "0.6.0-community"
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -101,11 +85,6 @@ extensions.configure<ApplicationExtension> {
     buildTypes {
         // en-XA and ar-XB: text that stays plain English or left-to-right there isn't in res/ yet.
         debug { isPseudoLocalesEnabled = true }
-        create("personal") {
-            initWith(getByName("release"))
-            isMinifyEnabled = false
-            isDebuggable = false
-        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-sherpa.pro", "proguard-reproducible.pro")

@@ -205,6 +205,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         crakaVisible = true
+        runtime.launcherUpdates.check()
         away = false
         runtime.wm.focus(null)
         runtime.keyboard.imagePicker = imagePicker

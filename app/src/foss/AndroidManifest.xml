@@ -5,6 +5,7 @@
          allows the call log only to the default phone app, so the Play build doesn't have it and keeps the phone's calls
          from the phone app's call notifications instead, as it does WhatsApp's (VoipCalls). -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- calls("delete"): a call swiped out of a phone app's list leaves the call log; asked for at the first one. -->
     <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <!-- Widgets' android.sms reads texts, and sms("send", ...) sends one, only after a tap on sms("request"). Play

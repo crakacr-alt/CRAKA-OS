@@ -113,7 +113,7 @@ private val olderComponents = mapOf(
     ),
     WorkspaceComponent.BorealisProjects to setOf("56c2420f5a27321a58def8131e7c15aa9e6ff55f1df477f016add5584b3ba954"),
     WorkspaceComponent.BorealisServices to setOf("3bbfb510b41a33bf329ae4d2f6aed9ba3321b0d0e6496cc26375535e94d77079"),
-    WorkspaceComponent.BorealisPanel to setOf("f239825f9da3b9a903cb23337c0b3cc4d899071bdab43b401494dbf093e75583"),
+    WorkspaceComponent.BorealisPanel to setOf("72a2e01afdb9a2f67a7dca46917cf2e9a6bffa5472cfeae0958db1486d280cbb", "f239825f9da3b9a903cb23337c0b3cc4d899071bdab43b401494dbf093e75583"),
 )
 
 private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {

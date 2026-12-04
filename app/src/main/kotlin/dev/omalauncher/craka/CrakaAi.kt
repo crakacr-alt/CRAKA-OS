@@ -21,33 +21,23 @@ import androidx.compose.ui.window.Dialog
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.AGENTS
-import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.shellQuote
 import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.Proxy
 import java.net.URI
-import java.util.UUID
-import kotlin.concurrent.thread
+import java.io.File
 
 internal const val MAX_AGENT_TASK = 16000
-private const val PHONE_ENDPOINT = "http://127.0.0.1:17483/v1"
-private const val PHONE_MODEL = "qwen2.5-coder-1.5b"
-private const val MODEL_DIRECTORY = ".local/share/craka-ai"
-private const val GUEST_MODEL_DIRECTORY = "/root/.local/share/craka-ai"
-private const val MODEL_MARK = "model-1.ready"
-
-internal data class ModelSettings(val endpoint: String = PHONE_ENDPOINT, val model: String = PHONE_MODEL) {
-    val onPhone get() = endpoint == PHONE_ENDPOINT && model == PHONE_MODEL
+internal data class ModelSettings(val endpoint: String = CORE_LLAMA_ENDPOINT, val model: String = DEFAULT_MODEL_ID) {
+    val onPhone get() = endpoint == CORE_LLAMA_ENDPOINT && (
+        coreCatalog.any { it.id == model } || model.matches(Regex("gguf-[0-9a-f]{24}"))
+    )
 
     fun uri(): URI? {
         val uri = runCatching { URI(endpoint) }.getOrNull() ?: return null
@@ -65,108 +55,6 @@ internal data class Message(val role: String, val text: String) {
     fun json(): JSONObject = JSONObject().put("role", role).put("content", text)
 }
 
-private fun localAddress(address: InetAddress): Boolean {
-    val bytes = address.address
-    return address.isSiteLocalAddress || address.isLoopbackAddress ||
-        (bytes.size == 4 && (bytes[0].toInt() and 255) == 100 && (bytes[1].toInt() and 192) == 64) ||
-        (bytes.size == 16 && (bytes[0].toInt() and 254) == 252)
-}
-
-private fun requireLocal(endpoint: URI) {
-    val addresses = InetAddress.getAllByName(endpoint.host.removePrefix("[").removeSuffix("]"))
-    require(addresses.isNotEmpty() && addresses.all(::localAddress)) { "Use a local or private model endpoint." }
-}
-
-private object PhoneModel {
-    private var worker: Process? = null
-    private var token: String? = null
-
-    @Synchronized
-    fun start(proot: Proot): String {
-        if (worker?.isAlive == true) return checkNotNull(token)
-        check(File(File(proot.home, MODEL_DIRECTORY), MODEL_MARK).isFile) { "Install the local model in Linux setup." }
-        val fresh = UUID.randomUUID().toString()
-        val path = "$GUEST_MODEL_DIRECTORY/llama-b12969"
-        val command = "cd $path && export LD_LIBRARY_PATH=$path && exec ./llama-server" +
-            " --host 127.0.0.1 --port 17483 --api-key $fresh --alias $PHONE_MODEL" +
-            " --model $GUEST_MODEL_DIRECTORY/model.gguf --ctx-size 8192 --n-gpu-layers 0 --threads 4 --jinja"
-        val process = proot.process(command).start()
-        worker = process
-        token = fresh
-        thread(isDaemon = true, name = "craka-llama-output") {
-            runCatching { process.inputStream.bufferedReader().useLines { lines -> lines.forEach { _ -> } } }
-        }
-        return fresh
-    }
-
-    @Synchronized
-    fun stop() {
-        worker?.destroy()
-        worker = null
-        token = null
-    }
-
-    fun waitReady(secret: String) {
-        repeat(40) {
-            synchronized(this) { if (worker?.isAlive != true) throw IOException("llama-server stopped during startup.") }
-            val connection = URI("http://127.0.0.1:17483/v1/models").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-            try {
-                connection.instanceFollowRedirects = false
-                connection.connectTimeout = 700
-                connection.readTimeout = 1200
-                connection.setRequestProperty("Authorization", "Bearer $secret")
-                if (connection.responseCode in 200..299) {
-                    if (connection.inputStream.bufferedReader().use { PHONE_MODEL in it.readText() }) return
-                }
-            } catch (_: IOException) {
-                Unit
-            } finally {
-                connection.disconnect()
-            }
-            Thread.sleep(500)
-        }
-        throw IOException("llama-server is still loading. Retry after a moment.")
-    }
-}
-
-private class ContextLimit : IOException()
-
-private fun complete(settings: ModelSettings, messages: List<Message>, token: String?): String {
-    val endpoint = requireNotNull(settings.uri())
-    requireLocal(endpoint)
-    val payload = JSONObject().put("model", settings.model).put("stream", false)
-        .put("max_tokens", 1536).put("messages", JSONArray(messages.map(Message::json)))
-    val connection = URI(settings.endpoint + "/chat/completions").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-    try {
-        connection.requestMethod = "POST"
-        connection.instanceFollowRedirects = false
-        connection.doOutput = true
-        connection.connectTimeout = 8000
-        connection.readTimeout = 150000
-        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-        connection.setRequestProperty("Connection", "close")
-        token?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-        val request = payload.toString().encodeToByteArray()
-        connection.setFixedLengthStreamingMode(request.size)
-        connection.outputStream.use { it.write(request) }
-        val status = connection.responseCode
-        if (status !in 200..299) {
-            val response = connection.errorStream?.use { it.readBoundedBytes(12000) }?.decodeToString().orEmpty()
-            if (status in listOf(400, 413, 422) && (
-                response.contains("context", ignoreCase = true) ||
-                    response.contains("too many tokens", ignoreCase = true)
-                )
-            ) throw ContextLimit()
-            throw IOException("HTTP $status")
-        }
-        val data = connection.inputStream.use { it.readBoundedBytes(1024 * 1024) }
-        return JSONObject(data.decodeToString()).getJSONArray("choices")
-            .getJSONObject(0).getJSONObject("message").getString("content").trim()
-    } finally {
-        connection.disconnect()
-    }
-}
-
 internal fun java.io.InputStream.readBoundedBytes(limit: Int): ByteArray {
     val output = java.io.ByteArrayOutputStream(minOf(limit, 16384))
     val buffer = ByteArray(minOf(limit, 16384).coerceAtLeast(1))
@@ -180,24 +68,17 @@ internal fun java.io.InputStream.readBoundedBytes(limit: Int): ByteArray {
 
 internal fun readModelSettings(context: Context): ModelSettings {
     val prefs = context.getSharedPreferences("craka-personal", Context.MODE_PRIVATE)
-    val raw = prefs.getString("local_model", null) ?: return ModelSettings()
-    val stored = runCatching { JSONObject(raw) }.getOrNull() ?: return ModelSettings()
-    return ModelSettings(stored.optString("endpoint"), stored.optString("model"))
-}
-
-private fun modelConnection(runtime: Runtime, settings: ModelSettings): String? {
-    requireLocal(requireNotNull(settings.uri()))
-    if (!settings.onPhone) return null
-    check(runtime.linuxRunning) { "Start Linux to use the model on the phone." }
-    return PhoneModel.start(runtime.proot).also { PhoneModel.waitReady(it) }
+    val selected = prefs.getString("local_model", null)?.let { raw ->
+        runCatching { JSONObject(raw) }.getOrNull()?.let { ModelSettings(it.optString("endpoint"), it.optString("model")) }
+    }
+    if (selected?.uri() != null) return selected
+    val proot = (context.applicationContext as dev.omalauncher.App).runtime.proot
+    val legacy = File(proot.home, "$CORE_MODEL_HOME/model-1.ready")
+    return ModelSettings(model = if (legacy.isFile) LEGACY_MODEL_ID else DEFAULT_MODEL_ID)
 }
 
 internal suspend fun localAutomationPlan(runtime: Runtime, context: Context, instruction: String, request: String): String =
-    withContext(Dispatchers.IO) {
-        val settings = readModelSettings(context)
-        val token = modelConnection(runtime, settings)
-        complete(settings, listOf(Message("system", instruction), Message("user", request)), token)
-    }
+    CoreInference.complete(runtime, context, readModelSettings(context), listOf(Message("system", instruction), Message("user", request)))
 
 @Composable
 internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false) {
@@ -223,6 +104,14 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var busy by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var generation by remember { mutableStateOf<Job?>(null) }
+    var partial by remember { mutableStateOf("") }
+    var modelPanel by rememberSaveable { mutableStateOf(false) }
+    fun selectModel(updated: ModelSettings) {
+        prefs.edit().putString("local_model", updated.json().toString()).apply()
+        settings = updated
+        error = null
+    }
     val scroll = rememberLazyListState()
     val openCode = AGENTS.first { it.bin == "opencode" }
 
@@ -240,20 +129,21 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         prompt = ""
         busy = true
         error = null
-        scope.launch {
+        generation = scope.launch {
             try {
-                val (response, reset) = withContext(Dispatchers.IO) {
-                    val token = modelConnection(runtime, current)
-                    val contextWindow = previous.takeLast(12).takeLastWhile { it.text.length < 4500 } + turn
-                    try {
-                        complete(current, contextWindow, token) to false
-                    } catch (e: ContextLimit) {
-                        if (contextWindow.size == 1) throw e
-                        complete(current, listOf(turn), token) to true
-                    }
+                val contextWindow = previous.takeLast(12).takeLastWhile { it.text.length < 4500 } + turn
+                val deltas: (String) -> Unit = { piece -> scope.launch { if (busy) partial = (partial + piece).take(MAX_AGENT_TASK) } }
+                val response = try {
+                    CoreInference.complete(runtime, context, current, contextWindow, delta = deltas)
+                } catch (e: ContextLimit) {
+                    if (contextWindow.size == 1) throw e
+                    partial = ""
+                    CoreInference.complete(runtime, context, current, listOf(turn), delta = deltas)
                 }
-                updateHistory((if (reset) listOf(turn) else (previous + turn).takeLast(39)) + Message("assistant", response))
+                updateHistory((previous + turn).takeLast(39) + Message("assistant", response))
             } catch (e: CancellationException) {
+                updateHistory(previous)
+                prompt = input
                 throw e
             } catch (e: Exception) {
                 updateHistory(previous)
@@ -261,6 +151,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 error = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
                 busy = false
+                partial = ""
             }
         }
     }
@@ -284,7 +175,10 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 val cmd = withContext(Dispatchers.IO) {
                     val workspace = projectDirectory(runtime.proot.home, project)
                     check(runtime.agents.isInstalled(openCode) || runtime.agents.install(openCode))
-                    val token = modelConnection(runtime, current)
+                    validatePrivateModelEndpoint(requireNotNull(current.uri()))
+                    val token = if (current.onPhone) CorePhoneEngine.connect(runtime, context, current.model).also {
+                        CorePhoneEngine.idle(project = true)
+                    } else null
                     val plan = if (cloud) {
                         val key = checkNotNull(readCloudPlanner(context)) { context.getString(R.string.craka_auto_cloud_setup) }
                         cloudProjectPlan(key, draft)
@@ -377,7 +271,10 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             }
         }
         error?.let { CrakaText(it, color = Pink, mono = true, size = 12, maxLines = 3) }
-        if (busy) CrakaText(stringResource(R.string.craka_wait), color = Mint, mono = true)
+        if (busy) {
+            CrakaText(partial.ifBlank { stringResource(R.string.craka_wait) }, color = Mint, mono = true, maxLines = 6)
+            if (generation?.isActive == true) Action(stringResource(R.string.assistant_cancel_generation)) { generation?.cancel() }
+        }
         voiceStatus?.let { CrakaText(it, color = if (voiceFailed) Pink else Mint, mono = true, size = 11, maxLines = 2) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ConsoleInput(prompt, { prompt = it }, stringResource(R.string.craka_console_prompt), Modifier.weight(1f), ::send)
@@ -396,6 +293,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             }
             Action(stringResource(R.string.craka_console_shell), enabled = !busy) { showWorkspace = true }
             Action(stringResource(R.string.craka_chat_settings), enabled = !busy) { adjust = true }
+            Action(stringResource(R.string.assistant_models), enabled = !busy) { modelPanel = true }
             Action(stringResource(R.string.craka_chatgpt)) {
                 if (prompt.isNotBlank()) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
@@ -411,6 +309,12 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 }
             }
             Action(stringResource(R.string.craka_codex)) { context.openWeb("https://chatgpt.com/codex") }
+        }
+    }
+
+    if (modelPanel) Dialog(onDismissRequest = { modelPanel = false }) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            CoreModelPicker(runtime, settings, ::selectModel)
         }
     }
 
@@ -434,16 +338,14 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 if (invalid) CrakaText(stringResource(R.string.craka_model_invalid), color = Pink)
                 Action(stringResource(R.string.craka_ai_phone)) { draft = ModelSettings() }
                 Action(stringResource(R.string.craka_ai_stop), enabled = !busy) {
-                    scope.launch(Dispatchers.IO) { PhoneModel.stop() }
+                    scope.launch { CorePhoneEngine.unload() }
                 }
                 Action(stringResource(R.string.craka_save), highlight = true) {
                     val updated = ModelSettings(draft.endpoint.trim().trimEnd('/'), draft.model.trim())
                     if (updated.uri() == null) {
                         invalid = true
                     } else {
-                        prefs.edit().putString("local_model", updated.json().toString()).apply()
-                        settings = updated
-                        error = null
+                        selectModel(updated)
                         adjust = false
                     }
                 }

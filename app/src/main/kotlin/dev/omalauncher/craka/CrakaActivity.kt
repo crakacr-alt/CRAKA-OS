@@ -90,7 +90,7 @@ class CrakaActivity : ComponentActivity() {
                     GIT -> GitWorkspace(runtime)
                     PACK -> WorkspacePackScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
                     INFRA -> InfrastructureBoard(runtime, store)
-                    else -> PersonalSettings(runtime)
+                    else -> WorkspaceSettings(runtime)
                 }
             }
         }
@@ -112,7 +112,6 @@ class CrakaActivity : ComponentActivity() {
         internal const val SERVERS = "servers"
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"
-        internal const val CRM = "crm"
         internal const val AI = "ai"
         internal const val NETWORK = "network"
         internal const val AURA = "aura"
@@ -125,14 +124,13 @@ class CrakaActivity : ComponentActivity() {
         private const val EXTRA_REVIEW = "craka.review"
 
         internal fun open(context: Context, tool: String, prompt: String? = null, reviewTask: Boolean = false) {
-            val target = if (tool == CRM) CrmActivity::class.java else CrakaActivity::class.java
-            context.startActivity(Intent(context, target).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
+            context.startActivity(Intent(context, CrakaActivity::class.java).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
         }
     }
 }
 
 @Composable
-private fun PersonalSettings(runtime: Runtime) {
+private fun WorkspaceSettings(runtime: Runtime) {
     val context = LocalContext.current
     val summary = remember {
         val ram = ActivityManager.MemoryInfo()
@@ -158,7 +156,7 @@ private fun PersonalSettings(runtime: Runtime) {
         Action(stringResource(R.string.craka_servers), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SERVERS) }
         Action(stringResource(R.string.craka_auto_infra), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.INFRA) }
         if (BuildConfig.APPLICATION_ID == "io.craka.os.community") CommunityUpdateCard(runtime)
-        Action(businessLabel(context), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.CRM) }
+        Action(stringResource(R.string.assistant_title), Modifier.fillMaxWidth()) { context.startActivity(Intent(context, AssistantActivity::class.java)) }
     }
 }
 
@@ -166,7 +164,7 @@ private fun PersonalSettings(runtime: Runtime) {
 private fun NetworkScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var url by rememberSaveable { mutableStateOf(BuildConfig.CRAKA_SITE_URL) }
+    var url by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

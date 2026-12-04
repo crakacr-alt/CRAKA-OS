@@ -27,6 +27,9 @@ if ! test -x llama-b12969/llama-server; then
     test -x llama-b12969/llama-server
 fi
 
-fetch 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf' \
-    'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046' 'model.gguf'
-touch model-1.ready
+if test -f model-1.ready && test -f model.gguf; then
+    exit 0
+fi
+
+fetch 'https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf' \
+    '57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf' 'qwen3.5-0.8b.gguf'

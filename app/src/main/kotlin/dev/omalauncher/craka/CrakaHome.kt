@@ -32,7 +32,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omalauncher.R
-import dev.omalauncher.BuildConfig
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.LinuxState
 import dev.omalauncher.ui.home.AppHit
@@ -144,7 +143,7 @@ private fun Identity(appearance: AuraAppearance, backdrop: android.graphics.Bitm
         if (appearance.enabled) AuraSurface(appearance, backdrop, Modifier.matchParentSize(), shade = .28f)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             CrakaText(stringResource(R.string.app_name), size = 31, bold = true)
-            CrakaText(stringResource(if (BuildConfig.CRAKA_PERSONAL) R.string.craka_edition else R.string.craka_edition_community), color = Blue, size = 13)
+            CrakaText(stringResource(R.string.craka_edition_community), color = Blue, size = 13)
         }
     }
 }
@@ -200,9 +199,9 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.craka_ai), color = Violet, size = 16, bold = true)
             CrakaText(stringResource(R.string.craka_ai_local), color = Muted, size = 12, maxLines = 1)
         }
-        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { open(CrakaActivity.CRM) }) {
-            CrakaText(businessLabel(context), color = Pink, size = 16, bold = true)
-            CrakaText(stringResource(R.string.craka_bookings), color = Muted, size = 12, maxLines = 1)
+        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(android.content.Intent(context, AssistantActivity::class.java)) }) {
+            CrakaText(stringResource(R.string.assistant_title), color = Pink, size = 16, bold = true)
+            CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
         }
     }
     SurfaceCard(Modifier.fillMaxWidth(), Color(0xFF101A22), { runtime.terminal(null, context.getString(R.string.craka_terminal)) }) {
