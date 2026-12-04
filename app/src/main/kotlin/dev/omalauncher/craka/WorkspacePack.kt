@@ -1,15 +1,7 @@
 package dev.omalauncher.craka
 
 import android.content.Context
-import android.graphics.ImageDecoder
-import android.net.Uri
 import androidx.compose.runtime.snapshotFlow
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.DecodeHintType
-import com.google.zxing.MultiFormatReader
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.HybridBinarizer
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.upgrade.writeAtomically
@@ -27,11 +19,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
-import java.net.URI
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.security.MessageDigest
-import javax.net.ssl.HttpsURLConnection
 
 internal enum class WorkspaceComponent(val key: String, val label: Int, val asset: String, val kind: OwlKind) {
     Workbench("workbench", R.string.craka_pack_workbench, "craka/workspace/workbench.owl", OwlKind.Widget),
@@ -89,63 +79,24 @@ internal data class WorkspacePack(
     }
 }
 
-internal fun workspaceUri(raw: String): URI {
-    require(raw.length in 1..2048)
-    return URI(raw).also {
-        require(it.scheme.equals("https", true) && it.host != null && it.rawUserInfo == null && it.rawFragment == null)
-    }
-}
-
-internal fun downloadWorkspacePack(raw: String): WorkspacePack {
-    var url = workspaceUri(raw)
-    repeat(5) {
-        val connection = url.toURL().openConnection() as HttpsURLConnection
-        try {
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 8_000
-            connection.readTimeout = 8_000
-            when (connection.responseCode) {
-                200 -> return connection.inputStream.use { WorkspacePack.parse(it.readBoundedBytes(WorkspacePack.MAX_BYTES + 1)) }
-                301, 302, 303, 307, 308 -> url = workspaceUri(url.resolve(connection.getHeaderField("Location") ?: error("No redirect URL")).toString())
-                else -> error("Pack download failed")
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
-    error("Too many redirects")
-}
-
-internal fun workspaceQrLink(context: Context, uri: Uri): String {
-    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-        val width = info.size.width
-        val height = info.size.height
-        val scale = (1600f / maxOf(width, height)).coerceAtMost(1f)
-        decoder.setTargetSize((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1))
-    }
-    try {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        val image = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(bitmap.width, bitmap.height, pixels)))
-        val result = MultiFormatReader().decode(image, mapOf(
-            DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-            DecodeHintType.TRY_HARDER to true,
-        ))
-        return workspaceUri(result.text.trim()).toString()
-    } finally {
-        bitmap.recycle()
-    }
-}
-
 internal data class WorkspaceInstallation(val page: Int?, val quickPanel: String?)
 
 private val workspaceInstallLock = Mutex()
 
 private val olderComponents = mapOf(
-    WorkspaceComponent.Workbench to "7fee105a8b94537f9806399038226c4e152d6899c46d1da072960601281a3153",
-    WorkspaceComponent.Clock to "eb1e9fab31b9524c9c9c5174364c9348e4d3f59f8c62d3156278cad97b86eb91",
-    WorkspaceComponent.Battery to "1e47b5611351abd7fd5fdc6319d7ba14ada62deb53141a8156d49957b79488b6",
+    WorkspaceComponent.Workbench to setOf(
+        "7fee105a8b94537f9806399038226c4e152d6899c46d1da072960601281a3153",
+        "d0d8ebde918281b3e3999853b95c88c3619c3d78de0e261f3506488c99a4054a",
+    ),
+    WorkspaceComponent.Clock to setOf(
+        "eb1e9fab31b9524c9c9c5174364c9348e4d3f59f8c62d3156278cad97b86eb91",
+        "57bea6324a6e402dd0e2c47ded1819f6f98cbafafd7c2e95c74f1474522cb190",
+    ),
+    WorkspaceComponent.Battery to setOf(
+        "1e47b5611351abd7fd5fdc6319d7ba14ada62deb53141a8156d49957b79488b6",
+        "f6ed17c34a167d374eaff23763ff0251feea0f2b8de36488d0aff26a61380c60",
+    ),
+    WorkspaceComponent.QuickPanel to setOf("8899b57c84eb6da8731caaf710eb0f89f9652acb722874391a746a5bcbc25c18"),
 )
 
 private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
@@ -155,7 +106,7 @@ private fun oldStock(file: File, component: WorkspaceComponent): ByteArray? {
     val normalized = current.decodeToString().replace("\r\n", "\n").encodeToByteArray()
     val hash = MessageDigest.getInstance("SHA-256").digest(normalized)
         .joinToString("") { "%02x".format(it) }
-    return current.takeIf { hash == expected }
+    return current.takeIf { hash in expected }
 }
 
 internal suspend fun installWorkspacePack(

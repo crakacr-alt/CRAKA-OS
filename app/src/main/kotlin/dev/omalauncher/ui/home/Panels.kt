@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import dev.omalauncher.Runtime
+import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.workspaceLens
 import dev.omalauncher.widgets.render.LocalInputFocus
 import dev.omalauncher.widgets.render.WidgetScreen
 import dev.omalauncher.ui.Palette
@@ -75,6 +77,8 @@ internal fun PulledPanel(
             LaunchedEffect(name) { state.closePull() }
             return
         }
+    val glass = LocalWorkspaceGlass.current
+    val opacity = inst.panelOpacity()
     CompositionLocalProvider(LocalInputFocus provides true) {
         Box(
             Modifier
@@ -84,7 +88,10 @@ internal fun PulledPanel(
                     // ModulateAlpha: no full-screen offscreen buffer each frame.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
-                .background(Palette.background.copy(alpha = inst.panelOpacity()))
+                .then(
+                    if (glass != null && opacity >= .8f) Modifier.workspaceLens(glass, Palette.background.copy(alpha = .80f))
+                    else Modifier.background(Palette.background.copy(alpha = opacity)),
+                )
                 .pullSwipe(state)
                 .holdsKeys()
                 .safeDrawingPadding()

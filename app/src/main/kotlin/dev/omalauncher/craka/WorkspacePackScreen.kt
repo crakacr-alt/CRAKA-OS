@@ -1,6 +1,6 @@
 package dev.omalauncher.craka
 
-import android.content.Context
+import android.util.Log
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +27,7 @@ import dev.omalauncher.MainActivity
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.AGENTS
+import dev.omalauncher.theme.Style
 import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -59,7 +60,10 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
                 error = errorLabel
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: WorkspacePackImportError) {
+                error = e.label
             } catch (e: Exception) {
+                Log.w("CRAKA Workspace", "Workspace operation failed", e)
                 error = errorLabel
             } finally {
                 working = false
@@ -67,7 +71,9 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
         }
     }
 
-    fun preview(loader: () -> WorkspacePack) = task(R.string.craka_pack_load_error) {
+    fun packFromLink(value: String) = loadWorkspacePackLink(value, { readBundledWorkspacePack(context) })
+
+    fun preview(loader: () -> WorkspacePack) = task(R.string.craka_pack_file_error) {
         val pack = withContext(Dispatchers.IO) { loader() }
         pending = pack
         result = null
@@ -76,17 +82,22 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
     }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) preview { readWorkspaceFile(context, uri) }
+        if (uri != null) preview { readWorkspaceFile(context, uri, ::packFromLink) }
     }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         val uri = cameraPhoto?.let(Uri::parse)
         cameraPhoto = null
-        if (success && uri != null) preview {
-            try {
-                downloadWorkspacePack(workspaceQrLink(context, uri))
-            } finally {
-                File(context.cacheDir, "share/workspace-qr.jpg").delete()
+        val photo = File(context.cacheDir, "share/workspace-qr.jpg")
+        if (success && uri != null) {
+            preview {
+                try {
+                    packFromLink(readWorkspaceQr(context, uri))
+                } finally {
+                    photo.delete()
+                }
             }
+        } else {
+            photo.delete()
         }
     }
 
@@ -96,13 +107,14 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
             Field(link, { link = it.take(2048) }, stringResource(R.string.craka_pack_link), Modifier.fillMaxWidth())
             Action(stringResource(R.string.craka_pack_load), Modifier.fillMaxWidth(), enabled = !working && link.isNotBlank()) {
                 val url = link.trim()
-                preview { downloadWorkspacePack(url) }
+                preview { packFromLink(url) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Action(stringResource(R.string.craka_pack_scan), Modifier.weight(1f), enabled = !working) {
                     try {
                         val photo = File(context.cacheDir, "share/workspace-qr.jpg")
                         photo.parentFile?.mkdirs()
+                        if (photo.exists()) check(photo.delete())
                         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", photo)
                         cameraPhoto = uri.toString()
                         takePhoto.launch(uri)
@@ -116,9 +128,7 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
                 }
             }
             Action(stringResource(R.string.craka_pack_starter), Modifier.fillMaxWidth(), enabled = !working) {
-                preview {
-                    context.assets.open(WorkspacePack.STARTER).use { WorkspacePack.parse(it.readBoundedBytes(WorkspacePack.MAX_BYTES + 1)) }
-                }
+                preview { readBundledWorkspacePack(context) }
             }
         }
         if (working) CrakaText(stringResource(R.string.craka_pack_working), color = Blue)
@@ -148,6 +158,13 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
                     Action(stringResource(R.string.craka_pack_open), Modifier.fillMaxWidth(), highlight = true, enabled = !working) {
                         MainActivity.openWorkspace(context, installed.page)
                     }
+                    val page = installed.page
+                    if (page != null && page in 1..99 && runtime.style.style[Style.HOME_PAGE] != page) {
+                        Action(stringResource(R.string.craka_pack_default), Modifier.fillMaxWidth(), enabled = !working) {
+                            runtime.style.update { it.with(Style.HOME_PAGE, page) }
+                            MainActivity.openWorkspace(context, page)
+                        }
+                    }
                     if (pack.linux.isNotEmpty() && !linuxInstalled) {
                         Action(stringResource(R.string.craka_pack_linux), Modifier.fillMaxWidth(), enabled = !working) {
                             if (runtime.linuxRunning) {
@@ -166,22 +183,4 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
             }
         }
     }
-}
-
-private fun readWorkspaceFile(context: Context, uri: Uri): WorkspacePack {
-    val resolver = context.contentResolver
-    if (resolver.getType(uri)?.startsWith("image/") != true) {
-        val bytes = resolver.openInputStream(uri)?.buffered()?.use { input ->
-            input.mark(12)
-            val prefix = ByteArray(12)
-            val count = input.read(prefix)
-            input.reset()
-            val png = count >= 4 && prefix[0] == 0x89.toByte() && prefix[1] == 0x50.toByte()
-            val jpeg = count >= 3 && prefix[0] == 0xff.toByte() && prefix[1] == 0xd8.toByte()
-            val webp = count == 12 && prefix.copyOfRange(8, 12).decodeToString() == "WEBP"
-            if (png || jpeg || webp) null else input.readBoundedBytes(WorkspacePack.MAX_BYTES + 1)
-        }
-        if (bytes != null) return WorkspacePack.parse(bytes)
-    }
-    return downloadWorkspacePack(workspaceQrLink(context, uri))
 }

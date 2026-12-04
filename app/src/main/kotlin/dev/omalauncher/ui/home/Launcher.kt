@@ -12,6 +12,15 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.omalauncher.craka.CrakaActivity
+import dev.omalauncher.craka.CrakaText
+import dev.omalauncher.ui.tile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
@@ -89,11 +98,20 @@ import dev.omalauncher.ui.settings.SetupScreen
 import dev.omalauncher.ui.store.ShareWidgetScreen
 import dev.omalauncher.ui.store.SharedWidgetScreen
 import dev.omalauncher.ui.wallpaperCrop
+import androidx.compose.ui.graphics.ImageBitmap
+
+import androidx.compose.ui.graphics.asImageBitmap
+
+import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.WorkspaceGlass
+import dev.omalauncher.craka.auraWallpaper
+import dev.omalauncher.craka.workspaceLens
 
 @Composable
 fun LauncherRoot(
     runtime: Runtime,
     state: LauncherState,
+    onTools: () -> Unit,
 ) {
     state.bindScope()
     val ready = runtime.launcherReady
@@ -105,16 +123,29 @@ fun LauncherRoot(
             .then(if (showOwnBackground) Modifier.background(Palette.background) else Modifier)
             .keysRoot(),
     ) {
-        if (ready) DesktopScreen(runtime, state) else SetupScreen(runtime)
+        if (ready) DesktopScreen(runtime, state, onTools) else SetupScreen(runtime)
     }
 }
 
 @Composable
-private fun DesktopScreen(
-    runtime: Runtime,
-    state: LauncherState,
-) {
+private fun BoxScope.DesktopScreen(runtime: Runtime, state: LauncherState, onTools: () -> Unit) {
+    val aura = runtime.aura
+    val appearance = aura.appearance
+    val hasCustom = remember(aura.revision) { aura.custom }
+    val live = runtime.themes.liveWallpaperActive
+    val bitmap = if (!live || hasCustom) auraWallpaper(runtime) else null
+    val image = remember(bitmap) { bitmap?.asImageBitmap() }
+    val offset = remember(state) { { state.wallpaperOffset } }
+    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset) else null
+    CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
+        DesktopContent(runtime, state, image, onTools)
+    }
+}
+
+@Composable
+private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wallpaper: ImageBitmap?, onTools: () -> Unit) {
     val context = LocalContext.current
+    val glass = LocalWorkspaceGlass.current
     BackHandler {
         when {
             state.shared != null -> state.shared = null
@@ -125,18 +156,16 @@ private fun DesktopScreen(
         }
     }
 
-    if (!runtime.themes.liveWallpaperActive) {
-        runtime.themes.wallpaper?.let { bmp ->
-            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                val src = wallpaperCrop(bmp.width, bmp.height, size.width.toInt(), size.height.toInt(), state.wallpaperOffset)
-                drawImage(
-                    bmp,
-                    srcOffset = IntOffset(src.left, src.top),
-                    srcSize = IntSize(src.width(), src.height()),
-                    dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                    filterQuality = FilterQuality.Medium,
-                )
-            }
+    if (wallpaper != null) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            val src = wallpaperCrop(wallpaper.width, wallpaper.height, size.width.toInt(), size.height.toInt(), state.wallpaperOffset)
+            drawImage(
+                wallpaper,
+                srcOffset = IntOffset(src.left, src.top),
+                srcSize = IntSize(src.width(), src.height()),
+                dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                filterQuality = FilterQuality.Medium,
+            )
         }
     }
     if (!state.faceShowing) SystemBarFrames()
@@ -218,7 +247,10 @@ private fun DesktopScreen(
                     // A full-screen offscreen buffer each frame of the slide was most of a slow tablet's GPU time.
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }
-                .background(Palette.background.copy(alpha = opacity))
+                .then(
+                    if (glass != null && opacity >= .8f) Modifier.workspaceLens(glass, Palette.background.copy(alpha = .80f))
+                    else Modifier.background(Palette.background.copy(alpha = opacity)),
+                )
                 .focusProperties { canFocus = false }
                 .clickable { state.close() }
                 .drawerSwipe(state),
@@ -286,10 +318,49 @@ private fun DesktopScreen(
         }
     }
 
+    if (!panelShown && !state.faceShowing && !state.homeCovered && state.pulled == null &&
+        !runtime.terminals.typing && runtime.widgets.openScreen == null) {
+        DesktopHeader(onTools)
+    }
     HomeMenu(runtime, state)
     PulledPanel(runtime, state)
     ThemesOverlay(runtime, state)
     FileErrors(listOf(StyleStore.FILE to runtime.style.errors, HomeStore.FILE to runtime.widgets.home.errors) + runtime.gestureProblems())
+}
+
+internal val DesktopHeaderSpace = 53.dp
+
+@Composable
+private fun BoxScope.DesktopHeader(onTools: () -> Unit) {
+    val context = LocalContext.current
+    Row(
+        Modifier.align(Alignment.TopCenter).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+            .padding(start = EdgeGap, end = EdgeGap, top = 5.dp)
+            .tile()
+            .height(44.dp)
+            .padding(start = 9.dp, end = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.ic_craka_app), contentDescription = null, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
+        CrakaText(
+            stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
+            color = Palette.foreground, size = 14, bold = true, maxLines = 1,
+        )
+        HeaderAction(stringResource(R.string.craka_aura_short), Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
+        HeaderAction(stringResource(R.string.craka_tools), Palette.foreground, onTools)
+    }
+}
+
+@Composable
+private fun HeaderAction(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    Box(
+        Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        CrakaText(label, color = color, size = 13, bold = true, maxLines = 1)
+    }
 }
 
 @Composable

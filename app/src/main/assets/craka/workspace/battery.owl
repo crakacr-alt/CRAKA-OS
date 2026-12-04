@@ -7,11 +7,11 @@ widget "CRAKA Battery" {
   let chargeColor = bat.level < 20 ? "#ffadb3" : "#9ce5d2"
   Column {
     fill: true
-    gap: 6
+    gap: 7
     align: center
     justify: center
-    Text { text: "Battery"; style: small; color: "#b8ceff"; maxLines: 1 }
-    Text { text: str(bat.level) + "%"; style: title; color: chargeColor; maxLines: 1 }
-    Progress { value: bat.level; color: chargeColor; track: "#29364b"; width: 56; height: 4 }
+    Text { text: "Battery"; font: sans; style: small; color: "#b8ceff"; align: center; maxLines: 1 }
+    Text { text: str(bat.level) + "%"; font: sans; fontSize: 27; bold: true; color: chargeColor; align: center; maxLines: 1 }
+    Progress { value: bat.level; color: chargeColor; track: "#29364b"; width: 52; height: 4; radius: 2 }
   }
 }

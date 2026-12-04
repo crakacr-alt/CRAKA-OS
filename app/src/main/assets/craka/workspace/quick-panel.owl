@@ -1,13 +1,28 @@
 panel "CRAKA Quick Tools" {
   meta { owl: 15; category: "productivity"; license: "MIT" }
   keyboard: false
-  opacity: 0.94
+  opacity: 0.9
   Column {
-    padding: [16, 20]
-    gap: 14
-    Text { text: "Quick Tools"; style: title; color: accent }
-    Text { text: "▸ Terminal"; onTap: terminal("bash -l") }
-    Text { text: "▸ Linux setup"; onTap: launcher("linux") }
-    Text { text: "▸ Launcher settings"; onTap: launcher("settings") }
+    padding: [18, 22]
+    gap: 9
+    Text { text: "Quick Tools"; font: sans; fontSize: 23; bold: true; color: "#f0f4ff" }
+    Column {
+      fill: width
+      gap: 1
+      radius: 16
+      clip: true
+      Box {
+        height: 46; fill: width; padding: [14, 0]; align: start; background: "#202e47"; onTap: terminal("bash -l")
+        Text { text: "Terminal"; font: sans; color: "#b2f3dd" }
+      }
+      Box {
+        height: 46; fill: width; padding: [14, 0]; align: start; background: "#202e47"; onTap: launcher("linux")
+        Text { text: "Linux setup"; font: sans; color: "#d9e3ff" }
+      }
+      Box {
+        height: 46; fill: width; padding: [14, 0]; align: start; background: "#202e47"; onTap: launcher("settings")
+        Text { text: "Launcher settings"; font: sans; color: "#d9e3ff" }
+      }
+    }
   }
 }

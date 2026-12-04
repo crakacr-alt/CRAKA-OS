@@ -368,7 +368,7 @@ fun HomeScreen(
             with(density) {
                 GridPad(
                     left = bars.getLeft(density, direction) + if (side == HomeSide.Left) sideRoom.roundToPx() else 0,
-                    top = bars.getTop(density),
+                    top = bars.getTop(density) + (if (state.faceShowing) 0 else DesktopHeaderSpace.roundToPx()),
                     right = bars.getRight(density, direction) + if (side == HomeSide.Right) sideRoom.roundToPx() else 0,
                     bottom = bars.getBottom(density) + if (side != null) 0 else barRoom.roundToPx(),
                 )

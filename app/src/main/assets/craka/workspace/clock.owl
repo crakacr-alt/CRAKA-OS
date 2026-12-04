@@ -6,10 +6,10 @@ widget "CRAKA Clock" {
   source now = clock every 30s
   Column {
     fill: true
-    gap: 3
+    gap: 4
     align: center
     justify: center
-    Text { text: fmtTime(now, "HH:mm"); style: huge; color: "#f0f4ff" }
-    Text { text: fmtTime(now, "EEE, d MMMM"); style: small; color: "#b8ceff"; align: center; maxLines: 2 }
+    Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: 34; bold: true; color: "#f0f4ff"; align: center; maxLines: 1 }
+    Text { text: fmtTime(now, "EEE, d MMMM"); font: sans; style: small; color: "#b8ceff"; align: center; maxLines: 2 }
   }
 }

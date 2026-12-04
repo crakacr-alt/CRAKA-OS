@@ -1,20 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="craka_pack">Workspace packs</string>
-    <string name="craka_pack_intro">Install a workspace with a glass preset, OWL widgets, an app and a quick panel. Check the contents before installing.</string>
+    <string name="craka_pack_intro">Starter is available offline. Open another workspace from an HTTPS link, a QR code or a .crakapack file.</string>
     <string name="craka_pack_link">HTTPS link to a .crakapack</string>
     <string name="craka_pack_load">Open link</string>
     <string name="craka_pack_scan">Scan QR</string>
     <string name="craka_pack_file">Choose file or QR image</string>
     <string name="craka_pack_starter">Built-in Starter pack</string>
     <string name="craka_pack_working">Working…</string>
-    <string name="craka_pack_load_error">Could not read the pack. Check the HTTPS link, QR image or pack version.</string>
+    <string name="craka_pack_file_error">Could not open this file. Choose a .crakapack file or a clear picture of the workspace QR.</string>
+    <string name="craka_pack_qr_error">No QR code could be read from this image. Crop closer to the code or open the built-in Starter.</string>
+    <string name="craka_pack_link_error">The link needs to be a direct HTTPS address for a workspace pack.</string>
+    <string name="craka_pack_network_error">Could not download the workspace. Check the connection and the link. The built-in Starter is available offline.</string>
+    <string name="craka_pack_format_error">This file is not a supported workspace pack. Download the .crakapack file from the release assets.</string>
+    <string name="craka_pack_apk_error">This QR or file is for the Android installer. To add the workspace, choose the Starter pack QR or a .crakapack file.</string>
     <string name="craka_pack_install_error">Could not install this workspace. Check the available storage and try again.</string>
     <string name="craka_pack_camera_error">Could not start the camera. You can choose a QR image instead.</string>
     <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
     <string name="craka_pack_install">Install workspace</string>
     <string name="craka_pack_done">Workspace installed</string>
     <string name="craka_pack_open">Open OWL workspace</string>
+    <string name="craka_pack_default">Use as the start page</string>
     <string name="craka_pack_linux">Install Linux tools</string>
     <string name="craka_pack_linux_error">Linux packages could not be installed. Check the Arch Linux connection and try again.</string>
     <string name="craka_pack_linux_done">Linux tools installed</string>

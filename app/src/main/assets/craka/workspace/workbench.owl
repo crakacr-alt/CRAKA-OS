@@ -5,16 +5,23 @@ widget "CRAKA Workbench" {
   order: 1
   Column {
     fill: true
-    gap: 7
+    gap: 12
     justify: center
-    padding: [11, 6]
-    Text { text: "CRAKA / ENGINEERING"; style: small; color: "#b8ceff"; maxLines: 1 }
-    Text { text: "Workbench"; style: title; color: "#f0f4ff"; maxLines: 1 }
+    padding: [12, 6]
+    Text { text: "Workbench"; font: sans; fontSize: 24; bold: true; color: "#f0f4ff"; maxLines: 1 }
     Row {
       fill: width
       gap: 8
-      Button { text: "Terminal"; color: "#9ce5d2"; weight: 1; onTap: terminal("bash -l") }
-      Button { text: "Linux"; color: "#b8ceff"; weight: 1; onTap: launcher("linux") }
+      Box {
+        weight: 1; height: 36; radius: 11; align: center; background: "#253b50"
+        onTap: terminal("bash -l")
+        Text { text: "Terminal"; font: sans; bold: true; color: "#b2f3dd"; maxLines: 1 }
+      }
+      Box {
+        weight: 1; height: 36; radius: 11; align: center; background: "#292f50"
+        onTap: launcher("linux")
+        Text { text: "Linux"; font: sans; bold: true; color: "#d1d8ff"; maxLines: 1 }
+      }
     }
   }
 }

@@ -5,6 +5,7 @@
     <string name="craka_owl">OWL</string>
     <string name="craka_android">Android</string>
     <string name="craka_home">Главная</string>
+    <string name="craka_tools">Инструменты</string>
     <string name="craka_terminal_short">Терминал</string>
     <string name="craka_terminal">Терминал · Arch Linux</string>
     <string name="craka_files">Файлы</string>
@@ -136,7 +137,9 @@
     <string name="craka_aura_motion_on">Уменьшить движение</string>
     <string name="craka_aura_motion_off">Движение уменьшено</string>
     <string name="craka_aura_pick_photo">Выбрать фон</string>
-    <string name="craka_aura_theme_photo">Фон из темы</string>
+    <string name="craka_aura_theme_photo">Обои темы</string>
+    <string name="craka_aura_craka_photo">Обои CRAKA</string>
+    <string name="craka_aura_clear_photo">Убрать своё фото</string>
     <string name="craka_aura_photo_error">Не удалось загрузить фон.</string>
     <string name="craka_aura_fallback">Для оптического преломления нужен Android 13.</string>
     <string name="craka_edition_community">Community Edition · Android / Arch</string>

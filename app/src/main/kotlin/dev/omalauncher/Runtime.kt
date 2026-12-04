@@ -305,9 +305,10 @@ class Runtime(
     }
 
     fun finishWelcome() {
+        if (launcherReady) return
         prefs.edit().putBoolean(SETUP_DONE, true).apply()
         launcherReady = true
-        scope.launch { themes.ensureRelease() }
+        if (started && themes.loaded) scope.launch { themes.ensureRelease() }
     }
 
     fun installLinux(agents: List<Agent>) = runLinux { bootstrap.install(agents) }

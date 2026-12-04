@@ -12,24 +12,13 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import dev.omalauncher.craka.Action
+
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaHome
 import dev.omalauncher.craka.workspaceUri
-import dev.omalauncher.craka.LocalWorkspaceGlass
-import dev.omalauncher.craka.WorkspaceGlass
-import dev.omalauncher.craka.auraWallpaper
-import androidx.compose.runtime.CompositionLocalProvider
+
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.omalauncher.craka.DesktopTile
 import dev.omalauncher.craka.openAndroidHome
@@ -70,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private val state = LauncherState()
     private val imagePicker = ImagePicker(this) { runtime }
     private val asks = WidgetAsks(this)
-    private var owlVisible by mutableStateOf(false)
+    private var owlVisible by mutableStateOf(true)
     private var switchGesture: Pair<Int, Int>? = null
     private var startTouch = FloatArray(4)
     private var swallowTouch = false
@@ -88,29 +77,17 @@ class MainActivity : ComponentActivity() {
             return
         }
         applySystemBars(this, Palette.isLight)
+        runtime.finishWelcome()
         runtime.start()
         state.onSettings = { page, homePage -> runtime.openSettings(page, homePage) }
         setContent {
-            BackHandler(owlVisible) { owlVisible = false }
+            BackHandler(!owlVisible) { owlVisible = true }
             if (owlVisible) {
-                Box(Modifier.fillMaxSize()) {
-                    val appearance = runtime.aura.appearance
-                    val glass = if (appearance.enabled) WorkspaceGlass(appearance, auraWallpaper(runtime)) else null
-                    CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
-                        KeyIndicated { LauncherDirection { LauncherRoot(runtime, state) } }
-                    }
-                    if (!state.homeCovered && !runtime.terminals.typing && runtime.widgets.openScreen == null) {
-                        Action(
-                            stringResource(R.string.craka_home),
-                            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 5.dp, end = 7.dp),
-                        ) { owlVisible = false }
-                    }
+                KeyIndicated {
+                    LauncherDirection { LauncherRoot(runtime, state, onTools = { owlVisible = false }) }
                 }
             } else {
-                CrakaHome(runtime, openOwl = {
-                    if (!runtime.launcherReady) runtime.finishWelcome()
-                    owlVisible = true
-                }, openAndroid = { openAndroidHome(this@MainActivity) })
+                CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
             }
             SystemBarsEffect(this@MainActivity)
             val fullScreen by remember { derivedStateOf { state.fullScreen && runtime.widgets.openScreen == null } }
@@ -148,7 +125,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(DesktopTile.SWITCH_ANDROID, false)) {
             window.decorView.post { openAndroidHome(this) }
         } else {
-            owlVisible = false
+            owlVisible = true
         }
     }
 
@@ -258,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN) owlVisible = true
         val nothingOpen =
             state.drawer.value == 0f && state.pulled == null && !state.homeMenuOpen && state.shared == null &&
                 state.sharing == null && runtime.widgets.openScreen == null && state.editing == null

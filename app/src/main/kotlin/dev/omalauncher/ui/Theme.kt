@@ -1,11 +1,14 @@
 package dev.omalauncher.ui
 
+
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.workspaceLens
 import dev.omalauncher.widgets.render.frost
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -209,12 +212,20 @@ val PanelGap: Dp get() = LauncherStyle.style[Style.SCREEN_GAPS_OUT].toFloat().dp
 val ReadingWidth = 640.dp
 
 @Composable
-fun Modifier.tile(focused: Boolean = false): Modifier =
-    frost(if (LauncherStyle.style[Style.TILE_FROST]) Style.TILE_FROST_DP else 0.0) { 16f * LauncherStyle.cornerScale }.frame(
+fun Modifier.tile(focused: Boolean = false): Modifier {
+    val glass = LocalWorkspaceGlass.current
+    if (glass != null) {
+        val shape = RoundedCornerShape(20.dp)
+        return clip(shape)
+            .workspaceLens(glass, Palette.background.copy(alpha = if (Palette.isLight) .62f else .35f))
+            .border(if (focused) 2.dp else 1.dp, if (focused) LauncherStyle.focusBorder else Palette.foreground.copy(alpha = .26f), shape)
+    }
+    return frost(if (LauncherStyle.style[Style.TILE_FROST]) Style.TILE_FROST_DP else 0.0) { 16f * LauncherStyle.cornerScale }.frame(
         if (focused) LauncherStyle.focusWidth else LauncherStyle.borderWidth,
         if (focused) LauncherStyle.focusBorder else LauncherStyle.tileBorder,
         Palette.glass,
     )
+}
 
 /**
  * Where the launcher runs right to left, Compose would write all text right to left, and a file called .config would

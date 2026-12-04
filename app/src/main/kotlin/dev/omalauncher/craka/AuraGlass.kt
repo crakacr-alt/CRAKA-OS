@@ -3,6 +3,7 @@ package dev.omalauncher.craka
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.BitmapFactory
 import android.graphics.Canvas as BitmapCanvas
 import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
@@ -60,6 +61,7 @@ internal data class AuraAppearance(
     val material: AuraMaterial = AuraMaterial.Liquid,
     val strength: Int = 70,
     val reducedMotion: Boolean = false,
+    val useThemeBackdrop: Boolean = false,
 ) {
     val enabled get() = material != AuraMaterial.Off
     val terminalOpacity get() = if (enabled) .90f - strength * .004f else 1f
@@ -69,11 +71,15 @@ internal class AuraStore(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("craka-aura", Context.MODE_PRIVATE)
     private val file = File(app.filesDir, "craka-wallpaper.jpg")
+    private val artwork by lazy {
+        runCatching { app.assets.open("craka/aura-wallpaper.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+    }
     var appearance by mutableStateOf(
         AuraAppearance(
             AuraMaterial.entries.firstOrNull { it.name == prefs.getString("material", null) } ?: AuraMaterial.Liquid,
             prefs.getInt("strength", 70).coerceIn(0, 100),
             prefs.getBoolean("reduced_motion", false),
+            prefs.getBoolean("use_theme_backdrop", false),
         ),
     )
         private set
@@ -84,7 +90,10 @@ internal class AuraStore(context: Context) {
     fun update(next: AuraAppearance) {
         appearance = next
         prefs.edit().putString("material", next.material.name)
-            .putInt("strength", next.strength).putBoolean("reduced_motion", next.reducedMotion).apply()
+            .putInt("strength", next.strength)
+            .putBoolean("reduced_motion", next.reducedMotion)
+            .putBoolean("use_theme_backdrop", next.useThemeBackdrop)
+            .apply()
     }
 
     suspend fun import(uri: Uri) {
@@ -106,11 +115,11 @@ internal class AuraStore(context: Context) {
         revision++
     }
 
-    suspend fun picture(themeFile: File?): Bitmap? = withContext(Dispatchers.IO) {
-        val sources = listOfNotNull(file.takeIf(File::isFile), themeFile?.takeIf(File::isFile))
+    suspend fun picture(themeFile: File?, useTheme: Boolean): Bitmap = withContext(Dispatchers.IO) {
+        val sources = listOfNotNull(file.takeIf(File::isFile), themeFile?.takeIf { useTheme && it.isFile })
         sources.firstNotNullOfOrNull { source ->
             runCatching { decode(ImageDecoder.createSource(source)) }.getOrNull()
-        }
+        } ?: artwork ?: AuraSample.image
     }
 
     private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -122,16 +131,16 @@ internal class AuraStore(context: Context) {
     }
 }
 
-internal data class WorkspaceGlass(val appearance: AuraAppearance, val wallpaper: Bitmap?)
-
-internal val LocalWorkspaceGlass = androidx.compose.runtime.staticCompositionLocalOf<WorkspaceGlass?> { null }
 
 @Composable
 internal fun auraWallpaper(runtime: Runtime): Bitmap? {
     val aura = runtime.aura
     val themeFile = runtime.themes.background
-    val source by produceState<Bitmap?>(null, aura, aura.revision, themeFile) { value = aura.picture(themeFile) }
-    return source ?: runtime.themes.wallpaper?.asAndroidBitmap()
+    val useTheme = aura.appearance.useThemeBackdrop
+    val source by produceState<Bitmap?>(null, aura, aura.revision, themeFile, useTheme) {
+        value = aura.picture(themeFile, useTheme)
+    }
+    return source ?: if (useTheme) runtime.themes.wallpaper?.asAndroidBitmap() else AuraSample.image
 }
 
 @Composable
@@ -185,8 +194,12 @@ internal fun AuraSurface(
 }
 
 @RequiresApi(33)
-private class AuraLens(private val shader: RuntimeShader) {
+internal class AuraLens(private val shader: RuntimeShader) {
     val brush = ShaderBrush(shader)
+
+    fun setWallpaper(input: BitmapShader) {
+        shader.setInputShader("wallpaper", input)
+    }
 
     fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float) {
         shader.setFloatUniform("extent", width, height)
@@ -203,7 +216,7 @@ private class AuraLens(private val shader: RuntimeShader) {
     }
 }
 
-private object AuraSample {
+internal object AuraSample {
     val image by lazy {
         val width = 720
         val height = 500
@@ -243,8 +256,17 @@ float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.54
 half4 main(float2 p) {
     float2 uv = p / extent;
     float2 n = uv * 2.0 - 1.0;
-    float edge = smoothstep(.50, 1.0, max(abs(n.x), abs(n.y)));
-    float2 ray = n * (7.0 + 26.0 * edge);
+    float shortest = min(extent.x, extent.y);
+    float radius = min(shortest * .30, 30.0);
+    float2 center = p - extent * .5;
+    float2 inset = abs(center) - (extent * .5 - radius);
+    float2 corner = max(inset, float2(0.0));
+    float edgeDist = radius - length(corner) - min(0.0, max(inset.x, inset.y));
+    float edge = 1.0 - smoothstep(0.0, clamp(shortest * .18, 8.0, 32.0), edgeDist);
+    float2 normal = length(corner) > .01 ? normalize(corner)
+        : (inset.x > inset.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
+    normal *= sign(center);
+    float2 ray = n * 4.0 + normal * edge * (10.0 + edge * 24.0);
     float frost = 0.0;
     if (material == 2.0) {
         float2 facets = float2(uv.x * 17.0 + uv.y * 6.0, uv.y * 19.0 - uv.x * 7.0);
@@ -274,7 +296,8 @@ half4 main(float2 p) {
     half3 color = half3(wallpaper.eval(refracted + dispersion).r,
                        wallpaper.eval(refracted).g,
                        wallpaper.eval(refracted - dispersion).b);
-    half shine = half(amount * (pow(edge, 4.0) * .25 + frost * .25 + wave * .19));
+    float facing = .35 + .65 * max(0.0, dot(normal, float2(-.45, -.89)));
+    half shine = half(amount * (pow(edge, 4.0) * .44 * facing + frost * .25 + wave * .19));
     return half4(color + half3(.53,.73,.92) * shine, 1.0);
 }
 """
@@ -346,8 +369,15 @@ internal fun AuraStudio(runtime: Runtime) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Action(stringResource(R.string.craka_aura_pick_photo), Modifier.weight(1f), enabled = !busy) { photo.launch("image/*") }
-            Action(stringResource(R.string.craka_aura_theme_photo), Modifier.weight(1f), enabled = !busy && store.custom) {
-                editImage { store.clear() }
+            if (store.custom) {
+                Action(stringResource(R.string.craka_aura_clear_photo), Modifier.weight(1f), enabled = !busy) {
+                    editImage { store.clear() }
+                }
+            } else {
+                Action(
+                    stringResource(if (appearance.useThemeBackdrop) R.string.craka_aura_craka_photo else R.string.craka_aura_theme_photo),
+                    Modifier.weight(1f), enabled = !busy,
+                ) { store.update(appearance.copy(useThemeBackdrop = !appearance.useThemeBackdrop)) }
             }
         }
         if (error) CrakaText(context.getString(R.string.craka_aura_photo_error), color = Pink)
