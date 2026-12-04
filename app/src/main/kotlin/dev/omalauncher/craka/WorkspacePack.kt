@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.snapshotFlow
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.theme.Style
 import dev.omalauncher.upgrade.writeAtomically
 import dev.omalauncher.widgets.Screen
 import dev.omalauncher.widgets.lang.Compiler
@@ -29,6 +30,10 @@ internal enum class WorkspaceComponent(val key: String, val label: Int, val asse
     Battery("battery", R.string.craka_pack_battery, "craka/workspace/battery.owl", OwlKind.Widget),
     Notebook("notebook", R.string.craka_pack_notebook, "craka/workspace/notebook.owl", OwlKind.App),
     QuickPanel("quick-panel", R.string.craka_pack_quick_tools, "craka/workspace/quick-panel.owl", OwlKind.Panel),
+    BorealisOverview("borealis-overview", R.string.craka_borealis_overview, "craka/borealis/overview.owl", OwlKind.Widget),
+    BorealisProjects("borealis-projects", R.string.craka_borealis_projects, "craka/borealis/projects.owl", OwlKind.Widget),
+    BorealisServices("borealis-services", R.string.craka_borealis_services, "craka/borealis/services.owl", OwlKind.Widget),
+    BorealisPanel("borealis-panel", R.string.craka_borealis_panel, "craka/borealis/panel.owl", OwlKind.Panel),
 }
 
 internal data class WorkspacePack(
@@ -38,12 +43,14 @@ internal data class WorkspacePack(
     val strength: Int,
     val components: List<WorkspaceComponent>,
     val linux: List<String>,
+    val skin: WorkspaceSkin? = null,
 ) {
     fun filename(component: WorkspaceComponent) = FILE_PREFIX + id + "-" + component.key + ".owl"
 
     companion object {
         const val FILE_PREFIX = "craka-pack-"
         const val STARTER = "craka/CRAKA-Starter.crakapack"
+        const val BOREALIS = "craka/CRAKA-Borealis.crakapack"
         const val MAX_BYTES = 16_384
         private val PACKAGES = setOf("git", "openssh", "neovim", "tmux", "ripgrep", "python", "curl", "bind", "iproute2")
         private val ID = Regex("[a-z][a-z0-9-]{0,31}")
@@ -53,7 +60,9 @@ internal data class WorkspacePack(
             val json = JSONTokener(bytes.decodeToString(throwOnInvalidSequence = true).removePrefix("\uFEFF"))
             val root = json.nextValue() as JSONObject
             require(json.nextClean() == 0.toChar())
-            require(root.keys().asSequence().toSet() == setOf("version", "id", "title", "aura", "components", "linux"))
+            val keys = root.keys().asSequence().toSet()
+            require(keys - "skin" == setOf("version", "id", "title", "aura", "components", "linux"))
+            val skin = if (root.has("skin")) WorkspaceSkin.entries.single { it.name.lowercase() == root.get("skin") } else null
             require(root.get("version") == 1)
             val id = root.get("id") as String
             val title = root.get("title") as String
@@ -69,7 +78,7 @@ internal data class WorkspacePack(
             require(components.isNotEmpty())
             val packages = root.getJSONArray("linux").strings(PACKAGES.size)
             require(PACKAGES.containsAll(packages))
-            return WorkspacePack(id, title, material, strength, components, packages)
+            return WorkspacePack(id, title, material, strength, components, packages, skin)
         }
 
         private fun JSONArray.strings(max: Int): List<String> {
@@ -114,6 +123,7 @@ internal suspend fun installWorkspacePack(
     runtime: Runtime,
     pack: WorkspacePack,
     usePanel: Boolean,
+    makeDefault: Boolean,
 ): WorkspaceInstallation = workspaceInstallLock.withLock {
     val engine = runtime.widgets
     withTimeout(20_000) { snapshotFlow { engine.loaded }.first { it } }
@@ -130,6 +140,11 @@ internal suspend fun installWorkspacePack(
     val page = if (tiles.isEmpty()) null else existingPage ?: ((engine.itemsByPageOn(Screen.MAIN).keys.maxOrNull() ?: 0).coerceAtLeast(0) + 1)
     // Commit the bounded write and its placements together even if the screen is closed mid-install.
     withContext(NonCancellable) {
+        when (pack.skin) {
+            WorkspaceSkin.Borealis -> runtime.themes.useBorealis()
+            WorkspaceSkin.Classic -> runtime.themes.leaveBorealis()
+            null -> Unit
+        }
         withContext(Dispatchers.IO) {
             val created = mutableListOf<File>()
             val originals = mutableMapOf<File, ByteArray>()
@@ -159,7 +174,14 @@ internal suspend fun installWorkspacePack(
                 if (engine.layout.page(name, Screen.MAIN) == null) engine.layout.setPage(name, page, Screen.MAIN)
             }
         }
-        runtime.aura.update(runtime.aura.appearance.copy(material = pack.material, strength = pack.strength))
+        val appearance = runtime.aura.appearance.copy(material = pack.material, strength = pack.strength)
+        runtime.aura.update(pack.skin?.let {
+            appearance.copy(
+                skin = it, useThemeBackdrop = false, useCustomBackdrop = false,
+                borealisPanel = if (it == WorkspaceSkin.Borealis) panel else appearance.borealisPanel,
+            )
+        } ?: appearance)
+        if (makeDefault && page != null && page in 1..99) runtime.style.update { it.with(Style.HOME_PAGE, page) }
         if (usePanel && panel != null) runtime.gestures.swipeDown = panel
         runtime.finishWelcome()
     }

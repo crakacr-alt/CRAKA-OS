@@ -25,6 +25,7 @@ internal data class WorkspaceGlass(
     val appearance: AuraAppearance,
     val wallpaper: Bitmap,
     val offset: () -> Float,
+    val motion: () -> Float,
 )
 
 internal val LocalWorkspaceGlass = staticCompositionLocalOf<WorkspaceGlass?> { null }
@@ -90,7 +91,7 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
                     if (Build.VERSION.SDK_INT >= 33) optic?.setWallpaper(input)
                 }
                 if (Build.VERSION.SDK_INT >= 33 && optic != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                    optic.update(size.width, size.height, glass.appearance, Offset.Zero, 1f)
+                    optic.update(size.width, size.height, glass.appearance, Offset.Zero, 1f, glass.motion())
                     drawRect(optic.brush)
                 } else {
                     drawRect(original)

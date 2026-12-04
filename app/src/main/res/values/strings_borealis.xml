@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Built-in Borealis theme</string>
+    <string name="craka_borealis_description">Aurora wallpaper, animated glass and a dock for apps, files and Linux tools.</string>
+    <string name="craka_borealis_overview">Widget · Time and battery</string>
+    <string name="craka_borealis_projects">Widget · Projects and files</string>
+    <string name="craka_borealis_services">Widget · Servers and network</string>
+    <string name="craka_borealis_panel">OWL panel · Borealis Control Centre</string>
+    <string name="craka_borealis_control">Panel</string>
+    <string name="craka_borealis_restore_photo">Use my saved wallpaper</string>
+    <string name="craka_skin_classic">Classic</string>
+    <string name="craka_pack_start_on">Open this page at launch · on</string>
+    <string name="craka_pack_start_off">Open this page at launch · off</string>
+    <string name="craka_arch_preserved">Existing Linux files were kept. The current Arch installation could not be verified.</string>
+</resources>

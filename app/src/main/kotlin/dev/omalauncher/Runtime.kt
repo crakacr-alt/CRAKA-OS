@@ -289,7 +289,7 @@ class Runtime(
             widgets.start()
             themes.load()
             style.start()
-            if (launcherReady) scope.launch { themes.ensureRelease() }
+            if (launcherReady && !bootstrap.wanted) scope.launch { themes.ensureRelease() }
             when {
                 !bootstrap.wanted -> bootstrap.run()
                 linuxStopped && bootstrap.installedWhileStopped() -> Unit
@@ -308,7 +308,7 @@ class Runtime(
         if (launcherReady) return
         prefs.edit().putBoolean(SETUP_DONE, true).apply()
         launcherReady = true
-        if (started && themes.loaded) scope.launch { themes.ensureRelease() }
+        if (started && themes.loaded && !bootstrap.wanted) scope.launch { themes.ensureRelease() }
     }
 
     fun installLinux(agents: List<Agent>) = runLinux { bootstrap.install(agents) }
@@ -436,10 +436,10 @@ class Runtime(
         } else {
             terminalFont.write()
         }
+        themes.renderGuest()
         linux = true
         scope.launch { launcherFont.apply() }
         scope.launch { refreshApps() }
-        themes.renderGuest()
         withContext(Dispatchers.IO) {
             provisioner.sync()
             audio.start()

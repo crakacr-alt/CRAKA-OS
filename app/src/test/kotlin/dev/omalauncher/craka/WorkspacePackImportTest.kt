@@ -15,12 +15,22 @@ class WorkspacePackImportTest {
 
     @Test
     fun publishedStarterLinksUseTheBundledPack() {
-        for (version in listOf("0.2.0", "0.2.1", "0.2.2")) {
+        for (version in listOf("0.2.0", "0.2.1", "0.2.2", "0.3.0")) {
             val result = loadWorkspacePackLink(start + "v" + version + "-community/CRAKA-Starter.crakapack?download=1", { starter }) {
                 error("Official Starter import should work offline")
             }
             assertSame(starter, result)
         }
+    }
+
+    @Test
+    fun resolvesBorealisFromItsOwnBundledAsset() {
+        val borealis = starter.copy(skin = WorkspaceSkin.Borealis)
+        val result = loadWorkspacePackLink(start + "v0.3.0-community/CRAKA-Borealis.crakapack", { asset ->
+            assertEquals(WorkspacePack.BOREALIS, asset)
+            borealis
+        }) { error("Borealis should work offline") }
+        assertSame(borealis, result)
     }
 
     @Test

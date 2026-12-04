@@ -29,6 +29,7 @@ import dev.omalauncher.Runtime
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.theme.Style
 import dev.omalauncher.ui.settings.SettingsPage
+import dev.omalauncher.widgets.lang.OwlKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -48,6 +49,7 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
     var working by remember { mutableStateOf(false) }
     var linuxInstalled by remember { mutableStateOf(false) }
     var usePanel by rememberSaveable { mutableStateOf(false) }
+    var makeDefault by rememberSaveable { mutableStateOf(false) }
 
     fun task(errorLabel: Int, block: suspend () -> Unit) {
         if (working) return
@@ -71,7 +73,7 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
         }
     }
 
-    fun packFromLink(value: String) = loadWorkspacePackLink(value, { readBundledWorkspacePack(context) })
+    fun packFromLink(value: String) = loadWorkspacePackLink(value, { asset -> readBundledWorkspacePack(context, asset) })
 
     fun preview(loader: () -> WorkspacePack) = task(R.string.craka_pack_file_error) {
         val pack = withContext(Dispatchers.IO) { loader() }
@@ -79,6 +81,7 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
         result = null
         linuxInstalled = false
         usePanel = !runtime.gestures.swipeDown.endsWith(".owl")
+        makeDefault = pack.skin != null
     }
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -130,6 +133,9 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
             Action(stringResource(R.string.craka_pack_starter), Modifier.fillMaxWidth(), enabled = !working) {
                 preview { readBundledWorkspacePack(context) }
             }
+            Action(stringResource(R.string.craka_borealis_builtin), Modifier.fillMaxWidth(), enabled = !working) {
+                preview { readBundledWorkspacePack(context, WorkspacePack.BOREALIS) }
+            }
         }
         if (working) CrakaText(stringResource(R.string.craka_pack_working), color = Blue)
         error?.let { CrakaText(stringResource(it), color = Pink) }
@@ -138,10 +144,17 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
             SurfaceCard(Modifier.fillMaxWidth()) {
                 CrakaText(pack.title, color = Ink, size = 21, bold = true)
                 CrakaText(stringResource(R.string.craka_pack_theme, stringResource(pack.material.label), pack.strength), color = Violet)
+                if (pack.skin == WorkspaceSkin.Borealis) CrakaText(stringResource(R.string.craka_borealis_description), color = Mint)
                 for (component in pack.components) CrakaText(stringResource(component.label), color = Muted)
                 if (pack.linux.isNotEmpty()) CrakaText(pack.linux.joinToString(" · "), color = Mint, size = 12)
                 if (installed == null) {
-                    if (WorkspaceComponent.QuickPanel in pack.components) {
+                    if (pack.skin != null && pack.components.any { it.kind == OwlKind.Widget }) {
+                        Action(
+                            stringResource(if (makeDefault) R.string.craka_pack_start_on else R.string.craka_pack_start_off),
+                            Modifier.fillMaxWidth(), highlight = makeDefault, enabled = !working,
+                        ) { makeDefault = !makeDefault }
+                    }
+                    if (pack.components.any { it.kind == OwlKind.Panel }) {
                         Action(
                             stringResource(if (usePanel) R.string.craka_pack_panel_on else R.string.craka_pack_panel_off),
                             Modifier.fillMaxWidth(), highlight = usePanel, enabled = !working,
@@ -149,7 +162,9 @@ internal fun WorkspacePackScreen(runtime: Runtime, initialLink: String) {
                     }
                     Action(stringResource(R.string.craka_pack_install), Modifier.fillMaxWidth(), highlight = true, enabled = !working) {
                         task(R.string.craka_pack_install_error) {
-                            result = installWorkspacePack(context, runtime, pack, usePanel)
+                            val installation = installWorkspacePack(context, runtime, pack, usePanel, makeDefault)
+                            result = installation
+                            if (makeDefault && installation.page != null) MainActivity.openWorkspace(context, installation.page)
                         }
                     }
                 } else {

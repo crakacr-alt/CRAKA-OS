@@ -274,6 +274,7 @@ internal fun HomeGrid(
     modifier: Modifier = Modifier,
     room: Dp = 0.dp,
     turned: Boolean = false,
+    compactRows: Boolean = false,
     side: HomeSide? = null,
     per: Int = 1,
 ) {
@@ -314,8 +315,14 @@ internal fun HomeGrid(
         val width = constraints.maxWidth / per
         val window = LocalWindowInfo.current.containerSize
         val windowSize = "${minOf(window.width, window.height)}x${maxOf(window.width, window.height)}"
-        val used by remember(slots, itemsOn, layout) {
-            derivedStateOf { slots.flatten().flatMap(itemsOn).maxOfOrNull { item -> layout.cell(item.key)?.let { if (item.resizable) it.bottom else it.y + 1 } ?: 0 } ?: 0 }
+        val used by remember(slots, itemsOn, layout, compactRows, pager) {
+            derivedStateOf {
+                val pages = if (compactRows) slots.getOrNull(pager.settledPage).orEmpty() else slots.flatten()
+                val occupied = pages.flatMap(itemsOn).maxOfOrNull { item ->
+                    layout.cell(item.key)?.let { if (item.resizable) it.bottom else it.y + 1 } ?: 0
+                } ?: 0
+                if (compactRows) occupied.coerceAtLeast(5) else occupied
+            }
         }
         val cols = layout.columns
         val grid =

@@ -57,11 +57,19 @@ internal enum class AuraMaterial(val label: Int) {
     Rain(R.string.craka_aura_rain),
 }
 
+internal enum class WorkspaceSkin(@androidx.annotation.StringRes val label: Int) {
+    Classic(R.string.craka_skin_classic),
+    Borealis(R.string.craka_borealis_name),
+}
+
 internal data class AuraAppearance(
     val material: AuraMaterial = AuraMaterial.Liquid,
     val strength: Int = 70,
     val reducedMotion: Boolean = false,
     val useThemeBackdrop: Boolean = false,
+    val skin: WorkspaceSkin = WorkspaceSkin.Classic,
+    val useCustomBackdrop: Boolean = true,
+    val borealisPanel: String? = null,
 ) {
     val enabled get() = material != AuraMaterial.Off
     val terminalOpacity get() = if (enabled) .90f - strength * .004f else 1f
@@ -71,21 +79,27 @@ internal class AuraStore(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("craka-aura", Context.MODE_PRIVATE)
     private val file = File(app.filesDir, "craka-wallpaper.jpg")
-    private val artwork by lazy {
-        runCatching { app.assets.open("craka/aura-wallpaper.webp").use { BitmapFactory.decodeStream(it) } }.getOrNull()
-    }
+    private val classicArtwork by lazy { readArtwork("craka/aura-wallpaper.webp") }
+    private val borealisArtwork by lazy { readArtwork("craka/borealis/wallpaper.webp") }
+
+    private fun readArtwork(asset: String): Bitmap? =
+        runCatching { app.assets.open(asset).use { BitmapFactory.decodeStream(it) } }.getOrNull()
     var appearance by mutableStateOf(
         AuraAppearance(
             AuraMaterial.entries.firstOrNull { it.name == prefs.getString("material", null) } ?: AuraMaterial.Liquid,
             prefs.getInt("strength", 70).coerceIn(0, 100),
             prefs.getBoolean("reduced_motion", false),
             prefs.getBoolean("use_theme_backdrop", false),
+            WorkspaceSkin.entries.firstOrNull { it.name == prefs.getString("workspace_skin", null) } ?: WorkspaceSkin.Classic,
+            prefs.getBoolean("use_custom_backdrop", true),
+            prefs.getString("borealis_panel", null),
         ),
     )
         private set
     var revision by mutableIntStateOf(0)
         private set
-    val custom get() = file.isFile
+    val hasCustomPhoto get() = file.isFile
+    val custom get() = appearance.useCustomBackdrop && hasCustomPhoto
 
     fun update(next: AuraAppearance) {
         appearance = next
@@ -93,6 +107,9 @@ internal class AuraStore(context: Context) {
             .putInt("strength", next.strength)
             .putBoolean("reduced_motion", next.reducedMotion)
             .putBoolean("use_theme_backdrop", next.useThemeBackdrop)
+            .putString("workspace_skin", next.skin.name)
+            .putBoolean("use_custom_backdrop", next.useCustomBackdrop)
+            .putString("borealis_panel", next.borealisPanel)
             .apply()
     }
 
@@ -107,6 +124,7 @@ internal class AuraStore(context: Context) {
                 bitmap.recycle()
             }
         }
+        update(appearance.copy(useCustomBackdrop = true))
         revision++
     }
 
@@ -115,12 +133,13 @@ internal class AuraStore(context: Context) {
         revision++
     }
 
-    suspend fun picture(themeFile: File?, useTheme: Boolean): Bitmap = withContext(Dispatchers.IO) {
-        val sources = listOfNotNull(file.takeIf(File::isFile), themeFile?.takeIf { useTheme && it.isFile })
-        sources.firstNotNullOfOrNull { source ->
-            runCatching { decode(ImageDecoder.createSource(source)) }.getOrNull()
-        } ?: artwork ?: AuraSample.image
-    }
+    suspend fun picture(themeFile: File?, useTheme: Boolean, useCustom: Boolean, skin: WorkspaceSkin): Bitmap =
+        withContext(Dispatchers.IO) {
+            val sources = listOfNotNull(file.takeIf { useCustom && it.isFile }, themeFile?.takeIf { useTheme && it.isFile })
+            sources.firstNotNullOfOrNull { source ->
+                runCatching { decode(ImageDecoder.createSource(source)) }.getOrNull()
+            } ?: (if (skin == WorkspaceSkin.Borealis) borealisArtwork else classicArtwork) ?: AuraSample.image
+        }
 
     private fun decode(source: ImageDecoder.Source): Bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
         val width = info.size.width
@@ -136,9 +155,12 @@ internal class AuraStore(context: Context) {
 internal fun auraWallpaper(runtime: Runtime): Bitmap? {
     val aura = runtime.aura
     val themeFile = runtime.themes.background
-    val useTheme = aura.appearance.useThemeBackdrop
-    val source by produceState<Bitmap?>(null, aura, aura.revision, themeFile, useTheme) {
-        value = aura.picture(themeFile, useTheme)
+    val appearance = aura.appearance
+    val useTheme = appearance.useThemeBackdrop
+    val useCustom = appearance.useCustomBackdrop
+    val skin = appearance.skin
+    val source by produceState<Bitmap?>(null, aura, aura.revision, themeFile, useTheme, useCustom, skin) {
+        value = aura.picture(themeFile, useTheme, useCustom, skin)
     }
     return source ?: if (useTheme) runtime.themes.wallpaper?.asAndroidBitmap() else AuraSample.image
 }
@@ -201,12 +223,13 @@ internal class AuraLens(private val shader: RuntimeShader) {
         shader.setInputShader("wallpaper", input)
     }
 
-    fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float) {
+    fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float, motion: Float = 0f) {
         shader.setFloatUniform("extent", width, height)
         shader.setFloatUniform("amount", appearance.strength / 100f)
         shader.setFloatUniform("material", appearance.material.ordinal.toFloat())
         shader.setFloatUniform("contact", touch.x, touch.y)
         shader.setFloatUniform("phase", phase)
+        shader.setFloatUniform("drift", motion)
     }
 
     companion object {
@@ -251,6 +274,7 @@ uniform float amount;
 uniform float material;
 uniform float2 contact;
 uniform float phase;
+uniform float drift;
 
 float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 half4 main(float2 p) {
@@ -298,7 +322,8 @@ half4 main(float2 p) {
                        wallpaper.eval(refracted - dispersion).b);
     float facing = .35 + .65 * max(0.0, dot(normal, float2(-.45, -.89)));
     half shine = half(amount * (pow(edge, 4.0) * .44 * facing + frost * .25 + wave * .19));
-    return half4(color + half3(.53,.73,.92) * shine, 1.0);
+    float glint = drift > 0.0 ? amount * pow(edge, 2.0) * (.045 + .04 * sin(drift * .85 + uv.x * 5.0 + uv.y * 3.0)) : 0.0;
+    return half4(color + half3(.53,.73,.92) * shine + half3(.28,.92,.73) * half(glint), 1.0);
 }
 """
 
@@ -343,6 +368,19 @@ internal fun AuraStudio(runtime: Runtime) {
                 CrakaText("craka@arch ~ $", color = Mint, mono = true)
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            for (skin in WorkspaceSkin.entries) {
+                Action(stringResource(skin.label), Modifier.weight(1f), highlight = skin == appearance.skin) {
+                    editImage {
+                        when (skin) {
+                            WorkspaceSkin.Borealis -> runtime.themes.useBorealis()
+                            WorkspaceSkin.Classic -> runtime.themes.leaveBorealis()
+                        }
+                        store.update(appearance.copy(skin = skin, useThemeBackdrop = false, useCustomBackdrop = false))
+                    }
+                }
+            }
+        }
         for (row in AuraMaterial.entries.chunked(2)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 row.forEach { material ->
@@ -378,6 +416,11 @@ internal fun AuraStudio(runtime: Runtime) {
                     stringResource(if (appearance.useThemeBackdrop) R.string.craka_aura_craka_photo else R.string.craka_aura_theme_photo),
                     Modifier.weight(1f), enabled = !busy,
                 ) { store.update(appearance.copy(useThemeBackdrop = !appearance.useThemeBackdrop)) }
+            }
+        }
+        if (!store.custom && store.hasCustomPhoto) {
+            Action(stringResource(R.string.craka_borealis_restore_photo), Modifier.fillMaxWidth()) {
+                store.update(appearance.copy(useCustomBackdrop = true))
             }
         }
         if (error) CrakaText(context.getString(R.string.craka_aura_photo_error), color = Pink)

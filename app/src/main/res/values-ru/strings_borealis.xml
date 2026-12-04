@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Встроенная тема Borealis</string>
+    <string name="craka_borealis_description">Обои с северным сиянием, анимированное стекло и док с приложениями, файлами и Linux-инструментами.</string>
+    <string name="craka_borealis_overview">Виджет · Время и заряд</string>
+    <string name="craka_borealis_projects">Виджет · Проекты и файлы</string>
+    <string name="craka_borealis_services">Виджет · Серверы и сеть</string>
+    <string name="craka_borealis_panel">Панель OWL · Центр управления Borealis</string>
+    <string name="craka_borealis_control">Панель</string>
+    <string name="craka_borealis_restore_photo">Вернуть сохранённые обои</string>
+    <string name="craka_skin_classic">Классика</string>
+    <string name="craka_pack_start_on">Открывать эту страницу при запуске · вкл</string>
+    <string name="craka_pack_start_off">Открывать эту страницу при запуске · выкл</string>
+    <string name="craka_arch_preserved">Файлы Linux сохранены. Не удалось подтвердить, что существующая установка Arch готова к запуску.</string>
+</resources>

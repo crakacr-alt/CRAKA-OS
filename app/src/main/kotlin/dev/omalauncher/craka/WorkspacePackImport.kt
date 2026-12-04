@@ -20,9 +20,10 @@ import javax.net.ssl.HttpsURLConnection
 
 internal class WorkspacePackImportError(@StringRes val label: Int, cause: Exception? = null) : IOException(cause)
 
-private const val STARTER_RELEASE = "/crakacr-alt/CRAKA-OS/releases/download/"
-private val starterPaths = setOf("v0.2.0-community", "v0.2.1-community", "v0.2.2-community")
-    .map { STARTER_RELEASE + it + "/CRAKA-Starter.crakapack" }.toSet()
+private const val RELEASE_PATH = "/crakacr-alt/CRAKA-OS/releases/download/"
+private val bundledPacks = setOf("v0.2.0-community", "v0.2.1-community", "v0.2.2-community", "v0.3.0-community")
+    .associate { RELEASE_PATH + it + "/CRAKA-Starter.crakapack" to WorkspacePack.STARTER } +
+    (RELEASE_PATH + "v0.3.0-community/CRAKA-Borealis.crakapack" to WorkspacePack.BOREALIS)
 
 internal fun workspaceUri(raw: String): URI {
     require(raw.length in 1..2048)
@@ -33,20 +34,20 @@ internal fun workspaceUri(raw: String): URI {
 
 internal fun loadWorkspacePackLink(
     raw: String,
-    starter: () -> WorkspacePack,
+    bundled: (String) -> WorkspacePack,
     remote: (URI) -> WorkspacePack = ::downloadWorkspacePack,
 ): WorkspacePack {
     val url = importStage(R.string.craka_pack_link_error) { workspaceUri(raw.trim()) }
     if (url.path.endsWith(".apk", ignoreCase = true)) throw WorkspacePackImportError(R.string.craka_pack_apk_error)
-    if (url.host.equals("github.com", ignoreCase = true) && url.port in setOf(-1, 443) && url.rawPath in starterPaths) {
-        return starter()
+    if (url.host.equals("github.com", ignoreCase = true) && url.port in setOf(-1, 443)) {
+        bundledPacks[url.rawPath]?.let { return bundled(it) }
     }
     return remote(url)
 }
 
-internal fun readBundledWorkspacePack(context: Context): WorkspacePack =
+internal fun readBundledWorkspacePack(context: Context, asset: String = WorkspacePack.STARTER): WorkspacePack =
     importStage(R.string.craka_pack_file_error) {
-        context.assets.open(WorkspacePack.STARTER).use { parseWorkspacePack(it.readBoundedBytes(WorkspacePack.MAX_BYTES + 1)) }
+        context.assets.open(asset).use { parseWorkspacePack(it.readBoundedBytes(WorkspacePack.MAX_BYTES + 1)) }
     }
 
 private fun parseWorkspacePack(bytes: ByteArray): WorkspacePack =

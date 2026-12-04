@@ -22,6 +22,8 @@ import dev.omalauncher.system.assetText
 import dev.omalauncher.ui.Palette
 import dev.omalauncher.ui.decodeForScreen
 import dev.omalauncher.upgrade.appStamp
+import dev.omalauncher.upgrade.writeAtomically
+import java.nio.file.Files
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -183,7 +185,7 @@ class ThemeStore(
         val theme = themes.firstOrNull { it.name == picked } ?: return
         current = theme
         Palette.apply(theme.colors)
-        if (isLinux() && prefs.getString(RENDERED_BY, null) != appStamp(context)) {
+        if (isLinux() && (prefs.getString(RENDERED_BY, null) != appStamp(context) || !guest.hasFootConfig())) {
             withContext(Dispatchers.IO) { guest.render(theme) }
             prefs.edit().putString(RENDERED_BY, appStamp(context)).apply()
         }
@@ -353,6 +355,42 @@ class ThemeStore(
         }
     }
 
+    internal suspend fun useBorealis() {
+        val name = BOREALIS_THEME
+        val installed = withContext(Dispatchers.IO) {
+            val directory = File(dirs.user, name)
+            val backgrounds = File(directory, "backgrounds")
+            check(!Files.isSymbolicLink(directory.toPath()) && !Files.isSymbolicLink(backgrounds.toPath()))
+            val resources = mapOf("colors.toml" to File(directory, "colors.toml"), "wallpaper.webp" to File(backgrounds, "borealis.webp"))
+            for ((asset, output) in resources) {
+                check(!Files.isSymbolicLink(output.toPath()))
+                if (!output.isFile) {
+                    check(!output.exists() && (output.parentFile!!.isDirectory || output.parentFile!!.mkdirs()))
+                    context.assets.open("craka/borealis/" + asset).use { writeAtomically(output, it.readBytes()) }
+                }
+            }
+            checkNotNull(dirs.load(name))
+        }
+        rescan()
+        if (picked != name) {
+            prefs.edit().putString(PREVIOUS_THEME, picked).putString(PREVIOUS_BACKGROUND, style.style[Style.BACKGROUND]).apply()
+        }
+        if (current?.name != installed.name) apply(installed)
+    }
+
+    internal suspend fun leaveBorealis() {
+        if (picked != BOREALIS_THEME) return
+        val previous = prefs.getString(PREVIOUS_THEME, DEFAULT_THEME) ?: DEFAULT_THEME
+        val theme = withContext(Dispatchers.IO) { dirs.load(previous) }
+        if (theme != null) {
+            val background = prefs.getString(PREVIOUS_BACKGROUND, null)
+            style.update { it.with(Style.THEME, theme.name).with(Style.BACKGROUND, background) }
+            show(theme, background?.let(theme::backgroundNamed) ?: theme.backgrounds().firstOrNull())
+        } else {
+            (bundled.firstOrNull { it.name == previous } ?: bundled.firstOrNull { it.name == DEFAULT_THEME })?.let(::pick)
+        }
+    }
+
     suspend fun apply(theme: OmarchyTheme) {
         style.update { it.with(Style.THEME, theme.name).with(Style.BACKGROUND, null) }
         show(theme, theme.backgrounds().firstOrNull())
@@ -378,7 +416,9 @@ class ThemeStore(
 
     /** The caller syncs [managed] afterwards. */
     suspend fun renderGuest() {
-        val theme = current ?: return
+        val theme = current ?: savedTheme() ?: bundled.firstOrNull { it.name == picked }?.let {
+            OmarchyTheme(it.name, emptyList(), it.colors)
+        } ?: OmarchyTheme(picked, emptyList(), ThemeColors.resolve(emptyMap()))
         withContext(Dispatchers.IO) {
             guest.render(theme)
             background?.let(guest::linkBackground)
@@ -471,6 +511,9 @@ class ThemeStore(
 
         private const val RENDERED_BY = "rendered_by"
         private const val DEFAULT_THEME = "tokyo-night"
+        private const val BOREALIS_THEME = "craka-borealis"
+        private const val PREVIOUS_THEME = "craka_previous_theme"
+        private const val PREVIOUS_BACKGROUND = "craka_previous_background"
 
         val changeListeners = CopyOnWriteArraySet<() -> Unit>()
 

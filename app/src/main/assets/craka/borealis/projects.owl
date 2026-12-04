@@ -1,0 +1,28 @@
+widget "Borealis Projects" {
+  meta { owl: 16; category: "productivity"; license: "MIT" }
+  size: 3x3
+  minSize: 2x2
+  order: 2
+  strings {
+    en { title: "Projects"; terminal: "Terminal"; files: "Files" }
+    ru { title: "Проекты"; terminal: "Терминал"; files: "Файлы" }
+  }
+  let tools = [
+    {label: "Git", action: "craka:git"},
+    {label: str.terminal, action: "craka:terminal"},
+    {label: str.files, action: "craka:files"}
+  ]
+
+  Column {
+    fill: true; padding: [7, 4]; gap: 4; justify: center
+    Text { text: str.title; font: sans; fontSize: 16; bold: true; color: "#effbfb"; maxLines: 1 }
+    for tool in tools key tool.action {
+      Box {
+        fill: width; height: tileHeight != null && tileHeight < 130 ? 21 : 30
+        align: start; padding: [8, 0]; radius: 8; background: "#1d3844"
+        onTap: launcher(tool.action)
+        Text { text: tool.label; font: sans; style: small; bold: true; color: "#b1f1dc"; maxLines: 1 }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+panel "Borealis Control Centre" {
+  meta { owl: 16; category: "system"; license: "MIT" }
+  keyboard: false
+  opacity: 0.88
+  strings {
+    en { title: "Control centre"; terminal: "Terminal"; servers: "Servers"; network: "Network"; packs: "Workspace packs"; theme: "Appearance" }
+    ru { title: "Центр управления"; terminal: "Терминал"; servers: "Серверы"; network: "Сеть"; packs: "Пакеты"; theme: "Оформление" }
+  }
+  let tools = [
+    {label: str.terminal, action: "craka:terminal"}, {label: str.servers, action: "craka:servers"},
+    {label: "SFTP", action: "craka:sftp"}, {label: str.network, action: "craka:network"},
+    {label: "CRM", action: "craka:crm"}, {label: "CRAKA AI", action: "craka:ai"},
+    {label: str.packs, action: "craka:packs"}, {label: str.theme, action: "craka:aura"}
+  ]
+  Column {
+    align: center; fill: width; padding: [16, 20]
+    Column {
+      width: min(screenWidth - 32, 500); gap: 13
+      Text { text: str.title; font: sans; fontSize: 22; bold: true; color: "#effbfb" }
+      Grid {
+        columns: 2; gap: 8; fill: width
+        for tool in tools key tool.action {
+          Box {
+            height: 43; fill: width; align: center; radius: 11; background: "#233b51"
+            onTap: launcher(tool.action)
+            Text { text: tool.label; font: sans; align: center; style: small; bold: true; color: "#c5e7ee"; maxLines: 1 }
+          }
+        }
+      }
+    }
+  }
+}

@@ -6,6 +6,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import android.app.WallpaperManager
+import androidx.compose.ui.platform.LocalContext
+import dev.omalauncher.craka.CrakaActivity
+import dev.omalauncher.craka.WorkspaceSkin
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
@@ -117,6 +120,8 @@ fun HomeScreen(
     state: LauncherState,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val borealis = runtime.aura.appearance.skin == WorkspaceSkin.Borealis
     val engine = runtime.widgets
     val linuxState = linuxPhase(runtime)
     val arrange = remember { Arrange() }
@@ -168,7 +173,7 @@ fun HomeScreen(
     LaunchedEffect(arrange.folder) {
         if (arrange.folder == null && engine.shortcuts.items.any { it.key == state.editing && it.folder != null }) state.editing = null
     }
-    LaunchedEffect(engine) {
+    LaunchedEffect(engine, context) {
         engine.launcherAction = { action ->
             when (action) {
                 // "themes" from before the screen was style; widgets still send it.
@@ -179,6 +184,28 @@ fun HomeScreen(
                 "linux" -> state.show(SettingsPage.Linux)
                 "drawer" -> state.open()
                 "settings" -> state.show()
+                "craka:files" -> {
+                    state.closePull()
+                    runtime.openFiles()
+                }
+                "craka:terminal" -> {
+                    state.closePull()
+                    runtime.terminal(null, context.getString(R.string.craka_terminal))
+                }
+                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:crm", "craka:ai", "craka:packs", "craka:aura" -> {
+                    val tool = when (action) {
+                        "craka:git" -> CrakaActivity.GIT
+                        "craka:servers" -> CrakaActivity.SERVERS
+                        "craka:sftp" -> CrakaActivity.FILES
+                        "craka:network" -> CrakaActivity.NETWORK
+                        "craka:crm" -> CrakaActivity.CRM
+                        "craka:ai" -> CrakaActivity.AI
+                        "craka:packs" -> CrakaActivity.PACK
+                        else -> CrakaActivity.AURA
+                    }
+                    state.closePull()
+                    CrakaActivity.open(context, tool)
+                }
                 else ->
                     action.removePrefix("page:").takeIf { it != action }?.toIntOrNull()?.let {
                         state.close()
@@ -311,9 +338,10 @@ fun HomeScreen(
     }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val extraKeys = terminals.active != null && extraKeysWanted()
-    val side = homeSide()
+    val side = if (borealis) null else homeSide()
     val focusManager = LocalFocusManager.current
-    val turned = homeTurned()
+    val landscape = homeTurned()
+    val turned = !borealis && landscape
     val sideRoom = sideWidth(runtime)
     val barRoom = with(density) { state.barHeight.takeIf { it > 0 }?.toDp() ?: (PromptBarHeight + HomeGap + EdgeGap) }
     LaunchedEffect(extraKeys) { if (!extraKeys) terminals.extraKeys = null }
@@ -438,8 +466,13 @@ fun HomeScreen(
             },
             // Compose skips a function of its own when its tile didn't change; a lambda's body here would run for every tile.
             render = { item, placed, selected -> HomeTile(item, placed, selected, runtime, state, arrange, turned, linuxState) },
-            room = if (LauncherStyle.recentApps && side == null) stripRoom(runtime, vertical = false) else 0.dp,
+            room = when {
+                borealis -> BorealisDockRoom
+                LauncherStyle.recentApps && side == null -> stripRoom(runtime, vertical = false)
+                else -> 0.dp
+            },
             turned = turned,
+            compactRows = borealis && landscape,
             side = side,
             per = per,
             onLongPressEmpty = { state.homeMenuOpen = true },

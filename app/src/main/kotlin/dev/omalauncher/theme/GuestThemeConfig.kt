@@ -1,7 +1,8 @@
 package dev.omalauncher.theme
 
 import androidx.annotation.WorkerThread
-import dev.omalauncher.storage.LauncherData
+import java.nio.file.Files
+import dev.omalauncher.upgrade.ManagedFiles
 import android.system.Os
 import dev.omalauncher.linux.Proot
 import dev.omalauncher.linux.TerminalFont
@@ -10,6 +11,43 @@ import dev.omalauncher.upgrade.Managed
 import dev.omalauncher.upgrade.Policy
 import dev.omalauncher.upgrade.writeAtomically
 import java.io.File
+
+private val footHex = Regex("[0-9a-fA-F]{6}")
+
+internal fun offlineFootPalette(colors: Map<String, String>): String {
+    val defaults = listOf("131e2a", "ef8ea0", "94dcbb", "e8c987", "8bb7e9", "b6a8e8", "82dad8", "e2f1f5")
+    fun color(key: String, fallback: String) = colors[key]?.removePrefix("#")?.takeIf(footHex::matches) ?: fallback
+    return buildString {
+        appendLine("[colors-dark]")
+        appendLine("background=" + color("background", defaults.first()))
+        appendLine("foreground=" + color("foreground", defaults.last()))
+        appendLine("selection-background=" + color("selection_background", "315967"))
+        appendLine("selection-foreground=" + color("selection_foreground", defaults.last()))
+        for ((i, fallback) in defaults.withIndex()) {
+            appendLine("regular" + i + "=" + color("color" + i, fallback))
+            appendLine("bright" + i + "=" + color("color" + (8 + i), fallback))
+        }
+    }
+}
+
+private fun footColors(colors: Map<String, String>): Map<String, String> {
+    val accent = colors["accent"] ?: colors["blue"] ?: return colors
+    val background = colors["background"] ?: return colors
+    return colors + mapOf("selection_background" to accent, "selection_foreground" to background)
+}
+
+internal fun writeGuestThemeFiles(theme: OmarchyTheme, themeDir: File, templatesDir: File) {
+    val files = theme.guestFiles().mapValues { (_, source) -> source.readBytes() }.toMutableMap()
+    templatesDir.listFiles { f -> f.extension == "tpl" }.orEmpty().forEach { tpl ->
+        val colors = if (tpl.name == "foot.ini.tpl") footColors(theme.colors) else theme.colors
+        files.getOrPut(tpl.nameWithoutExtension) { Templates.render(tpl.readText(), colors).encodeToByteArray() }
+    }
+    if (files["foot.ini"]?.isNotEmpty() != true) files["foot.ini"] = offlineFootPalette(footColors(theme.colors)).encodeToByteArray()
+    if (Files.isSymbolicLink(themeDir.toPath())) Files.delete(themeDir.toPath())
+    themeDir.mkdirs()
+    val managed = files.map { (name, contents) -> Managed(File(themeDir, name), Policy.Owned) { contents } }
+    ManagedFiles(themeDir, File(themeDir.parentFile, ".craka-theme-manifest.json")).sync(managed)
+}
 
 /** What omarchy-theme-set would write inside the guest, plus configs for Omarchy's terminal apps. */
 class GuestThemeConfig(
@@ -20,20 +58,16 @@ class GuestThemeConfig(
     private val templatesDir = File(omarchyDir, "default/themed")
     private val currentDir = File(home, ".local/state/omarchy/current")
 
+    private val themeDir = File(currentDir, "theme")
+
+    fun hasFootConfig() = File(themeDir, "foot.ini").let { it.isFile && it.length() > 0 }
+
     /** foot, btop and the rest include current/theme. A file the theme ships wins over the template's. */
+    @Synchronized
     fun render(theme: OmarchyTheme) {
-        val themeDir = File(currentDir, "theme")
-        // In the guest's home, where Omarchy's own scripts make current/theme a link to a theme: emptied through
-        // the link, that theme would be lost.
-        LauncherData.deleteTree(themeDir)
-        themeDir.mkdirs()
-        theme.guestFiles().forEach { (name, file) -> file.copyTo(File(themeDir, name)) }
-        File(currentDir, "theme.name").writeText(theme.name + "\n")
-        templatesDir.listFiles { f -> f.extension == "tpl" }.orEmpty().forEach { tpl ->
-            val out = File(themeDir, tpl.nameWithoutExtension)
-            val colors = if (tpl.name == "foot.ini.tpl") footColors(theme.colors) else theme.colors
-            if (!out.exists()) out.writeText(Templates.render(tpl.readText(), colors))
-        }
+        writeGuestThemeFiles(theme, themeDir, templatesDir)
+        check(hasFootConfig()) { "foot.ini could not be restored" }
+        writeAtomically(File(currentDir, "theme.name"), (theme.name + "\n").encodeToByteArray())
         symlink("${Proot.GUEST_HOME}/.local/state/omarchy/current/theme/btop.theme", File(home, ".config/btop/themes/current.theme"))
         // Like omarchy-theme-set-claude and -pi; both agents reload the file, so running sessions recolor too.
         // Claude Code's is there to pick in /theme once it has been run.
@@ -138,12 +172,6 @@ class GuestThemeConfig(
     }
 
     private companion object {
-        /** Omarchy themes pick a selection a shade off the background, which is barely visible on a phone. */
-        fun footColors(c: Map<String, String>): Map<String, String> {
-            val accent = c["accent"] ?: c["blue"] ?: return c
-            val background = c["background"] ?: return c
-            return c + mapOf("selection_background" to accent, "selection_foreground" to background)
-        }
 
         /** Omarchy's foot.ini. Nerd glyphs come via fontconfig fallback. */
         val FOOT_INI =

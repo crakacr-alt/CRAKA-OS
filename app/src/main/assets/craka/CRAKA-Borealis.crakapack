@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "borealis",
+  "title": "CRAKA Borealis",
+  "skin": "borealis",
+  "aura": {
+    "material": "liquid",
+    "strength": 82
+  },
+  "components": [
+    "borealis-overview",
+    "borealis-projects",
+    "borealis-services",
+    "borealis-panel",
+    "notebook"
+  ],
+  "linux": [
+    "git",
+    "openssh",
+    "neovim",
+    "tmux",
+    "ripgrep",
+    "python",
+    "curl",
+    "bind",
+    "iproute2"
+  ]
+}

@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import dev.omalauncher.craka.LocalWorkspaceGlass
+import dev.omalauncher.craka.WorkspaceSkin
 import dev.omalauncher.craka.workspaceLens
 import dev.omalauncher.widgets.render.frost
 import androidx.compose.runtime.Immutable
@@ -215,10 +216,16 @@ val ReadingWidth = 640.dp
 fun Modifier.tile(focused: Boolean = false): Modifier {
     val glass = LocalWorkspaceGlass.current
     if (glass != null) {
-        val shape = RoundedCornerShape(20.dp)
-        return clip(shape)
-            .workspaceLens(glass, Palette.background.copy(alpha = if (Palette.isLight) .62f else .35f))
-            .border(if (focused) 2.dp else 1.dp, if (focused) LauncherStyle.focusBorder else Palette.foreground.copy(alpha = .26f), shape)
+        val borealis = glass.appearance.skin == WorkspaceSkin.Borealis
+        val shape = RoundedCornerShape(if (borealis) 17.dp else 20.dp)
+        val fill = when {
+            borealis -> Color(0x88313E4D)
+            Palette.isLight -> Palette.background.copy(alpha = .62f)
+            else -> Palette.background.copy(alpha = .35f)
+        }
+        val outline = if (borealis) Color(0x559ADBCF) else Palette.foreground.copy(alpha = .26f)
+        return clip(shape).workspaceLens(glass, fill)
+            .border(if (focused) 2.dp else 1.dp, if (focused) LauncherStyle.focusBorder else outline, shape)
     }
     return frost(if (LauncherStyle.style[Style.TILE_FROST]) Style.TILE_FROST_DP else 0.0) { 16f * LauncherStyle.cornerScale }.frame(
         if (focused) LauncherStyle.focusWidth else LauncherStyle.borderWidth,

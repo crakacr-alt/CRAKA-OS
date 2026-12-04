@@ -104,6 +104,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 
 import dev.omalauncher.craka.LocalWorkspaceGlass
 import dev.omalauncher.craka.WorkspaceGlass
+import dev.omalauncher.craka.WorkspaceSkin
+import androidx.compose.runtime.FloatState
 import dev.omalauncher.craka.auraWallpaper
 import dev.omalauncher.craka.workspaceLens
 
@@ -131,19 +133,23 @@ fun LauncherRoot(
 private fun BoxScope.DesktopScreen(runtime: Runtime, state: LauncherState, onTools: () -> Unit) {
     val aura = runtime.aura
     val appearance = aura.appearance
-    val hasCustom = remember(aura.revision) { aura.custom }
+    val borealis = appearance.skin == WorkspaceSkin.Borealis
+    val hasCustom = remember(aura.revision, appearance.useCustomBackdrop) { aura.custom }
     val live = runtime.themes.liveWallpaperActive
-    val bitmap = if (!live || hasCustom) auraWallpaper(runtime) else null
+    val bitmap = if (!live || hasCustom || borealis) auraWallpaper(runtime) else null
     val image = remember(bitmap) { bitmap?.asImageBitmap() }
     val offset = remember(state) { { state.wallpaperOffset } }
-    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset) else null
+    val ambient = rememberBorealisMotion(borealis && !appearance.reducedMotion && !state.homeCovered &&
+        !runtime.terminals.typing && runtime.widgets.openScreen == null)
+    val motion = remember(ambient) { { ambient.floatValue } }
+    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, motion) else null
     CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
-        DesktopContent(runtime, state, image, onTools)
+        DesktopContent(runtime, state, image, if (borealis) ambient else null, onTools)
     }
 }
 
 @Composable
-private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wallpaper: ImageBitmap?, onTools: () -> Unit) {
+private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wallpaper: ImageBitmap?, borealis: FloatState?, onTools: () -> Unit) {
     val context = LocalContext.current
     val glass = LocalWorkspaceGlass.current
     BackHandler {
@@ -168,6 +174,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
             )
         }
     }
+    if (borealis != null) BorealisAmbient(borealis)
     if (!state.faceShowing) SystemBarFrames()
     val covered = remember(state) { { state.homeCovered || runtime.widgets.openScreen != null } }
     val backdrop = remember(runtime, state) { Backdrop({ runtime.themes.background }, { state.wallpaperOffset }) }
@@ -257,7 +264,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
         )
     }
     val locked = runtime.terminals.locked
-    val side = homeSide()
+    val side = if (borealis != null) null else homeSide()
     if (side != null && !panelShown) {
         if (!runtime.terminals.typing) {
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
@@ -299,7 +306,10 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
                 Column(Modifier.graphicsLayer { if (!panelShown) translationX = state.barShift() * size.width }) {
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         // Compose's focus search doesn't go between the strip and home's tiles.
-                        if (LauncherStyle.recentApps && !drawerOpen) {
+                        if (borealis != null && !panelShown) {
+                            BorealisDock(runtime, state, Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked)
+                                .focusRequester(state.stripEntry).focusGroup())
+                        } else if (borealis == null && LauncherStyle.recentApps && !drawerOpen) {
                             RecentStrip(
                                 runtime,
                                 Modifier
@@ -320,7 +330,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
 
     if (!panelShown && !state.faceShowing && !state.homeCovered && state.pulled == null &&
         !runtime.terminals.typing && runtime.widgets.openScreen == null) {
-        DesktopHeader(onTools)
+        DesktopHeader(borealis != null, onTools)
     }
     HomeMenu(runtime, state)
     PulledPanel(runtime, state)
@@ -331,7 +341,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
 internal val DesktopHeaderSpace = 53.dp
 
 @Composable
-private fun BoxScope.DesktopHeader(onTools: () -> Unit) {
+private fun BoxScope.DesktopHeader(borealis: Boolean, onTools: () -> Unit) {
     val context = LocalContext.current
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
@@ -345,10 +355,10 @@ private fun BoxScope.DesktopHeader(onTools: () -> Unit) {
     ) {
         Image(painterResource(R.drawable.ic_craka_app), contentDescription = null, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         CrakaText(
-            stringResource(R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
+            stringResource(if (borealis) R.string.craka_borealis_name else R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
             color = Palette.foreground, size = 14, bold = true, maxLines = 1,
         )
-        HeaderAction(stringResource(R.string.craka_aura_short), Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
+        HeaderAction(stringResource(R.string.craka_aura_short), if (borealis) BorealisMint else Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
         HeaderAction(stringResource(R.string.craka_tools), Palette.foreground, onTools)
     }
 }

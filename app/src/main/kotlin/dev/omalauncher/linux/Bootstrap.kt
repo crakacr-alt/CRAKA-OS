@@ -130,7 +130,7 @@ class Bootstrap(
 
     val isInstalled get() = _state.value == LinuxState.Installed
 
-    val wanted get() = journal.setupComplete || choiceFile.exists()
+    val wanted get() = journal.setupComplete || choiceFile.exists() || hasInstalledArch(proot.rootfs)
 
     private val _updates = MutableStateFlow<JobState>(JobState.Idle)
     val updates = _updates.asStateFlow()
@@ -209,11 +209,11 @@ class Bootstrap(
     suspend fun run() =
         withContext(Dispatchers.IO) {
             try {
+                recoverExistingGuest()
                 when {
                     journal.setupComplete -> update()
                     !choiceFile.exists() -> {
                         _state.value = LinuxState.NotInstalled
-                        if (proot.rootfs.exists()) runCatching { LauncherData.deleteTree(proot.rootfs) }.onFailure { Log.e(TAG, "leftover rootfs", it) }
                         return@withContext
                     }
                     else -> setup()
@@ -229,10 +229,19 @@ class Bootstrap(
             }
         }
 
-    fun installedWhileStopped(): Boolean {
-        if (!journal.setupComplete) return false
+    private fun recoverExistingGuest() {
+        if (journal.setupComplete || "rootfs" in journal || !hasInstalledArch(proot.rootfs)) return
+        for (step in listOf("rootfs", "etc-2", "forks-1", "machine-id-1", "keyring-1", "no-kernel-1", "packages-2")) {
+            journal.mark(step)
+        }
+        journal.completeSetup()
+    }
+
+    suspend fun installedWhileStopped(): Boolean = withContext(Dispatchers.IO) {
+        recoverExistingGuest()
+        if (!journal.setupComplete) return@withContext false
         _state.value = LinuxState.Installed
-        return true
+        true
     }
 
     @Volatile private var cancelled = false
@@ -375,7 +384,7 @@ class Bootstrap(
 
     private fun installRootfs() {
         check(!journal.setupComplete) { "refusing to replace a set-up system" }
-        LauncherData.deleteTree(proot.rootfs)
+        check(!hasExistingGuestData(proot.rootfs)) { context.getString(R.string.craka_arch_preserved) }
         val tarball =
             try {
                 obtainTarball()
