@@ -42,8 +42,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = if (isPersonal) "io.craka.os" else "io.craka.os.community"
         minSdk = 29
         targetSdk = 37
-        versionCode = 6
-        versionName = if (isPersonal) "0.4.0-personal" else "0.4.0-community"
+        versionCode = 7
+        versionName = if (isPersonal) "0.4.1-personal" else "0.4.1-community"
         buildConfigField("boolean", "CRAKA_PERSONAL", isPersonal.toString())
         listOf("SITE_URL", "CRM_URL", "SITE_PROFILE_ID", "CRM_PROFILE_ID", "BUSINESS_EN", "BUSINESS_RU", "LEGACY_SLOT").forEach {
             buildConfigField("String", "CRAKA_$it", configString(it))

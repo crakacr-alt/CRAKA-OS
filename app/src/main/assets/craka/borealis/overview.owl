@@ -13,7 +13,7 @@ widget "Borealis Overview" {
 
   Row {
     fill: true; align: center; gap: 12; padding: [11, 3]
-    if (tileWidth ?? 0) > 400 && (tileHeight ?? 100) < 90 {
+    if (tileWidth ?? 0) > 420 {
       Row {
         weight: 1; gap: 16; align: center
         Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: 26; bold: true; color: "#effbfb"; maxLines: 1 }

@@ -5,7 +5,7 @@ Borealis — отдельная тема рабочего стола CRAKA OS д
 ## Установка
 
 1. Обновите установленную редакцию CRAKA OS до 0.3.0 или более новой версии. Community и Personal используют разные идентификаторы Android. Для обновления уже установленной редакции используйте APK с тем же идентификатором и подписью.
-2. Откройте **Инструменты → Настройки → Пакеты рабочего стола**. Вставьте [ссылку на Borealis](https://github.com/crakacr-alt/CRAKA-OS/releases/download/v0.4.0-community/CRAKA-Borealis.crakapack) или отсканируйте [QR для темы](https://github.com/crakacr-alt/CRAKA-OS/releases/download/v0.4.0-community/CRAKA-Borealis-QR.png).
+2. Откройте **Инструменты → Настройки → Пакеты рабочего стола**. Вставьте [ссылку на Borealis](https://github.com/crakacr-alt/CRAKA-OS/releases/download/v0.4.1-community/CRAKA-Borealis.crakapack) или отсканируйте [QR для темы](https://github.com/crakacr-alt/CRAKA-OS/releases/download/v0.4.1-community/CRAKA-Borealis-QR.png).
 3. Нажмите **Установить рабочий стол**. По умолчанию новая страница открывается при запуске. Выбрать её можно и позже. Панель доступна из дока, а открытие по свайпу зависит от переключателя при импорте.
 4. Чтобы вернуть классическую оболочку и прежнюю палитру, откройте **AURA → Классика**. Можно также вернуть сохранённые пользовательские обои в AURA Studio.
 

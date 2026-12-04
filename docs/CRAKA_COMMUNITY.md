@@ -1,4 +1,4 @@
-# CRAKA OS Community 0.4.0
+# CRAKA OS Community 0.4.1
 
 CRAKA OS объединяет инженерный рабочий стол Android, Arch Linux ARM, Linux-приложения Wayland, OWL, SSH/SFTP, Git, диагностику HTTPS и локальный чат. Проект основан на Omalauncher 1.16.0 (14201ff). Минимальная версия Android 10. Для графических линз AURA нужен Android 13.
 
