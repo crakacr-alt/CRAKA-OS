@@ -15,14 +15,14 @@ widget "Borealis Overview" {
     fill: true; align: center; gap: 12; padding: [11, 3]
     Column {
       weight: 1; gap: 1
-      Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: 38; bold: true; color: "#effbfb"; maxLines: 1 }
+      Text { text: fmtTime(now, "HH:mm"); font: sans; fontSize: tileHeight != null && tileHeight < 90 ? 26 : 38; bold: true; color: "#effbfb"; maxLines: 1 }
       Text { text: fmtTime(now, "EEE, d MMMM"); font: sans; style: small; color: "#a5c7d5"; maxLines: 1 }
     }
     Column {
       width: 68; gap: 3
       Text { text: str.battery; font: sans; style: small; color: "#a5c7d5"; maxLines: 1 }
       Text { text: fmtNum(charge, 0) + "%"; font: sans; fontSize: 19; bold: true; color: charge < 20 ? "#ffb5ad" : "#91e8cf"; maxLines: 1 }
-      Progress { value: charge; max: 100; color: "#91e8cf"; track: "#293948"; height: 3; width: 55 }
+      Progress { visible: tileHeight == null || tileHeight > 78; value: charge; max: 100; color: "#91e8cf"; track: "#293948"; height: 3; width: 55 }
     }
   }
 }

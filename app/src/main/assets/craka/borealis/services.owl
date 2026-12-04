@@ -15,12 +15,16 @@ widget "Borealis Services" {
   Column {
     fill: true; padding: [7, 4]; gap: 4; justify: center
     Text { text: str.title; font: sans; fontSize: 16; bold: true; color: "#effbfb"; maxLines: 1 }
-    for tool in tools key tool.action {
-      Box {
-        fill: width; height: tileHeight != null && tileHeight < 130 ? 21 : 30
-        align: start; padding: [8, 0]; radius: 8; background: "#25354e"
-        onTap: launcher(tool.action)
-        Text { text: tool.label; font: sans; style: small; bold: true; color: "#cfddfc"; maxLines: 1 }
+    Grid {
+      columns: (tileWidth ?? 0) > 280 ? 3 : 1
+      gap: 4; fill: width
+      for tool in tools key tool.action {
+        Box {
+          fill: width; height: 30
+          align: start; padding: [8, 0]; radius: 8; background: "#25354e"
+          onTap: launcher(tool.action)
+          Text { text: tool.label; font: sans; style: small; bold: true; color: "#cfddfc"; maxLines: 1 }
+        }
       }
     }
   }
