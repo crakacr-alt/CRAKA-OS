@@ -98,6 +98,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var busy by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
     var showMemory by remember { mutableStateOf(false) }
+    var showCouncil by rememberSaveable { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scroll = rememberLazyListState()
     val openCode = AGENTS.first { it.bin == "opencode" }
@@ -276,6 +277,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
                 showProject = true
             }
+            Action(stringResource(R.string.craka_core_council), enabled = !busy) { showCouncil = true }
             Action(stringResource(R.string.craka_console_shell), enabled = !busy) { showWorkspace = true }
             Action(stringResource(R.string.craka_chat_settings), enabled = !busy) { adjust = true }
             Action(stringResource(R.string.craka_chatgpt)) {
@@ -297,6 +299,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     }
 
     if (showWorkspace) ShellWorkspace(runtime, prompt) { showWorkspace = false }
+    if (showCouncil) CoreCouncilDialog(runtime, settings, prompt) { showCouncil = false }
 
     if (showProject) {
         ProjectAgentDialog(

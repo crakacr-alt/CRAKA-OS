@@ -18,4 +18,9 @@
     <string name="craka_core_note_body">Notiztext</string>
     <string name="craka_core_edit">bearbeiten</string>
     <string name="craka_core_notes">KI-Notizen</string>
+    <string name="craka_core_council">KI-Rat</string>
+    <string name="craka_core_council_hint">Plane, entwirf und prüfe mit lokalen Modellen. Projekt- und Systemdateien bleiben unverändert.</string>
+    <string name="craka_core_council_partner">Zweites installiertes Modell verwenden</string>
+    <string name="craka_core_council_unapproved">Prüfung nicht bestanden; dies ist ein ungeprüfter Entwurf.</string>
+    <string name="craka_core_council_approved">Modellprüfung bestanden; Projekttests sind damit nicht bestanden.</string>
 </resources>
