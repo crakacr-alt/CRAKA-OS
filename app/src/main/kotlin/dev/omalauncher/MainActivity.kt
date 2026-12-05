@@ -25,6 +25,8 @@ import dev.omalauncher.craka.workspaceUri
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.omalauncher.craka.DesktopTile
 import dev.omalauncher.craka.openAndroidHome
+import dev.omalauncher.craka.WorkspaceSkin
+import kotlinx.coroutines.Job
 import kotlin.math.abs
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -66,6 +68,7 @@ class MainActivity : ComponentActivity() {
     private var startupHealthy = false
     private val recovery by lazy { LauncherRecovery(this) }
     private var owlVisible by mutableStateOf(true)
+    private var workspaceNavigation: Job? = null
     private var switchGesture: Pair<Int, Int>? = null
     private var startTouch = FloatArray(4)
     private var swallowTouch = false
@@ -131,8 +134,18 @@ class MainActivity : ComponentActivity() {
             CrakaActivity.open(this, CrakaActivity.PACK, link.toString())
         } else if (intent.action == WORKSPACE_ACTION) {
             owlVisible = true
+            workspaceNavigation?.cancel()
+            workspaceNavigation = null
+            if (intent.getBooleanExtra(WORKSPACE_LINUX, false)) {
+                val appearance = runtime.aura.appearance
+                if (appearance.skin != WorkspaceSkin.Borealis) {
+                    runtime.aura.update(appearance.copy(skin = WorkspaceSkin.Borealis))
+                }
+                state.openLinuxWorkspace()
+                return
+            }
             val page = intent.getIntExtra(WORKSPACE_PAGE, 0)
-            if (page > 0) lifecycleScope.launch {
+            if (page > 0) workspaceNavigation = lifecycleScope.launch {
                 val visiblePage = runtime.widgets.layout.screen.fromMain(page)
                 withTimeoutOrNull(8_000) {
                     snapshotFlow { visiblePage in runtime.widgets.pages }.first { it }
@@ -188,6 +201,12 @@ class MainActivity : ComponentActivity() {
     companion object {
         private const val WORKSPACE_ACTION = "io.craka.os.SHOW_WORKSPACE"
         private const val WORKSPACE_PAGE = "craka.workspace.page"
+        private const val WORKSPACE_LINUX = "craka.workspace.linux"
+
+        internal fun openLinuxWorkspace(context: Context) {
+            context.startActivity(Intent(context, MainActivity::class.java).setAction(WORKSPACE_ACTION)
+                .putExtra(WORKSPACE_LINUX, true))
+        }
 
         internal fun openWorkspace(context: Context, page: Int?) {
             val intent = Intent(context, MainActivity::class.java).setAction(WORKSPACE_ACTION)

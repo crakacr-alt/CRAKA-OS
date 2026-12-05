@@ -72,6 +72,11 @@ class LauncherState {
 
     var requestedPage by mutableStateOf<Int?>(null)
 
+    fun openLinuxWorkspace() {
+        requestedPage = null
+        showWorkspace = true
+    }
+
     fun openWidgetPage(page: Int) {
         showWorkspace = false
         requestedPage = page

@@ -83,6 +83,7 @@ internal class ModelFiles(
 
     @Volatile private var cancelled = false
     private var downloadOwner: Any? = null
+    private val transferGate = SpeechTransferGate()
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -93,7 +94,7 @@ internal class ModelFiles(
 
     @MainThread
     fun download(context: Context, owner: Any? = null) {
-        if (downloading) return
+        if (!transferGate.beginDownload()) return
         val app = context.applicationContext
         cancelled = false
         downloadOwner = owner
@@ -110,10 +111,14 @@ internal class ModelFiles(
                     e.message ?: e.toString()
                 }
             main.post {
-                downloading = false
                 downloadOwner = null
-                changes++
-                if (failed == null) setOn(app, true) else if (!cancelled) error = failed
+                if (transferGate.finishDownload()) {
+                    startDelete(app)
+                } else {
+                    downloading = false
+                    changes++
+                    if (!cancelled && failed == null) setOn(app, true) else if (!cancelled) error = failed
+                }
             }
         }, "$tag-download").start()
     }
@@ -129,12 +134,29 @@ internal class ModelFiles(
 
     @MainThread
     fun delete(context: Context) {
+        val start = transferGate.requestDelete()
         cancel()
         error = null
+        if (start) {
+            downloading = true
+            startDelete(context.applicationContext)
+        }
+    }
+
+    private fun startDelete(context: Context) {
         val dir = dir(context)
         Thread({
-            dir.deleteRecursively()
-            main.post { changes++ }
+            val failure = runCatching {
+                check(!dir.exists() || dir.deleteRecursively()) { "Could not remove model files." }
+            }.exceptionOrNull()
+            main.post {
+                transferGate.finishDelete()
+                downloading = false
+                checking = false
+                done = parts.sumOf { have(context, it) }
+                changes++
+                error = failure?.localizedMessage
+            }
         }, "$tag-delete").start()
     }
 
@@ -259,3 +281,31 @@ internal fun speechContentRangeMatches(header: String?, offset: Long, total: Lon
 
 internal fun speechChunkFits(have: Long, count: Int, total: Long): Boolean =
     have in 0..total && count >= 0 && count.toLong() <= total - have
+
+internal class SpeechTransferGate {
+    private enum class State { Idle, Downloading, DeletePending, Deleting }
+    private var state = State.Idle
+
+    fun beginDownload(): Boolean {
+        if (state != State.Idle) return false
+        state = State.Downloading
+        return true
+    }
+
+    fun requestDelete(): Boolean = when (state) {
+        State.Idle -> { state = State.Deleting; true }
+        State.Downloading -> { state = State.DeletePending; false }
+        State.DeletePending, State.Deleting -> false
+    }
+
+    fun finishDownload(): Boolean = when (state) {
+        State.Downloading -> { state = State.Idle; false }
+        State.DeletePending -> { state = State.Deleting; true }
+        else -> error("No active speech download.")
+    }
+
+    fun finishDelete() {
+        check(state == State.Deleting)
+        state = State.Idle
+    }
+}
