@@ -185,8 +185,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
         if (workspace && !panelShown && !runtime.terminals.typing && state.pulled == null && runtime.widgets.openScreen == null) {
             LinuxWorkspace(
                 runtime, state,
-                Modifier.safePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + PromptBarHeight + 20.dp)
-                    .homeSwipe(runtime, state),
+                Modifier.safePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + PromptBarHeight + 20.dp),
             )
         }
     }
@@ -311,7 +310,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
                 }
             }
             if (!runtime.terminals.typing || runtime.terminals.keyboardLeaving) {
-                Column(Modifier.graphicsLayer { if (!panelShown) translationX = state.barShift() * size.width }) {
+                Column(Modifier.graphicsLayer { if (!panelShown && !workspace) translationX = state.barShift() * size.width }) {
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         // Compose's focus search doesn't go between the strip and home's tiles.
                         if (workspace && !panelShown) {
@@ -346,7 +345,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
     FileErrors(listOf(StyleStore.FILE to runtime.style.errors, HomeStore.FILE to runtime.widgets.home.errors) + runtime.gestureProblems())
 }
 
-internal val DesktopHeaderSpace = 53.dp
+internal val DesktopHeaderSpace = 57.dp
 
 @Composable
 private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switchWorkspace: () -> Unit, onTools: () -> Unit) {
@@ -356,7 +355,7 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switch
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
             .padding(start = EdgeGap, end = EdgeGap, top = 5.dp)
             .tile()
-            .height(44.dp)
+            .height(48.dp)
             .padding(start = 9.dp, end = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -375,7 +374,7 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switch
 @Composable
 private fun HeaderAction(label: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Box(
-        Modifier.height(44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        Modifier.height(48.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         CrakaText(label, color = color, size = 13, bold = true, maxLines = 1)

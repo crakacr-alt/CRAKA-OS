@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -44,11 +46,12 @@ import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val deskBackground = Color(0xFF101A20)
-private val deskSurface = Color(0xFA1A272E)
-private val deskEdge = Color(0xFF3A4B52)
-private val deskOrange = Color(0xFFFFB289)
+private val deskBackground = Color(0xFF0D171D)
+private val deskSurface = Color(0xF51B2A32)
+private val deskEdge = Color(0x664F6870)
+private val deskOrange = Color(0xFFFFBD99)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier) {
     val context = LocalContext.current
@@ -73,32 +76,35 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
         DeskCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF294138)).padding(horizontal = 10.dp, vertical = 7.dp),
+                    Modifier
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF31584B), Color(0xFF1E3733))))
+                        .padding(horizontal = 13.dp, vertical = 12.dp),
                 ) {
-                    CrakaText(stringResource(R.string.craka_desk_shell_mark), size = 17, color = Mint, bold = true, mono = true)
+                    CrakaText(stringResource(R.string.craka_desk_shell_mark), size = 20, color = Mint, bold = true, mono = true)
                 }
                 Column(Modifier.weight(1f)) {
-                    CrakaText(stringResource(R.string.craka_desk_arch), size = 19, bold = true, maxLines = 1)
+                    CrakaText(stringResource(R.string.craka_desk_arch), size = 21, bold = true, maxLines = 1)
                     val status = when {
                         running -> R.string.craka_desk_running
                         phase == LinuxPhase.Stopped -> R.string.craka_desk_stopped
                         phase == LinuxPhase.Installing || phase == LinuxPhase.Checking -> R.string.craka_wait
                         else -> R.string.craka_desk_setup
                     }
-                    CrakaText(stringResource(status), color = if (running) Mint else Muted, size = 12, mono = true)
+                    CrakaText(stringResource(status), color = if (running) Mint else Muted, size = 13, mono = true)
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val terminalLabel = if (running) R.string.craka_terminal_short else if (phase == LinuxPhase.Stopped) R.string.home_start_linux else R.string.craka_linux_setup
-                DeskAction(terminalLabel, Modifier.weight(1f), prominent = true) {
+                DeskAction(terminalLabel, Modifier.fillMaxWidth(), prominent = true) {
                     when {
                         running -> terminal()
                         phase == LinuxPhase.Stopped -> runtime.startLinux()
                         else -> state.show(SettingsPage.Linux)
                     }
                 }
-                DeskAction(R.string.craka_files, Modifier.weight(1f)) { runtime.openFiles() }
-                DeskAction(R.string.craka_apps_short, Modifier.weight(1f)) { state.open() }
+                DeskAction(R.string.craka_files, Modifier.widthIn(min = 120.dp).weight(1f)) { runtime.openFiles() }
+                DeskAction(R.string.craka_apps_short, Modifier.widthIn(min = 120.dp).weight(1f)) { state.open() }
             }
         }
         DeskCard {
@@ -109,14 +115,14 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                         .clickable(role = Role.Button) {
                             val path = shellQuote("$PROJECT_PATH/$project")
                             runtime.terminal("cd -- $path && exec bash -l", project)
-                        }.padding(horizontal = 8.dp, vertical = 7.dp),
+                        }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) { CrakaText(project, mono = true, maxLines = 1, color = Mint, size = 12) }
             } else {
                 CrakaText(stringResource(R.string.craka_desk_projects_hint), color = Muted, mono = true, size = 12)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DeskAction(R.string.craka_git, Modifier.weight(1f)) { tool(CrakaActivity.GIT) }
-                DeskAction(R.string.craka_auto_open, Modifier.weight(1.6f)) { CrakaActivity.open(context, CrakaActivity.AI, reviewTask = true) }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeskAction(R.string.craka_git, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.GIT) }
+                DeskAction(R.string.craka_auto_open, Modifier.widthIn(min = 160.dp).weight(1f)) { CrakaActivity.open(context, CrakaActivity.AI, reviewTask = true) }
             }
         }
     }
@@ -124,10 +130,10 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     val services = @Composable {
         DeskCard {
             CrakaText(stringResource(R.string.craka_desk_services), size = 15, bold = true)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                DeskAction(R.string.craka_servers, Modifier.weight(1f)) { tool(CrakaActivity.SERVERS) }
-                DeskAction(R.string.craka_sftp, Modifier.weight(1f)) { tool(CrakaActivity.FILES) }
-                DeskAction(R.string.craka_network, Modifier.weight(1f)) { tool(CrakaActivity.NETWORK) }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DeskAction(R.string.craka_servers, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.SERVERS) }
+                DeskAction(R.string.craka_sftp, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.FILES) }
+                DeskAction(R.string.craka_network, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.NETWORK) }
             }
             DeskAction(R.string.craka_desk_docker, Modifier.fillMaxWidth()) { tool(CrakaActivity.INFRA) }
         }
@@ -159,23 +165,25 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
 
 @Composable
 private fun DeskCard(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(15.dp)
+    val shape = RoundedCornerShape(21.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(deskSurface, Color(0xFA142128))))
-            .border(1.dp, deskEdge, shape).padding(11.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(deskSurface, Color(0xF5101C23))))
+            .border(1.dp, deskEdge, shape).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
 }
 
 @Composable
 private fun DeskAction(label: Int, modifier: Modifier, prominent: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier.heightIn(min = 40.dp).clip(shape).background(if (prominent) Color(0xFF49382F) else Color(0xFF25343B))
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 7.dp, vertical = 6.dp),
+        modifier.heightIn(min = 48.dp).clip(shape)
+            .background(if (prominent) Brush.linearGradient(listOf(Color(0xFF654938), Color(0xFF44352F))) else Brush.linearGradient(listOf(Color(0xFF2A3D44), Color(0xFF22323A))))
+            .border(1.dp, if (prominent) Color(0x665A483D) else Color(0x334D6269), shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        CrakaText(stringResource(label), color = if (prominent) deskOrange else Ink, bold = true, size = 12, maxLines = 2)
+        CrakaText(stringResource(label), color = if (prominent) deskOrange else Ink, bold = true, size = 13)
     }
 }

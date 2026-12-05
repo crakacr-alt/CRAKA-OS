@@ -29,6 +29,13 @@ class PagerPagesTest {
         assertEquals(listOf(1), pagerPages(listOf(1), lastEmpty = true, emptyPageLeft = false, emptyPageRight = false))
     }
 
+    @Test fun everyReachableEmptyHomePageHasAnInvite() {
+        assertEquals(true, shouldInviteOnEmptyPage(2, empty = true, carrying = false))
+        assertEquals(false, shouldInviteOnEmptyPage(2, empty = false, carrying = false))
+        assertEquals(false, shouldInviteOnEmptyPage(2, empty = true, carrying = true))
+        assertEquals(false, shouldInviteOnEmptyPage(-1, empty = true, carrying = false))
+    }
+
     @Test fun homeIsTheNamedPageOrTheNextOneAfterIt() {
         assertEquals(1, homePageIn(listOf(-1, 0, 1, 2), 1))
         assertEquals(0, homePageIn(listOf(-1, 0, 1, 2), 0))

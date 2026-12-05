@@ -1,5 +1,13 @@
 # Проверки CRAKA OS
 
+## Ускоренная подготовка релиза · 5 декабря 2026
+
+| Проверка | Результат |
+| --- | --- |
+| Локализация Community | Добавлено 1170 переводов для 90 ключей. AAPT2 скомпилировал и связал ресурсы. В каждой локали проверены уникальность ключей и плейсхолдеры. |
+| Personal 0.4.1 → 0.5.0 | Android 16 AVD `emulator-5554`. Подписанный APK с кодом 8 установился поверх кода 7. Скрипт прошёл 15 холодных запусков в исходной локали `ru-RU` и в `pt-BR`, `de-DE`, `ja-JP`, `tr-TR`. Ноль сбоев, ANR и потерь процесса. Сохранены `firstInstallTime` и `ru-RU`. Это стартовая проверка исторических APK, полноценная проверка данных нового кандидата остаётся открытой. |
+| Аппаратная приёмка | [Сценарий для Galaxy S24 Ultra](S24_ULTRA_ACCEPTANCE.md) готов. Измерения на устройстве не проводились. |
+
 ## Доработка после Community 0.6.1 Preview · 5 декабря 2026
 
 | Проверка | Результат |
@@ -86,3 +94,16 @@
 | S24 Ultra | Проверка загрузки Arch/llama.cpp на самом телефоне, входа под реальной CRM-учётной записью, Samsung Keyboard, One UI, S Pen, DeX и 120 Гц остаётся открытой. |
 
 Тестовые SSH/SFTP-адреса, пароль, ключи подписи и журналы в архив исходников не включены.
+
+## Этап Linux UI — 5 декабря 2026
+
+Этот раздел заменяет прежние статусы ниже для текущего снимка; старые результаты сохранены как история.
+
+- Переработаны карточки Linux, перенос кнопок, контраст и зоны нажатия от 48 dp. Сохранены Terminal/Setup, Files, Apps, Projects, Git, агенты, Servers, SFTP, Network, Docker/VM и AI.
+- Для любой пустой обычной страницы Home показываются существующие действия добавления. Dock/PromptBar Linux больше не следуют смещению скрытого Home pager. Убран перехват вертикального жеста Linux родительским drawer: карточки прокручиваются.
+- Community FOSS Debug и lint FOSS/Play после последней правки: BUILD SUCCESSFUL. Linux direct JUnit: 551 started, 4 assumption-skipped, 0 failures (547 успешных); snapshot до последнего удаления modifier homeSwipe. Windows: 546 started, 28 failed, 34 skipped; причины разобраны как POSIX/Windows несовместимости harness, а не успешный общий Gradle-прогон.
+- ASan/UBSan direct JUnit по нативным классам: 12 started, 3 assumption-skipped, 0 failures (9 успешных); ghostty без host-библиотеки пропущен. Это не полный штатный Linux Gradle.
+- AVD Android 16: обновление Community 0.4.1 code 7 до 0.6.1 code 10 без удаления данных, совместимая подпись; cold start, Linux/Widgets и свайп вправо, portrait/landscape со шрифтом 150%. После удаления homeSwipe вертикальный свайп показывает Projects и AI, drawer не открывается. Crash buffer пуст. Исходные font_scale/rotation восстановлены.
+- Подписанный UI Preview Debug находится в outputs текущего чата: CRAKA-OS-Community-0.6.1-ui-preview-debug-arm64.apk; SHA256 E027E9B9A32A730DAA3C84ECEC9D3ABC065A98DDA18C36D558CE0BBEA318B6E3. Не stable и не аппаратная приёмка S24 Ultra.
+- Изменения предыдущего агента сохранены в work/checkpoints/previous-agent-{0,1,2}.zip текущего чата. Остались незакоммиченными отдельно от UI. Personal AI Core интеграция продолжается в personal-candidate; пока не объявлять рабочим runtime по факту компиляции.
+

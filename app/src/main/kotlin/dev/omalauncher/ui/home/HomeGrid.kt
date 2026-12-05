@@ -771,19 +771,18 @@ private fun TiledPage(
                 }
             }
         }
+        val empty = items.none { it.key != carried }
         if (isFacePage(page) && carried == null && items.isEmpty()) {
             feed(page)
-        } else if (items.none { it.key != carried } && (carried != null || LauncherStyle.emptyPageRight || page == 1)) {
-            if (carried == null && !isFacePage(page)) {
-                invite()
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    BasicText(
-                        stringResource(if (isFacePage(page) && arrange.carry?.item?.isFace != true) R.string.home_drop_face_only else R.string.home_drop_here),
-                        Modifier.background(Palette.background.copy(alpha = 0.8f)).padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = Mono,
-                    )
-                }
+        } else if (shouldInviteOnEmptyPage(page, empty, carried != null)) {
+            invite()
+        } else if (empty) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                BasicText(
+                    stringResource(if (isFacePage(page) && arrange.carry?.item?.isFace != true) R.string.home_drop_face_only else R.string.home_drop_here),
+                    Modifier.background(Palette.background.copy(alpha = 0.8f)).padding(horizontal = 12.dp, vertical = 6.dp),
+                    style = Mono,
+                )
             }
         }
         if (carried != null) DropPreview(page, grid, arrange)
@@ -861,6 +860,9 @@ private fun TiledPage(
         }
     }
 }
+
+internal fun shouldInviteOnEmptyPage(page: Int, empty: Boolean, carrying: Boolean): Boolean =
+    empty && !carrying && !isFacePage(page)
 
 /**
  * Compose's pager keeps pages it scrolled away from for reuse with their nodes deactivated, which detaches the tile's
