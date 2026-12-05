@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">内置 Borealis 主题</string>
+    <string name="craka_borealis_description">极光壁纸、动态玻璃效果，以及用于打开应用、文件和 Linux 工具的快捷栏。</string>
+    <string name="craka_borealis_overview">小组件 · 时间和电量</string>
+    <string name="craka_borealis_projects">小组件 · 项目和文件</string>
+    <string name="craka_borealis_services">小组件 · 服务器和网络</string>
+    <string name="craka_borealis_panel">OWL 面板 · Borealis 控制中心</string>
+    <string name="craka_borealis_control">面板</string>
+    <string name="craka_borealis_restore_photo">使用我保存的壁纸</string>
+    <string name="craka_skin_classic">经典</string>
+    <string name="craka_pack_start_on">启动时打开此页面 · 已开启</string>
+    <string name="craka_pack_start_off">启动时打开此页面 · 已关闭</string>
+    <string name="craka_arch_preserved">已保留现有 Linux 文件。无法验证当前的 Arch 安装。</string>
+</resources>

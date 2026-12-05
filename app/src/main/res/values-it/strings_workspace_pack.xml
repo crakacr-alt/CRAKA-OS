@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Pacchetti di spazi di lavoro</string>
+    <string name="craka_pack_intro">Starter è disponibile offline. Apri un altro spazio di lavoro da un link HTTPS, un codice QR o un file .crakapack.</string>
+    <string name="craka_pack_link">Link HTTPS a un file .crakapack</string>
+    <string name="craka_pack_load">Apri link</string>
+    <string name="craka_pack_scan">Scansiona codice QR</string>
+    <string name="craka_pack_file">Scegli file o immagine del QR</string>
+    <string name="craka_pack_starter">Pacchetto Starter integrato</string>
+    <string name="craka_pack_working">Elaborazione in corso…</string>
+    <string name="craka_pack_file_error">Impossibile aprire il file. Scegli un file .crakapack o un’immagine nitida del codice QR dello spazio di lavoro.</string>
+    <string name="craka_pack_qr_error">Impossibile leggere un codice QR dall’immagine. Ritagliala attorno al codice o apri il pacchetto Starter integrato.</string>
+    <string name="craka_pack_link_error">Il link deve essere un indirizzo HTTPS diretto a un pacchetto di spazio di lavoro.</string>
+    <string name="craka_pack_network_error">Impossibile scaricare lo spazio di lavoro. Verifica la connessione e il link. Il pacchetto Starter integrato è disponibile offline.</string>
+    <string name="craka_pack_format_error">Il file non è un pacchetto di spazio di lavoro supportato. Scarica il file .crakapack dagli allegati della versione pubblicata.</string>
+    <string name="craka_pack_apk_error">Questo codice QR o file è per il programma di installazione Android. Per aggiungere lo spazio di lavoro, scegli il codice QR di Starter o un file .crakapack.</string>
+    <string name="craka_pack_install_error">Impossibile installare lo spazio di lavoro. Verifica lo spazio disponibile e riprova.</string>
+    <string name="craka_pack_camera_error">Impossibile avviare la fotocamera. Puoi scegliere un’immagine del codice QR.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Installa spazio di lavoro</string>
+    <string name="craka_pack_done">Spazio di lavoro installato</string>
+    <string name="craka_pack_open">Apri spazio di lavoro OWL</string>
+    <string name="craka_pack_default">Usa come pagina iniziale</string>
+    <string name="craka_pack_linux">Installa strumenti Linux</string>
+    <string name="craka_pack_linux_error">Impossibile installare i pacchetti Linux. Verifica la connessione di Arch Linux e riprova.</string>
+    <string name="craka_pack_linux_done">Strumenti Linux installati</string>
+    <string name="craka_pack_panel_ready">Scorri verso il basso nello spazio di lavoro OWL per aprire gli Strumenti rapidi.</string>
+    <string name="craka_pack_panel_on">Pannello con scorrimento verso il basso · attivo</string>
+    <string name="craka_pack_panel_off">Pannello con scorrimento verso il basso · disattivato</string>
+    <string name="craka_pack_workbench">Widget · Banco di lavoro</string>
+    <string name="craka_pack_clock">Widget · Orologio</string>
+    <string name="craka_pack_battery">Widget · Batteria</string>
+    <string name="craka_pack_notebook">App OWL · Taccuino</string>
+    <string name="craka_pack_quick_tools">Pannello OWL · Strumenti rapidi</string>
+</resources>

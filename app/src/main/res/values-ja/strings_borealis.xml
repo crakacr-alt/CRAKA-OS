@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">内蔵の Borealis テーマ</string>
+    <string name="craka_borealis_description">オーロラの壁紙、動きのあるガラス効果、アプリやファイル、Linux ツールにアクセスできるドック。</string>
+    <string name="craka_borealis_overview">ウィジェット · 時刻とバッテリー残量</string>
+    <string name="craka_borealis_projects">ウィジェット · プロジェクトとファイル</string>
+    <string name="craka_borealis_services">ウィジェット · サーバーとネットワーク</string>
+    <string name="craka_borealis_panel">OWL パネル · Borealis コントロールセンター</string>
+    <string name="craka_borealis_control">パネル</string>
+    <string name="craka_borealis_restore_photo">保存済みの壁紙を使う</string>
+    <string name="craka_skin_classic">クラシック</string>
+    <string name="craka_pack_start_on">起動時にこのページを開く · オン</string>
+    <string name="craka_pack_start_off">起動時にこのページを開く · オフ</string>
+    <string name="craka_arch_preserved">既存の Linux ファイルは保持されました。現在の Arch のインストールを確認できませんでした。</string>
+</resources>

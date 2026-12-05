@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">سمة Borealis المدمجة</string>
+    <string name="craka_borealis_description">خلفية للشفق القطبي وتأثير زجاجي متحرك وشريط للتطبيقات والملفات وأدوات Linux.</string>
+    <string name="craka_borealis_overview">أداة مصغّرة · الوقت والبطارية</string>
+    <string name="craka_borealis_projects">أداة مصغّرة · المشاريع والملفات</string>
+    <string name="craka_borealis_services">أداة مصغّرة · الخوادم والشبكة</string>
+    <string name="craka_borealis_panel">لوحة OWL · مركز تحكم Borealis</string>
+    <string name="craka_borealis_control">اللوحة</string>
+    <string name="craka_borealis_restore_photo">استخدام خلفيتي المحفوظة</string>
+    <string name="craka_skin_classic">كلاسيكي</string>
+    <string name="craka_pack_start_on">فتح هذه الصفحة عند التشغيل · مفعّل</string>
+    <string name="craka_pack_start_off">فتح هذه الصفحة عند التشغيل · معطّل</string>
+    <string name="craka_arch_preserved">تم الاحتفاظ بملفات Linux الموجودة. تعذّر التحقق من تثبيت Arch الحالي.</string>
+</resources>

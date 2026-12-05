@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Paket ruang kerja</string>
+    <string name="craka_pack_intro">Starter tersedia secara offline. Buka ruang kerja lain melalui tautan HTTPS, kode QR, atau berkas .crakapack.</string>
+    <string name="craka_pack_link">Tautan HTTPS ke berkas .crakapack</string>
+    <string name="craka_pack_load">Buka tautan</string>
+    <string name="craka_pack_scan">Pindai kode QR</string>
+    <string name="craka_pack_file">Pilih berkas atau gambar QR</string>
+    <string name="craka_pack_starter">Paket Starter bawaan</string>
+    <string name="craka_pack_working">Sedang memproses…</string>
+    <string name="craka_pack_file_error">Berkas ini tidak dapat dibuka. Pilih berkas .crakapack atau gambar kode QR ruang kerja yang jelas.</string>
+    <string name="craka_pack_qr_error">Kode QR tidak dapat dibaca dari gambar ini. Pangkas gambar di sekitar kode atau buka paket Starter bawaan.</string>
+    <string name="craka_pack_link_error">Tautan harus berupa alamat HTTPS yang langsung mengarah ke paket ruang kerja.</string>
+    <string name="craka_pack_network_error">Ruang kerja tidak dapat diunduh. Periksa koneksi dan tautan. Paket Starter bawaan tersedia secara offline.</string>
+    <string name="craka_pack_format_error">Berkas ini bukan paket ruang kerja yang didukung. Unduh berkas .crakapack dari lampiran rilis.</string>
+    <string name="craka_pack_apk_error">Kode QR atau berkas ini ditujukan untuk penginstal Android. Untuk menambahkan ruang kerja, pilih kode QR paket Starter atau berkas .crakapack.</string>
+    <string name="craka_pack_install_error">Ruang kerja ini tidak dapat diinstal. Periksa ruang penyimpanan yang tersedia lalu coba lagi.</string>
+    <string name="craka_pack_camera_error">Kamera tidak dapat dijalankan. Anda dapat memilih gambar QR sebagai gantinya.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Instal ruang kerja</string>
+    <string name="craka_pack_done">Ruang kerja telah diinstal</string>
+    <string name="craka_pack_open">Buka ruang kerja OWL</string>
+    <string name="craka_pack_default">Gunakan sebagai halaman awal</string>
+    <string name="craka_pack_linux">Instal alat Linux</string>
+    <string name="craka_pack_linux_error">Paket Linux tidak dapat diinstal. Periksa koneksi Arch Linux dan coba lagi.</string>
+    <string name="craka_pack_linux_done">Alat Linux telah diinstal</string>
+    <string name="craka_pack_panel_ready">Geser ke bawah di ruang kerja OWL untuk membuka Alat Cepat.</string>
+    <string name="craka_pack_panel_on">Panel geser ke bawah · aktif</string>
+    <string name="craka_pack_panel_off">Panel geser ke bawah · nonaktif</string>
+    <string name="craka_pack_workbench">Widget · Meja kerja</string>
+    <string name="craka_pack_clock">Widget · Jam</string>
+    <string name="craka_pack_battery">Widget · Baterai</string>
+    <string name="craka_pack_notebook">Aplikasi OWL · Buku catatan</string>
+    <string name="craka_pack_quick_tools">Panel OWL · Alat Cepat</string>
+</resources>

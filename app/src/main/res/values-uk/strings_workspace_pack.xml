@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Пакети робочих просторів</string>
+    <string name="craka_pack_intro">Starter доступний без інтернету. Відкрийте інший робочий простір за посиланням HTTPS, QR-кодом або з файлу .crakapack.</string>
+    <string name="craka_pack_link">Посилання HTTPS на файл .crakapack</string>
+    <string name="craka_pack_load">Відкрити посилання</string>
+    <string name="craka_pack_scan">Сканувати QR-код</string>
+    <string name="craka_pack_file">Вибрати файл або зображення QR-коду</string>
+    <string name="craka_pack_starter">Вбудований пакет Starter</string>
+    <string name="craka_pack_working">Обробка…</string>
+    <string name="craka_pack_file_error">Не вдалося відкрити цей файл. Виберіть файл .crakapack або чітке зображення QR-коду робочого простору.</string>
+    <string name="craka_pack_qr_error">Не вдалося зчитати QR-код із цього зображення. Обріжте зображення ближче до меж коду або відкрийте вбудований пакет Starter.</string>
+    <string name="craka_pack_link_error">Посилання має бути прямою HTTPS-адресою пакета робочого простору.</string>
+    <string name="craka_pack_network_error">Не вдалося завантажити робочий простір. Перевірте з’єднання та посилання. Вбудований пакет Starter доступний без інтернету.</string>
+    <string name="craka_pack_format_error">Цей файл не є підтримуваним пакетом робочого простору. Завантажте файл .crakapack із вкладень до випуску.</string>
+    <string name="craka_pack_apk_error">Цей QR-код або файл призначено для інсталятора Android. Щоб додати робочий простір, виберіть QR-код пакета Starter або файл .crakapack.</string>
+    <string name="craka_pack_install_error">Не вдалося встановити цей робочий простір. Перевірте вільне місце й повторіть спробу.</string>
+    <string name="craka_pack_camera_error">Не вдалося запустити камеру. Можна вибрати зображення QR-коду.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Установити робочий простір</string>
+    <string name="craka_pack_done">Робочий простір установлено</string>
+    <string name="craka_pack_open">Відкрити робочий простір OWL</string>
+    <string name="craka_pack_default">Використовувати як початкову сторінку</string>
+    <string name="craka_pack_linux">Установити інструменти Linux</string>
+    <string name="craka_pack_linux_error">Не вдалося встановити пакети Linux. Перевірте мережеве з’єднання Arch Linux і повторіть спробу.</string>
+    <string name="craka_pack_linux_done">Інструменти Linux установлено</string>
+    <string name="craka_pack_panel_ready">Проведіть униз у робочому просторі OWL, щоб відкрити швидкі інструменти.</string>
+    <string name="craka_pack_panel_on">Панель жестом униз · увімкнено</string>
+    <string name="craka_pack_panel_off">Панель жестом униз · вимкнено</string>
+    <string name="craka_pack_workbench">Віджет · Верстак</string>
+    <string name="craka_pack_clock">Віджет · Годинник</string>
+    <string name="craka_pack_battery">Віджет · Батарея</string>
+    <string name="craka_pack_notebook">Застосунок OWL · Блокнот</string>
+    <string name="craka_pack_quick_tools">Панель OWL · Швидкі інструменти</string>
+</resources>

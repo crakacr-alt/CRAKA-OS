@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Tema Borealis bawaan</string>
+    <string name="craka_borealis_description">Wallpaper aurora, efek kaca animasi, dan bilah pintasan untuk aplikasi, berkas, dan alat Linux.</string>
+    <string name="craka_borealis_overview">Widget · Waktu dan baterai</string>
+    <string name="craka_borealis_projects">Widget · Proyek dan berkas</string>
+    <string name="craka_borealis_services">Widget · Server dan jaringan</string>
+    <string name="craka_borealis_panel">Panel OWL · Pusat Kontrol Borealis</string>
+    <string name="craka_borealis_control">Panel</string>
+    <string name="craka_borealis_restore_photo">Gunakan wallpaper yang saya simpan</string>
+    <string name="craka_skin_classic">Klasik</string>
+    <string name="craka_pack_start_on">Buka halaman ini saat mulai · aktif</string>
+    <string name="craka_pack_start_off">Buka halaman ini saat mulai · nonaktif</string>
+    <string name="craka_arch_preserved">Berkas Linux yang sudah ada tetap tersimpan. Instalasi Arch saat ini tidak dapat diverifikasi.</string>
+</resources>

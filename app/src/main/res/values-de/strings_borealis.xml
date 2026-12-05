@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Integriertes Borealis-Design</string>
+    <string name="craka_borealis_description">Nordlicht-Hintergrund, animierter Glaseffekt und ein Dock für Apps, Dateien und Linux-Werkzeuge.</string>
+    <string name="craka_borealis_overview">Widget · Uhrzeit und Akkustand</string>
+    <string name="craka_borealis_projects">Widget · Projekte und Dateien</string>
+    <string name="craka_borealis_services">Widget · Server und Netzwerk</string>
+    <string name="craka_borealis_panel">OWL-Panel · Borealis-Kontrollzentrum</string>
+    <string name="craka_borealis_control">Panel</string>
+    <string name="craka_borealis_restore_photo">Meinen gespeicherten Hintergrund verwenden</string>
+    <string name="craka_skin_classic">Klassisch</string>
+    <string name="craka_pack_start_on">Diese Seite beim Start öffnen · an</string>
+    <string name="craka_pack_start_off">Diese Seite beim Start öffnen · aus</string>
+    <string name="craka_arch_preserved">Vorhandene Linux-Dateien wurden beibehalten. Die aktuelle Arch-Installation konnte nicht überprüft werden.</string>
+</resources>

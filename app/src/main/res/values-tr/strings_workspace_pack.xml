@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Çalışma alanı paketleri</string>
+    <string name="craka_pack_intro">Starter çevrimdışı kullanılabilir. HTTPS bağlantısı, QR kodu veya .crakapack dosyasıyla başka bir çalışma alanı açın.</string>
+    <string name="craka_pack_link">.crakapack dosyasına HTTPS bağlantısı</string>
+    <string name="craka_pack_load">Bağlantıyı aç</string>
+    <string name="craka_pack_scan">QR kodunu tara</string>
+    <string name="craka_pack_file">Dosya veya QR görseli seç</string>
+    <string name="craka_pack_starter">Yerleşik Starter paketi</string>
+    <string name="craka_pack_working">İşleniyor…</string>
+    <string name="craka_pack_file_error">Bu dosya açılamadı. Bir .crakapack dosyası veya çalışma alanı QR kodunun net bir görselini seçin.</string>
+    <string name="craka_pack_qr_error">Bu görseldeki QR kodu okunamadı. Görseli kodun çevresinden kırpın veya yerleşik Starter paketini açın.</string>
+    <string name="craka_pack_link_error">Bağlantı, bir çalışma alanı paketinin doğrudan HTTPS adresi olmalıdır.</string>
+    <string name="craka_pack_network_error">Çalışma alanı indirilemedi. Bağlantınızı ve adresi kontrol edin. Yerleşik Starter paketi çevrimdışı kullanılabilir.</string>
+    <string name="craka_pack_format_error">Bu dosya desteklenen bir çalışma alanı paketi değil. Sürüm eklerinden .crakapack dosyasını indirin.</string>
+    <string name="craka_pack_apk_error">Bu QR kodu veya dosya Android yükleyicisine ait. Çalışma alanını eklemek için Starter paketinin QR kodunu veya bir .crakapack dosyası seçin.</string>
+    <string name="craka_pack_install_error">Çalışma alanı kurulamadı. Kullanılabilir depolama alanını kontrol edip tekrar deneyin.</string>
+    <string name="craka_pack_camera_error">Kamera başlatılamadı. Bunun yerine bir QR görseli seçebilirsiniz.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Çalışma alanını kur</string>
+    <string name="craka_pack_done">Çalışma alanı kuruldu</string>
+    <string name="craka_pack_open">OWL çalışma alanını aç</string>
+    <string name="craka_pack_default">Başlangıç sayfası olarak kullan</string>
+    <string name="craka_pack_linux">Linux araçlarını kur</string>
+    <string name="craka_pack_linux_error">Linux paketleri kurulamadı. Arch Linux bağlantısını kontrol edip tekrar deneyin.</string>
+    <string name="craka_pack_linux_done">Linux araçları kuruldu</string>
+    <string name="craka_pack_panel_ready">Hızlı Araçlar’ı açmak için OWL çalışma alanında aşağı kaydırın.</string>
+    <string name="craka_pack_panel_on">Aşağı kaydırma paneli · açık</string>
+    <string name="craka_pack_panel_off">Aşağı kaydırma paneli · kapalı</string>
+    <string name="craka_pack_workbench">Widget · Çalışma tezgâhı</string>
+    <string name="craka_pack_clock">Widget · Saat</string>
+    <string name="craka_pack_battery">Widget · Pil</string>
+    <string name="craka_pack_notebook">OWL uygulaması · Not defteri</string>
+    <string name="craka_pack_quick_tools">OWL paneli · Hızlı Araçlar</string>
+</resources>

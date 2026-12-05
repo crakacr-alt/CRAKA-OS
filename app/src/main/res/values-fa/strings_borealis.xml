@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">پوستهٔ داخلی Borealis</string>
+    <string name="craka_borealis_description">تصویر زمینهٔ شفق قطبی، جلوهٔ شیشه‌ای متحرک و نواری برای برنامه‌ها، فایل‌ها و ابزارهای Linux.</string>
+    <string name="craka_borealis_overview">ویجت · ساعت و باتری</string>
+    <string name="craka_borealis_projects">ویجت · پروژه‌ها و فایل‌ها</string>
+    <string name="craka_borealis_services">ویجت · سرورها و شبکه</string>
+    <string name="craka_borealis_panel">پنل OWL · مرکز کنترل Borealis</string>
+    <string name="craka_borealis_control">پنل</string>
+    <string name="craka_borealis_restore_photo">استفاده از تصویر زمینهٔ ذخیره‌شدهٔ من</string>
+    <string name="craka_skin_classic">کلاسیک</string>
+    <string name="craka_pack_start_on">باز کردن این صفحه هنگام راه‌اندازی · روشن</string>
+    <string name="craka_pack_start_off">باز کردن این صفحه هنگام راه‌اندازی · خاموش</string>
+    <string name="craka_arch_preserved">فایل‌های موجود Linux حفظ شدند. تأیید نصب فعلی Arch ممکن نبود.</string>
+</resources>

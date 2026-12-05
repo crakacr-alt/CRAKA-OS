@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">حزم مساحات العمل</string>
+    <string name="craka_pack_intro">حزمة Starter متاحة بلا اتصال. افتح مساحة عمل أخرى عبر رابط HTTPS أو رمز QR أو ملف ‎.crakapack‎.</string>
+    <string name="craka_pack_link">رابط HTTPS إلى ملف ‎.crakapack‎</string>
+    <string name="craka_pack_load">فتح الرابط</string>
+    <string name="craka_pack_scan">مسح رمز QR</string>
+    <string name="craka_pack_file">اختيار ملف أو صورة رمز QR</string>
+    <string name="craka_pack_starter">حزمة Starter المدمجة</string>
+    <string name="craka_pack_working">جارٍ المعالجة…</string>
+    <string name="craka_pack_file_error">تعذّر فتح هذا الملف. اختر ملف ‎.crakapack‎ أو صورة واضحة لرمز QR الخاص بمساحة العمل.</string>
+    <string name="craka_pack_qr_error">تعذّرت قراءة رمز QR من هذه الصورة. اقتصص الصورة حول الرمز أو افتح حزمة Starter المدمجة.</string>
+    <string name="craka_pack_link_error">يجب أن يكون الرابط عنوان HTTPS مباشرًا لحزمة مساحة عمل.</string>
+    <string name="craka_pack_network_error">تعذّر تنزيل مساحة العمل. تحقق من الاتصال والرابط. حزمة Starter المدمجة متاحة بلا اتصال.</string>
+    <string name="craka_pack_format_error">هذا الملف ليس حزمة مساحة عمل مدعومة. نزّل ملف ‎.crakapack‎ من مرفقات الإصدار.</string>
+    <string name="craka_pack_apk_error">هذا الرمز أو الملف خاص بمثبّت Android. لإضافة مساحة العمل، اختر رمز QR لحزمة Starter أو ملف ‎.crakapack‎.</string>
+    <string name="craka_pack_install_error">تعذّر تثبيت مساحة العمل هذه. تحقق من مساحة التخزين المتاحة وحاول مجددًا.</string>
+    <string name="craka_pack_camera_error">تعذّر تشغيل الكاميرا. يمكنك اختيار صورة لرمز QR بدلًا من ذلك.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">تثبيت مساحة العمل</string>
+    <string name="craka_pack_done">تم تثبيت مساحة العمل</string>
+    <string name="craka_pack_open">فتح مساحة عمل OWL</string>
+    <string name="craka_pack_default">استخدامها كصفحة بدء</string>
+    <string name="craka_pack_linux">تثبيت أدوات Linux</string>
+    <string name="craka_pack_linux_error">تعذّر تثبيت حزم Linux. تحقق من اتصال Arch Linux وحاول مجددًا.</string>
+    <string name="craka_pack_linux_done">تم تثبيت أدوات Linux</string>
+    <string name="craka_pack_panel_ready">اسحب لأسفل في مساحة عمل OWL لفتح الأدوات السريعة.</string>
+    <string name="craka_pack_panel_on">لوحة السحب لأسفل · مفعّلة</string>
+    <string name="craka_pack_panel_off">لوحة السحب لأسفل · معطّلة</string>
+    <string name="craka_pack_workbench">أداة مصغّرة · منضدة العمل</string>
+    <string name="craka_pack_clock">أداة مصغّرة · الساعة</string>
+    <string name="craka_pack_battery">أداة مصغّرة · البطارية</string>
+    <string name="craka_pack_notebook">تطبيق OWL · دفتر الملاحظات</string>
+    <string name="craka_pack_quick_tools">لوحة OWL · الأدوات السريعة</string>
+</resources>

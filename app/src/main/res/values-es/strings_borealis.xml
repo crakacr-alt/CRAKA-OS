@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Tema Borealis integrado</string>
+    <string name="craka_borealis_description">Fondo de pantalla de aurora, efecto de cristal animado y una barra para aplicaciones, archivos y herramientas de Linux.</string>
+    <string name="craka_borealis_overview">Widget · Hora y batería</string>
+    <string name="craka_borealis_projects">Widget · Proyectos y archivos</string>
+    <string name="craka_borealis_services">Widget · Servidores y red</string>
+    <string name="craka_borealis_panel">Panel OWL · Centro de control de Borealis</string>
+    <string name="craka_borealis_control">Panel</string>
+    <string name="craka_borealis_restore_photo">Usar mi fondo de pantalla guardado</string>
+    <string name="craka_skin_classic">Clásico</string>
+    <string name="craka_pack_start_on">Abrir esta página al iniciar · activado</string>
+    <string name="craka_pack_start_off">Abrir esta página al iniciar · desactivado</string>
+    <string name="craka_arch_preserved">Se conservaron los archivos de Linux existentes. No se pudo verificar la instalación actual de Arch.</string>
+</resources>

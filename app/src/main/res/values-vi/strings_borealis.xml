@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Giao diện Borealis tích hợp</string>
+    <string name="craka_borealis_description">Hình nền cực quang, hiệu ứng kính động và thanh truy cập nhanh cho ứng dụng, tệp và công cụ Linux.</string>
+    <string name="craka_borealis_overview">Tiện ích · Giờ và pin</string>
+    <string name="craka_borealis_projects">Tiện ích · Dự án và tệp</string>
+    <string name="craka_borealis_services">Tiện ích · Máy chủ và mạng</string>
+    <string name="craka_borealis_panel">Bảng OWL · Trung tâm điều khiển Borealis</string>
+    <string name="craka_borealis_control">Bảng điều khiển</string>
+    <string name="craka_borealis_restore_photo">Dùng hình nền đã lưu của tôi</string>
+    <string name="craka_skin_classic">Cổ điển</string>
+    <string name="craka_pack_start_on">Mở trang này khi khởi động · bật</string>
+    <string name="craka_pack_start_off">Mở trang này khi khởi động · tắt</string>
+    <string name="craka_arch_preserved">Các tệp Linux hiện có vẫn được giữ lại. Không thể xác minh bản cài đặt Arch hiện tại.</string>
+</resources>

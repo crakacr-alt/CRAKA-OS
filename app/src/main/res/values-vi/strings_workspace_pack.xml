@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Gói không gian làm việc</string>
+    <string name="craka_pack_intro">Có thể dùng Starter ngoại tuyến. Mở không gian làm việc khác bằng liên kết HTTPS, mã QR hoặc tệp .crakapack.</string>
+    <string name="craka_pack_link">Liên kết HTTPS đến tệp .crakapack</string>
+    <string name="craka_pack_load">Mở liên kết</string>
+    <string name="craka_pack_scan">Quét mã QR</string>
+    <string name="craka_pack_file">Chọn tệp hoặc ảnh mã QR</string>
+    <string name="craka_pack_starter">Gói Starter tích hợp</string>
+    <string name="craka_pack_working">Đang xử lý…</string>
+    <string name="craka_pack_file_error">Không thể mở tệp này. Chọn tệp .crakapack hoặc ảnh rõ nét của mã QR không gian làm việc.</string>
+    <string name="craka_pack_qr_error">Không thể đọc mã QR từ ảnh này. Cắt ảnh sát mã hơn hoặc mở gói Starter tích hợp.</string>
+    <string name="craka_pack_link_error">Liên kết phải là địa chỉ HTTPS trỏ trực tiếp đến gói không gian làm việc.</string>
+    <string name="craka_pack_network_error">Không thể tải không gian làm việc xuống. Kiểm tra kết nối và liên kết. Có thể dùng gói Starter tích hợp ngoại tuyến.</string>
+    <string name="craka_pack_format_error">Tệp này không phải là gói không gian làm việc được hỗ trợ. Tải tệp .crakapack từ các tệp đính kèm của bản phát hành.</string>
+    <string name="craka_pack_apk_error">Mã QR hoặc tệp này dành cho trình cài đặt Android. Để thêm không gian làm việc, hãy chọn mã QR của gói Starter hoặc tệp .crakapack.</string>
+    <string name="craka_pack_install_error">Không thể cài đặt không gian làm việc này. Kiểm tra dung lượng trống rồi thử lại.</string>
+    <string name="craka_pack_camera_error">Không thể khởi động máy ảnh. Bạn có thể chọn ảnh mã QR thay thế.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Cài đặt không gian làm việc</string>
+    <string name="craka_pack_done">Đã cài đặt không gian làm việc</string>
+    <string name="craka_pack_open">Mở không gian làm việc OWL</string>
+    <string name="craka_pack_default">Dùng làm trang khởi đầu</string>
+    <string name="craka_pack_linux">Cài đặt công cụ Linux</string>
+    <string name="craka_pack_linux_error">Không thể cài đặt các gói Linux. Kiểm tra kết nối của Arch Linux rồi thử lại.</string>
+    <string name="craka_pack_linux_done">Đã cài đặt công cụ Linux</string>
+    <string name="craka_pack_panel_ready">Vuốt xuống trong không gian làm việc OWL để mở Công cụ nhanh.</string>
+    <string name="craka_pack_panel_on">Bảng vuốt xuống · bật</string>
+    <string name="craka_pack_panel_off">Bảng vuốt xuống · tắt</string>
+    <string name="craka_pack_workbench">Tiện ích · Bàn làm việc</string>
+    <string name="craka_pack_clock">Tiện ích · Đồng hồ</string>
+    <string name="craka_pack_battery">Tiện ích · Pin</string>
+    <string name="craka_pack_notebook">Ứng dụng OWL · Sổ tay</string>
+    <string name="craka_pack_quick_tools">Bảng OWL · Công cụ nhanh</string>
+</resources>

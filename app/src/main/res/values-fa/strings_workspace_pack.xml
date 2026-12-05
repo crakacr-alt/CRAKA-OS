@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">بسته‌های فضای کار</string>
+    <string name="craka_pack_intro">بستهٔ Starter به‌صورت آفلاین در دسترس است. فضای کار دیگری را از طریق پیوند HTTPS، کد QR یا فایل ‎.crakapack‎ باز کنید.</string>
+    <string name="craka_pack_link">پیوند HTTPS به فایل ‎.crakapack‎</string>
+    <string name="craka_pack_load">باز کردن پیوند</string>
+    <string name="craka_pack_scan">اسکن کد QR</string>
+    <string name="craka_pack_file">انتخاب فایل یا تصویر کد QR</string>
+    <string name="craka_pack_starter">بستهٔ داخلی Starter</string>
+    <string name="craka_pack_working">در حال پردازش…</string>
+    <string name="craka_pack_file_error">این فایل باز نشد. فایل ‎.crakapack‎ یا تصویری واضح از کد QR فضای کار انتخاب کنید.</string>
+    <string name="craka_pack_qr_error">کد QR از این تصویر خوانده نشد. تصویر را دور کد برش دهید یا بستهٔ داخلی Starter را باز کنید.</string>
+    <string name="craka_pack_link_error">پیوند باید نشانی مستقیم HTTPS یک بستهٔ فضای کار باشد.</string>
+    <string name="craka_pack_network_error">فضای کار بارگیری نشد. اتصال و پیوند را بررسی کنید. بستهٔ داخلی Starter به‌صورت آفلاین در دسترس است.</string>
+    <string name="craka_pack_format_error">این فایل یک بستهٔ پشتیبانی‌شدهٔ فضای کار نیست. فایل ‎.crakapack‎ را از پیوست‌های نسخهٔ منتشرشده بارگیری کنید.</string>
+    <string name="craka_pack_apk_error">این کد QR یا فایل برای نصب‌کنندهٔ Android است. برای افزودن فضای کار، کد QR بستهٔ Starter یا یک فایل ‎.crakapack‎ انتخاب کنید.</string>
+    <string name="craka_pack_install_error">این فضای کار نصب نشد. فضای ذخیره‌سازی آزاد را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="craka_pack_camera_error">دوربین راه‌اندازی نشد. می‌توانید به‌جای آن تصویری از کد QR انتخاب کنید.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">نصب فضای کار</string>
+    <string name="craka_pack_done">فضای کار نصب شد</string>
+    <string name="craka_pack_open">باز کردن فضای کار OWL</string>
+    <string name="craka_pack_default">استفاده به‌عنوان صفحهٔ آغازین</string>
+    <string name="craka_pack_linux">نصب ابزارهای Linux</string>
+    <string name="craka_pack_linux_error">بسته‌های Linux نصب نشدند. اتصال Arch Linux را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="craka_pack_linux_done">ابزارهای Linux نصب شدند</string>
+    <string name="craka_pack_panel_ready">برای باز کردن ابزارهای سریع، در فضای کار OWL انگشتتان را به پایین بکشید.</string>
+    <string name="craka_pack_panel_on">پنل با کشیدن به پایین · روشن</string>
+    <string name="craka_pack_panel_off">پنل با کشیدن به پایین · خاموش</string>
+    <string name="craka_pack_workbench">ویجت · میز کار</string>
+    <string name="craka_pack_clock">ویجت · ساعت</string>
+    <string name="craka_pack_battery">ویجت · باتری</string>
+    <string name="craka_pack_notebook">برنامهٔ OWL · دفتر یادداشت</string>
+    <string name="craka_pack_quick_tools">پنل OWL · ابزارهای سریع</string>
+</resources>

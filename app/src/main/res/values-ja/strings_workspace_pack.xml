@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">ワークスペースパック</string>
+    <string name="craka_pack_intro">Starter はオフラインで利用できます。別のワークスペースを開くには、HTTPS リンク、QR コード、または .crakapack ファイルを使用してください。</string>
+    <string name="craka_pack_link">.crakapack ファイルへの HTTPS リンク</string>
+    <string name="craka_pack_load">リンクを開く</string>
+    <string name="craka_pack_scan">QR コードを読み取る</string>
+    <string name="craka_pack_file">ファイルまたは QR コード画像を選択</string>
+    <string name="craka_pack_starter">内蔵の Starter パック</string>
+    <string name="craka_pack_working">処理中…</string>
+    <string name="craka_pack_file_error">このファイルを開けませんでした。.crakapack ファイルか、ワークスペースの QR コードが鮮明に写った画像を選択してください。</string>
+    <string name="craka_pack_qr_error">画像から QR コードを読み取れませんでした。コードの周囲を切り抜くか、内蔵の Starter パックを開いてください。</string>
+    <string name="craka_pack_link_error">ワークスペースパックを直接指す HTTPS アドレスを入力してください。</string>
+    <string name="craka_pack_network_error">ワークスペースをダウンロードできませんでした。接続とリンクを確認してください。内蔵の Starter パックはオフラインで利用できます。</string>
+    <string name="craka_pack_format_error">このファイルは対応するワークスペースパックではありません。リリースの添付ファイルから .crakapack ファイルをダウンロードしてください。</string>
+    <string name="craka_pack_apk_error">この QR コードまたはファイルは Android インストーラー用です。ワークスペースを追加するには、Starter パックの QR コードか .crakapack ファイルを選択してください。</string>
+    <string name="craka_pack_install_error">このワークスペースをインストールできませんでした。空き容量を確認して、もう一度お試しください。</string>
+    <string name="craka_pack_camera_error">カメラを起動できませんでした。代わりに QR コード画像を選択できます。</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">ワークスペースをインストール</string>
+    <string name="craka_pack_done">ワークスペースをインストールしました</string>
+    <string name="craka_pack_open">OWL ワークスペースを開く</string>
+    <string name="craka_pack_default">スタートページに設定</string>
+    <string name="craka_pack_linux">Linux ツールをインストール</string>
+    <string name="craka_pack_linux_error">Linux パッケージをインストールできませんでした。Arch Linux のネットワーク接続を確認して、もう一度お試しください。</string>
+    <string name="craka_pack_linux_done">Linux ツールをインストールしました</string>
+    <string name="craka_pack_panel_ready">OWL ワークスペースで下にスワイプすると、クイックツールが開きます。</string>
+    <string name="craka_pack_panel_on">下スワイプで開くパネル · オン</string>
+    <string name="craka_pack_panel_off">下スワイプで開くパネル · オフ</string>
+    <string name="craka_pack_workbench">ウィジェット · 作業台</string>
+    <string name="craka_pack_clock">ウィジェット · 時計</string>
+    <string name="craka_pack_battery">ウィジェット · バッテリー</string>
+    <string name="craka_pack_notebook">OWL アプリ · ノート</string>
+    <string name="craka_pack_quick_tools">OWL パネル · クイックツール</string>
+</resources>

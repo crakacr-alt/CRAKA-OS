@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Yerleşik Borealis teması</string>
+    <string name="craka_borealis_description">Kutup ışıkları duvar kâğıdı, hareketli cam efekti ve uygulamalar, dosyalar ve Linux araçları için bir kısayol çubuğu.</string>
+    <string name="craka_borealis_overview">Widget · Saat ve pil</string>
+    <string name="craka_borealis_projects">Widget · Projeler ve dosyalar</string>
+    <string name="craka_borealis_services">Widget · Sunucular ve ağ</string>
+    <string name="craka_borealis_panel">OWL paneli · Borealis Kontrol Merkezi</string>
+    <string name="craka_borealis_control">Panel</string>
+    <string name="craka_borealis_restore_photo">Kayıtlı duvar kâğıdımı kullan</string>
+    <string name="craka_skin_classic">Klasik</string>
+    <string name="craka_pack_start_on">Başlangıçta bu sayfayı aç · açık</string>
+    <string name="craka_pack_start_off">Başlangıçta bu sayfayı aç · kapalı</string>
+    <string name="craka_arch_preserved">Mevcut Linux dosyaları korundu. Geçerli Arch kurulumu doğrulanamadı.</string>
+</resources>

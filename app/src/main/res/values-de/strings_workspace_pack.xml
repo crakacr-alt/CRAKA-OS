@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_pack">Arbeitsbereichspakete</string>
+    <string name="craka_pack_intro">Starter ist offline verfügbar. Öffne einen anderen Arbeitsbereich über einen HTTPS-Link, einen QR-Code oder eine .crakapack-Datei.</string>
+    <string name="craka_pack_link">HTTPS-Link zu einer .crakapack-Datei</string>
+    <string name="craka_pack_load">Link öffnen</string>
+    <string name="craka_pack_scan">QR-Code scannen</string>
+    <string name="craka_pack_file">Datei oder QR-Bild auswählen</string>
+    <string name="craka_pack_starter">Integriertes Starter-Paket</string>
+    <string name="craka_pack_working">Wird verarbeitet …</string>
+    <string name="craka_pack_file_error">Diese Datei konnte nicht geöffnet werden. Wähle eine .crakapack-Datei oder ein klares Bild des Arbeitsbereichs-QR-Codes.</string>
+    <string name="craka_pack_qr_error">Im Bild konnte kein QR-Code gelesen werden. Schneide das Bild enger um den Code zu oder öffne das integrierte Starter-Paket.</string>
+    <string name="craka_pack_link_error">Der Link muss eine direkte HTTPS-Adresse zu einem Arbeitsbereichspaket sein.</string>
+    <string name="craka_pack_network_error">Der Arbeitsbereich konnte nicht heruntergeladen werden. Prüfe die Verbindung und den Link. Das integrierte Starter-Paket ist offline verfügbar.</string>
+    <string name="craka_pack_format_error">Diese Datei ist kein unterstütztes Arbeitsbereichspaket. Lade die .crakapack-Datei aus den Dateien des Releases herunter.</string>
+    <string name="craka_pack_apk_error">Dieser QR-Code oder diese Datei gehört zum Android-Installationsprogramm. Wähle zum Hinzufügen des Arbeitsbereichs den QR-Code des Starter-Pakets oder eine .crakapack-Datei.</string>
+    <string name="craka_pack_install_error">Dieser Arbeitsbereich konnte nicht installiert werden. Prüfe den verfügbaren Speicherplatz und versuche es erneut.</string>
+    <string name="craka_pack_camera_error">Die Kamera konnte nicht gestartet werden. Du kannst stattdessen ein QR-Bild auswählen.</string>
+    <string name="craka_pack_theme">AURA • %1$s · %2$d%%</string>
+    <string name="craka_pack_install">Arbeitsbereich installieren</string>
+    <string name="craka_pack_done">Arbeitsbereich installiert</string>
+    <string name="craka_pack_open">OWL-Arbeitsbereich öffnen</string>
+    <string name="craka_pack_default">Als Startseite verwenden</string>
+    <string name="craka_pack_linux">Linux-Werkzeuge installieren</string>
+    <string name="craka_pack_linux_error">Die Linux-Pakete konnten nicht installiert werden. Prüfe die Arch-Linux-Verbindung und versuche es erneut.</string>
+    <string name="craka_pack_linux_done">Linux-Werkzeuge installiert</string>
+    <string name="craka_pack_panel_ready">Wische im OWL-Arbeitsbereich nach unten, um die Schnellwerkzeuge zu öffnen.</string>
+    <string name="craka_pack_panel_on">Panel beim Abwärtswischen · an</string>
+    <string name="craka_pack_panel_off">Panel beim Abwärtswischen · aus</string>
+    <string name="craka_pack_workbench">Widget · Werkbank</string>
+    <string name="craka_pack_clock">Widget · Uhr</string>
+    <string name="craka_pack_battery">Widget · Akku</string>
+    <string name="craka_pack_notebook">OWL-App · Notizbuch</string>
+    <string name="craka_pack_quick_tools">OWL-Panel · Schnellwerkzeuge</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_borealis_name">Borealis</string>
+    <string name="craka_borealis_builtin">Вбудована тема Borealis</string>
+    <string name="craka_borealis_description">Шпалери з полярним сяйвом, анімований ефект скла й панель для застосунків, файлів та інструментів Linux.</string>
+    <string name="craka_borealis_overview">Віджет · Час і заряд</string>
+    <string name="craka_borealis_projects">Віджет · Проєкти й файли</string>
+    <string name="craka_borealis_services">Віджет · Сервери й мережа</string>
+    <string name="craka_borealis_panel">Панель OWL · Центр керування Borealis</string>
+    <string name="craka_borealis_control">Панель</string>
+    <string name="craka_borealis_restore_photo">Використати збережені шпалери</string>
+    <string name="craka_skin_classic">Класичний</string>
+    <string name="craka_pack_start_on">Відкривати цю сторінку під час запуску · увімкнено</string>
+    <string name="craka_pack_start_off">Відкривати цю сторінку під час запуску · вимкнено</string>
+    <string name="craka_arch_preserved">Наявні файли Linux збережено. Не вдалося перевірити поточну інсталяцію Arch.</string>
+</resources>
