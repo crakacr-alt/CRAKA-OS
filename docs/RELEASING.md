@@ -29,7 +29,7 @@ git tag v<versionName> && git push origin v<versionName>
 ```
 
 Before `deploy` or `promote`, run `scripts/release-smoke.sh <adb serial> <release APK>` on a phone or emulator whose install has Linux, a coding
-agent and settings changed from their defaults. Put Android Build Tools `aapt` on `PATH` or set `AAPT` to its executable. The script identifies the edition from the APK and requires an existing install of that edition. It cold-starts the build many times in several
+agent and settings changed from their defaults. Put Android Build Tools `aapt` on `PATH` or set `AAPT` to its executable. The script identifies the edition from the APK and requires an existing install of that edition. Put `apksigner` on `PATH` or set `APKSIGNER` to its executable as well. Before installing, it copies the installed base APK to a temporary directory, verifies both signatures, compares exact signer SHA-256 sets and application IDs, and refuses a downgrade or certificate mismatch. The temporary file is removed. For a read-only comparison of two APK files, run `scripts/check-apk-update.sh old.apk candidate.apk`. Equal version codes are allowed for repeated smoke runs; an actual release update still needs a higher version code. Certificate rotation is deliberately not accepted by this conservative check. It cannot prove that Android will install the APK or that migration is safe; keep a verified backup and never uninstall the existing app to bypass a mismatch. It cold-starts the build many times in several
 languages and fails on a crash. A debug build is not enough: 1.9.0's startup crash only showed
 in a release build with Linux and an agent, in a language Parakeet knows.
 

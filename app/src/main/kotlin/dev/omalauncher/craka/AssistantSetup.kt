@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-private enum class SetupComponent { Arch, OpenCode, Engine, Lite, Large, Speech }
+private enum class SetupComponent { Arch, OpenCode, Engine, Lite, Large, Speech, LiteProbe, LargeProbe }
 
 private data class SetupResult(val passed: Boolean, val error: String = "")
 
@@ -49,7 +49,8 @@ private class SetupJournal(context: Context) {
     }.toMap()
 
     suspend fun begin(speech: Boolean, large: Boolean) = withContext(Dispatchers.IO) {
-        save(prefs.edit().putBoolean("started", true).putBoolean("speech", speech).putBoolean("large", large).commit())
+        save(prefs.edit().putBoolean("started", true).putBoolean("speech", speech).putBoolean("large", large)
+            .remove(SetupComponent.LiteProbe.name).remove(SetupComponent.LargeProbe.name).commit())
     }
 
     suspend fun record(component: SetupComponent, result: SetupResult) = withContext(Dispatchers.IO) {
@@ -114,7 +115,11 @@ internal fun AssistantSetup(runtime: Runtime) {
         put(SetupComponent.OpenCode, code.name)
         put(SetupComponent.Engine, stringResource(R.string.assistant_setup_engine))
         put(SetupComponent.Lite, lite.name)
-        if (withLarge) put(SetupComponent.Large, large.name)
+        put(SetupComponent.LiteProbe, "${lite.name} · ${stringResource(R.string.assistant_model_test)}")
+        if (withLarge) {
+            put(SetupComponent.Large, large.name)
+            put(SetupComponent.LargeProbe, "${large.name} · ${stringResource(R.string.assistant_model_test)}")
+        }
         if (withSpeech) put(SetupComponent.Speech, stringResource(R.string.assistant_setup_speech))
     }
     val selectedModels = if (withLarge) listOf(lite, large) else listOf(lite)
@@ -137,6 +142,11 @@ internal fun AssistantSetup(runtime: Runtime) {
             SetupComponent.Lite -> lite.installed(runtime.proot)
             SetupComponent.Large -> large.installed(runtime.proot)
             SetupComponent.Speech -> speech.downloaded(context)
+            SetupComponent.LiteProbe, SetupComponent.LargeProbe -> {
+                val model = if (component == SetupComponent.LiteProbe) lite else large
+                linux == LinuxState.Installed && model.installed(runtime.proot) &&
+                    File(runtime.proot.home, "$CORE_MODEL_HOME/$CORE_ENGINE_DIR/llama-server").canExecute()
+            }
         }
         return result.takeIf { present }
     }
@@ -172,6 +182,7 @@ internal fun AssistantSetup(runtime: Runtime) {
 
             try {
                 journal.begin(withSpeech, withLarge)
+                results = results - SetupComponent.LiteProbe - SetupComponent.LargeProbe
                 started = true
                 status = null
                 if (withSpeech && !speech.downloaded(context)) speech.download(context, speechOwner)
@@ -183,10 +194,10 @@ internal fun AssistantSetup(runtime: Runtime) {
                         }
                         check(runtime.agents.isInstalled(code)) { resources.getString(R.string.linux_log_agent_failed, code.name) }
                     }
-                    checkComponent(SetupComponent.Engine) { runtime.bootstrap.ensureCrakaEngine() }
+                    val engineReady = checkComponent(SetupComponent.Engine) { runtime.bootstrap.ensureCrakaEngine() }
                     for (model in selectedModels) {
                         val component = if (model.id == lite.id) SetupComponent.Lite else SetupComponent.Large
-                        checkComponent(component) {
+                        val modelReady = checkComponent(component) {
                             val meter = SetupTransferMeter(model.bytes - model.remainingDownloadBytes(runtime.proot))
                             try {
                                 CoreModels.download(runtime.proot, model) { done, total ->
@@ -196,6 +207,16 @@ internal fun AssistantSetup(runtime: Runtime) {
                                 transfer.value = null
                             }
                             check(model.installed(runtime.proot)) { model.name }
+                        }
+                        if (engineReady && modelReady) {
+                            val probe = if (model.id == lite.id) SetupComponent.LiteProbe else SetupComponent.LargeProbe
+                            checkComponent(probe) {
+                                withTimeout(180_000L) {
+                                    val reply = CoreInference.complete(runtime, context, ModelSettings(model = model.id),
+                                        listOf(Message("user", "Reply with OK.")), maxTokens = 96)
+                                    requireSetupProbeReply(reply)
+                                }
+                            }
                         }
                     }
                 }
@@ -286,4 +307,8 @@ private suspend fun awaitSetupLinux(runtime: Runtime) = withTimeout(40 * 60_000L
         }
         delay(500)
     }
+}
+
+internal fun requireSetupProbeReply(reply: String) {
+    check(reply.any(Char::isLetterOrDigit)) { "The local model returned no usable text." }
 }

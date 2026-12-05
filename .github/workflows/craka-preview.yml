@@ -56,6 +56,11 @@ jobs:
           scripts/fetch-proot.sh
           scripts/fetch-ghostty-vt.sh
           JAVA_HOME="$SHERPA_JAVA_HOME" scripts/fetch-sherpa.sh
+      - name: Test APK update preflight
+        run: |
+          bash -n scripts/check-apk-update.sh
+          bash -n scripts/release-smoke.sh
+          bash scripts/test-apk-update.sh
       - name: Test JVM and OWL
         run: ./gradlew :owl:test :app:testFossDebugUnitTest :owl:owlJar
       - name: Test native sanitizers
