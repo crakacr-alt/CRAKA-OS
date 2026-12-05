@@ -16,4 +16,6 @@ An x86-64 Android emulator reproduced a crash inside the ARM64 ONNX Runtime libr
 
 ## Remaining release criteria
 
-Compare intelligibility, latency, speaker load, thermal behavior and memory with real Russian and English audio on S24 Ultra. Complete custom model import, editable saved profiles and pronunciation, tuning, optional cloud TTS with explicit consent, supervised wake phrase activation, interruption and turn-taking, agent result speech and audio-linked animation.
+The foreground conversation control starts an opt-in local session. The assistant processes each completed utterance through the existing command and inference routes and opens the microphone again after playback. Dictate interrupts current playback by touch. Stop closes the session, and exact Russian or English stop commands work during a listening turn. Backgrounding closes the microphone and cancels work submitted by the automatic turn. Recent local model exchanges stay in activity memory and are omitted from remote requests.
+
+Compare intelligibility, latency, speaker load, thermal behavior and memory with real Russian and English audio on S24 Ultra. Verify the foreground dialogue lifecycle. Complete custom model import, editable saved profiles and pronunciation, tuning, optional cloud TTS with explicit consent, supervised wake phrase activation, hands-free interruption, agent result speech and audio-linked animation.
