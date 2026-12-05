@@ -35,4 +35,9 @@ CI собирает отладочные предварительные APK в A
 
 ## Публикация подтверждена
 
-Обе ветки доступны на GitHub; исходные SHA, безопасность, архив и ссылки CI: [PUBLICATION.md](docs/handoff/PUBLICATION.md). CI ещё выполняется, стабильный релиз не заявлен.
+Обе ветки доступны на GitHub; исходные SHA, безопасность, архив и ссылки CI: [PUBLICATION.md](docs/handoff/PUBLICATION.md). Первые CI завершились ошибкой кэша Gradle; исправление прошло локальную проверку сохранения и повторного использования кэша обеих редакций. Повторный полный CI ещё не подтверждён; стабильный релиз не заявлен.
+
+## CI correction — 2026-12-05
+Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
+
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.

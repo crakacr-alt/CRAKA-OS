@@ -20,4 +20,9 @@ Status labels: **implemented** means code exists; **verified** means the named c
 Neither branch is a stable release. CI artifacts/debug signing do not preserve the private compatible signing certificates. Only publish builds as Preview until CI is green and device/update acceptance is complete.
 
 ## Publication
-Both branches are available remotely; full specs and preserved work were pushed. See [PUBLICATION.md](PUBLICATION.md) for exact source checkpoints, scan scope and observed pending CI.
+Both branches are available remotely; full specs and preserved work were pushed. See [PUBLICATION.md](PUBLICATION.md) for exact source checkpoints, scan scope and observed CI.
+
+## CI correction — 2026-12-05
+Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
+
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.

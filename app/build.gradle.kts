@@ -164,10 +164,11 @@ tasks.matching { it.name.matches(Regex("pre\\w*(Debug|Release)Build")) }.configu
 tasks.matching { it.name.matches(Regex("pre\\w*(Debug|Release)Build")) }.configureEach {
     val script = rootProject.file("scripts/fetch-sherpa.sh")
     val aar = sherpaAar
+    val skipNativeCheck = bundledNative
     val source = File(aar.path + ".source")
     inputs.file(script)
     doFirst {
-        if (bundledNative) return@doFirst
+        if (skipNativeCheck) return@doFirst
         check(aar.isFile) { "$aar is missing; run scripts/fetch-sherpa.sh" }
         val now = MessageDigest.getInstance("SHA-256").digest(script.readBytes()).joinToString("") { "%02x".format(it) }
         check(source.takeIf { it.isFile }?.readText()?.trim() == now) { "$aar was built by an older scripts/fetch-sherpa.sh; run it again" }

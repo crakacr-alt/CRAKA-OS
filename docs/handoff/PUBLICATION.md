@@ -14,9 +14,14 @@ Full Community history (18 commits) and staged source trees were scanned with gi
 Older unfinished eight-file Personal changes are retained as `docs/handoff/archive/older-personal-work.patch` in develop-personal. The active source is the newer Personal candidate; compare the patch before selectively porting anything.
 
 Observed CI on source checkpoints:
-- [Community run](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47531055932): native dependencies built successfully; JVM/OWL tests in progress at handoff checkpoint.
-- [Personal run](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47532010951): native dependency build in progress at handoff checkpoint.
+- [Community run](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47531055932): failed: Gradle configuration-cache serialization; native setup succeeded.
+- [Personal run](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47532010951): failed: Gradle configuration-cache serialization.
 
-Neither run is reported as passed yet. No current release APK has been published at this checkpoint; CI uploads preview APKs only after success. Do not substitute older UI builds as acceptance of the new terminal style.
+Neither initial run passed. No current release APK has been published at this checkpoint; CI uploads preview APKs only after success. Do not substitute older UI builds as acceptance of the new terminal style.
 
 Local focused tests: Community 15/15 and Personal 20/20 passed. FOSS debug assembly and both flavor lint tasks completed locally. Physical S24 Ultra, latest visual acceptance, Qwen ARM64 generation, OpenCode agent loop, business authentication and stable release remain unverified. See TEST_REPORT.md for scope and prior full-suite limitations.
+
+## CI correction — 2026-12-05
+Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
+
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.
