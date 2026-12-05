@@ -243,6 +243,8 @@ class AssistantActivity : ComponentActivity() {
         var prompt by rememberSaveable { mutableStateOf("") }
         var answer by rememberSaveable { mutableStateOf("") }
         var proposal by remember { mutableStateOf<SystemProposal?>(null) }
+        var appChoices by remember { mutableStateOf<List<AssistantApp>>(emptyList()) }
+        var appSettings by remember { mutableStateOf(false) }
         var council by rememberSaveable { mutableStateOf(false) }
         var memory by rememberSaveable { mutableStateOf(false) }
         var workspace by rememberSaveable { mutableStateOf(false) }
@@ -282,12 +284,68 @@ class AssistantActivity : ComponentActivity() {
             CrakaActivity.open(this, CrakaActivity.AI, text.takeIf { it.isNotEmpty() }, reviewTask = project)
         }
 
+        fun selectApp(app: AssistantApp) {
+            val settings = appSettings
+            appChoices = emptyList()
+            stopListening()
+            stopSpeech()
+            answer = launchAssistantApp(this@AssistantActivity, app, settings)
+            if (spoken) speak(answer, language)
+        }
+
         fun submit() {
             val text = prompt.trim()
             if (text.isEmpty() || generation != null) return
             stopListening()
             stopSpeech()
+            if (appChoices.isNotEmpty()) {
+                if (normalizeAssistantText(text) in setOf("отмена", "отмени", "cancel", "never mind")) {
+                    appChoices = emptyList()
+                    answer = ""
+                    return
+                }
+                val number = assistantAppChoiceNumber(text)
+                if (number != null) {
+                    appChoices.getOrNull(number - 1)?.let(::selectApp)
+                    return
+                }
+                val selected = rankAssistantApps(text, appChoices).singleOrNull()?.takeIf { it.score == 100 }
+                if (selected != null) {
+                    selectApp(selected.app)
+                    return
+                }
+                appChoices = emptyList()
+                answer = ""
+            }
             val command = fastAssistantCommand(text)
+            if (command is AssistantCommand.OpenApp) {
+                generation = scope.launch {
+                    try {
+                        val matches = withContext(Dispatchers.IO) {
+                            rankAssistantApps(command.name, installedAssistantApps(this@AssistantActivity))
+                        }
+                        val exact = matches.singleOrNull()?.takeIf { it.score == 100 }
+                        if (exact != null) {
+                            answer = launchAssistantApp(this@AssistantActivity, exact.app, command.settings)
+                        } else if (matches.isEmpty()) {
+                            answer = getString(R.string.assistant_app_missing, command.name)
+                        } else {
+                            appSettings = command.settings
+                            appChoices = matches.map { it.app }
+                            answer = getString(R.string.assistant_app_choose)
+                        }
+                        if (spoken) speak(if (appChoices.isEmpty()) answer else answer + "\n" +
+                            appChoices.mapIndexed { index, app -> "${index + 1}. ${app.label}" }.joinToString("\n"), language)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        answer = getString(R.string.assistant_unavailable)
+                    } finally {
+                        generation = null
+                    }
+                }
+                return
+            }
             if (command == null && assistantWorkspaceRequest(text)) {
                 runtime.start()
                 workspace = true
@@ -440,6 +498,17 @@ class AssistantActivity : ComponentActivity() {
             }), color = if (recognitionError) Pink else Muted, size = 13)
             Field(prompt, { prompt = it.take(MAX_AGENT_TASK) }, stringResource(R.string.assistant_prompt), Modifier.fillMaxWidth(), onSubmit = ::submit)
             if (answer.isNotBlank()) SurfaceCard(Modifier.fillMaxWidth()) { CrakaText(answer, color = Mint) }
+            if (appChoices.isNotEmpty()) SurfaceCard(Modifier.fillMaxWidth()) {
+                appChoices.forEachIndexed { index, app ->
+                    Action("${index + 1}. ${app.label}", Modifier.fillMaxWidth(), enabled = generation == null) { selectApp(app) }
+                    CrakaText(app.packageName + if (appChoices.count { it.packageName == app.packageName } > 1) " · " + app.activityName else "",
+                        color = Muted, size = 11, maxLines = 2)
+                }
+                Action(stringResource(android.R.string.cancel)) {
+                    appChoices = emptyList()
+                    answer = ""
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Action(stringResource(if (hasMicrophoneSession) R.string.assistant_stop else R.string.assistant_dictate), Modifier.weight(1f), enabled = microphoneAvailable) {
                     if (hasMicrophoneSession) stopListening()

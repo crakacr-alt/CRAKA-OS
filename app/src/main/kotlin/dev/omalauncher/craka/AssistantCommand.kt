@@ -88,7 +88,7 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
         }
     Regex("^(?:запиши заметку|создай заметку|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
         .matchEntire(input.trim())?.let { return AssistantCommand.Note(it.groupValues[1].trim()) }
-    return null
+    return explicitAppRequest(input)
 }
 
 private val videoSearch = Regex(
@@ -106,6 +106,10 @@ internal fun videoSearchCommand(input: String): AssistantCommand.VideoSearch? {
 internal fun assistantAppAlias(name: String): String? = when (normalizeAssistantText(name)) {
     "youtube", "ютуб" -> "com.google.android.youtube"
     "chrome", "хром" -> "com.android.chrome"
+    "telegram", "телеграм", "телега" -> "org.telegram.messenger"
+    "whatsapp", "ватсап", "вотсап", "вацап" -> "com.whatsapp"
+    "chatgpt", "чат гпт", "чатгпт" -> "com.openai.chatgpt"
+    "vk", "вк", "вконтакте" -> "com.vkontakte.android"
     else -> null
 }
 
