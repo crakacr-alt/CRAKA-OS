@@ -28,7 +28,9 @@ internal val Violet = Color(0xFFCFBAFF)
 internal val Backdrop = Color(0xFF0B0F19)
 internal val Panel = Color(0xFF151D2B)
 internal val Line = Color(0xFF2D3A54)
-internal val Rounded = RoundedCornerShape(16.dp)
+internal val Rounded = RoundedCornerShape(6.dp)
+private val ControlShape = RoundedCornerShape(4.dp)
+private val SelectedControl = Color(0xFF1B3033)
 
 @Composable
 internal fun CrakaText(
@@ -58,10 +60,11 @@ internal fun SurfaceCard(
     action: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val tap = if (action == null) Modifier else Modifier.clickable(role = Role.Button, onClick = action)
+    val tap = if (action == null) Modifier
+    else Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action)
     Column(
-        modifier.clip(Rounded).background(color).border(1.dp, Line, Rounded).then(tap).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        modifier.clip(Rounded).background(color).border(1.dp, Line, Rounded).then(tap).padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }
@@ -74,12 +77,13 @@ internal fun Action(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.heightIn(min = 45.dp).clip(shape).background(if (highlight) Color(0xFF293F65) else Panel)
-            .border(1.dp, Line, shape).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 7.dp),
-        contentAlignment = Alignment.Center,
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(ControlShape)
+            .background(if (highlight) SelectedControl else Panel)
+            .border(1.dp, if (enabled && highlight) Mint.copy(alpha = .58f) else Line, ControlShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
         CrakaText(text, color = if (enabled) Ink else Muted, size = 13, bold = true, maxLines = 2)
     }
