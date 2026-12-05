@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Senko-san</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">قياسي</string>
+    <string name="voice_profile_custom">مخصص</string>
+    <string name="voice_profile_choice">ملف الصوت · %1$s</string>
+    <string name="voice_profile_auto_language">اكتشاف لغة الرد</string>
+    <string name="voice_profile_local_speaker">صوت محلي · %1$d</string>
+    <string name="voice_profile_download_tts">تنزيل النطق المحلي · %1$s</string>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Senko-san</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">标准</string>
+    <string name="voice_profile_custom">自定义</string>
+    <string name="voice_profile_choice">语音配置 · %1$s</string>
+    <string name="voice_profile_auto_language">检测回复语言</string>
+    <string name="voice_profile_local_speaker">本地语音 · %1$d</string>
+    <string name="voice_profile_download_tts">下载本地语音合成 · %1$s</string>
+</resources>

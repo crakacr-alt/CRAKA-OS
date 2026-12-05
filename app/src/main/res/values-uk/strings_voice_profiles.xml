@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Senko-san</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">Стандартний</string>
+    <string name="voice_profile_custom">Власний</string>
+    <string name="voice_profile_choice">Голосовий профіль · %1$s</string>
+    <string name="voice_profile_auto_language">Визначати мову відповіді</string>
+    <string name="voice_profile_local_speaker">Локальний голос · %1$d</string>
+    <string name="voice_profile_download_tts">Завантажити локальний синтез · %1$s</string>
+</resources>

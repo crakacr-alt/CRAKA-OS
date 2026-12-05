@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Senko-san</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">Standart</string>
+    <string name="voice_profile_custom">Özel</string>
+    <string name="voice_profile_choice">Ses profili · %1$s</string>
+    <string name="voice_profile_auto_language">Yanıt dilini algıla</string>
+    <string name="voice_profile_local_speaker">Yerel ses · %1$d</string>
+    <string name="voice_profile_download_tts">Yerel konuşmayı indir · %1$s</string>
+</resources>

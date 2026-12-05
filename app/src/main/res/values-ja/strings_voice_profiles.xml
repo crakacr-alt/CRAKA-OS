@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Senko-san</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">標準</string>
+    <string name="voice_profile_custom">カスタム</string>
+    <string name="voice_profile_choice">音声プロファイル · %1$s</string>
+    <string name="voice_profile_auto_language">応答言語を検出</string>
+    <string name="voice_profile_local_speaker">ローカル音声 · %1$d</string>
+    <string name="voice_profile_download_tts">ローカル音声合成をダウンロード · %1$s</string>
+</resources>
