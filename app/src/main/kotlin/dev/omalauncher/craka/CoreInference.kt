@@ -64,9 +64,12 @@ internal fun coreDevice(context: Context): CoreDevice {
     )
 }
 
+internal fun coreInferenceAllowed(device: CoreDevice): Boolean =
+    !device.lowMemory && device.thermal < PowerManager.THERMAL_STATUS_SEVERE &&
+        (device.charging || device.battery !in 0..10)
+
 internal fun coreBudget(device: CoreDevice, bytes: Long, profile: CoreProfile): CoreBudget? {
-    if (device.lowMemory || device.thermal >= PowerManager.THERMAL_STATUS_SEVERE) return null
-    if (!device.charging && device.battery in 0..10) return null
+    if (!coreInferenceAllowed(device)) return null
     if (device.available < bytes + CORE_GIB * 5 / 4) return null
     val reduced = device.saver || device.thermal >= PowerManager.THERMAL_STATUS_MODERATE ||
         !device.charging && device.battery in 11..22 || profile == CoreProfile.Eco
@@ -214,6 +217,7 @@ internal fun readModelSse(
     while (true) {
         job.ensureActive()
         val char = reader.read()
+        job.ensureActive()
         if (char == -1) break
         check(++total <= 4 * 1024 * 1024) { "Streaming response is too large." }
         if (char != 10) {
@@ -274,16 +278,23 @@ internal object CorePhoneEngine {
     private var reap: Job? = null
 
     suspend fun connect(runtime: Runtime, context: Context, modelId: String): String = gate.withLock {
-        reap?.cancel()
         withContext(Dispatchers.IO) {
             check(runtime.linuxRunning) { "Start Arch Linux before using an on-device model." }
             val model = CoreModels.all(context).singleOrNull { it.id == modelId }
                 ?: throw IOException("On-device model is unavailable.")
+            check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
+            if (!coreInferenceAllowed(coreDevice(context))) {
+                throw IOException("On-device inference is paused due to memory, temperature, or battery.")
+            }
+            server?.takeIf { it.id == modelId && it.process.isAlive }?.let {
+                currentCoroutineContext().ensureActive()
+                reap?.cancel()
+                return@withContext it.token
+            }
+            reap?.cancel()
+            stopNow()
             val budget = coreBudget(coreDevice(context), model.bytes, coreProfile(context))
                 ?: throw IOException("On-device inference is paused due to memory, temperature, or battery.")
-            check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
-            server?.takeIf { it.id == modelId && it.process.isAlive }?.let { return@withContext it.token }
-            stopNow()
             check(File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").isFile) { "Install the local engine in AI Models." }
             val token = UUID.randomUUID().toString()
             val path = "/root/$CORE_MODEL_HOME/$CORE_ENGINE_DIR"
@@ -298,6 +309,7 @@ internal object CorePhoneEngine {
             }
             try {
                 waitReady(process, token, modelId)
+                currentCoroutineContext().ensureActive()
                 loaded.value = modelId
                 token
             } catch (e: Exception) {
