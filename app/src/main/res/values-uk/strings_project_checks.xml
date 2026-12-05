@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Перевірити зміни Git</string>
+    <string name="project_check_python">Модульні тести Python</string>
+    <string name="project_check_run">Виконати показану команду</string>
+    <string name="project_check_exit">Код завершення · %1$d</string>
+    <string name="project_check_repair">Розібрати помилку в локальному OpenCode</string>
+</resources>

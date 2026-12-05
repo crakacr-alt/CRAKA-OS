@@ -28,6 +28,8 @@ import dev.omalauncher.Runtime
 import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -42,6 +44,7 @@ internal fun ProjectAgentDialog(
     error: String?,
     close: () -> Unit,
     run: (String, String, Boolean) -> Unit,
+    repair: (String, String) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -52,7 +55,29 @@ internal fun ProjectAgentDialog(
     var localError by remember { mutableStateOf(false) }
     var cloudSettings by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
+    var checkTask by remember { mutableStateOf<Job?>(null) }
+    var checkChoice by remember(project) { mutableStateOf<ProjectCheck?>(null) }
+    var report by remember(project) { mutableStateOf<ProjectCheckResult?>(null) }
+    var checkError by remember(project) { mutableStateOf(false) }
+    val locked = busy || checkTask != null
     val ready = runtime.linuxRunning
+    fun startCheck(check: ProjectCheck) {
+        if (locked || !ready || project !in projects) return
+        report = null
+        checkError = false
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                report = runProjectCheck(runtime.proot, project, check)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                checkError = true
+            } finally {
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
     LaunchedEffect(ready) {
         if (ready) {
             try {
@@ -65,16 +90,16 @@ internal fun ProjectAgentDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!busy) close() }) {
+    Dialog(onDismissRequest = { if (!locked) close() }) {
         SurfaceCard(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             CrakaText(stringResource(R.string.craka_auto_title), color = Mint, size = 19, bold = true)
             Field(task, { edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
                 Modifier.fillMaxWidth().heightIn(max = 150.dp), lines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Action(stringResource(R.string.craka_auto_manual), Modifier.weight(1f), enabled = !busy) {
+                Action(stringResource(R.string.craka_auto_manual), Modifier.weight(1f), enabled = !locked) {
                     clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.take(MAX_AGENT_TASK)?.let(edit)
                 }
-                Action(stringResource(R.string.craka_auto_chatgpt), Modifier.weight(1f), enabled = !busy && task.isNotBlank()) {
+                Action(stringResource(R.string.craka_auto_chatgpt), Modifier.weight(1f), enabled = !locked && task.isNotBlank()) {
                     clip.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.craka_auto_draft), task))
                     context.openWeb("https://chatgpt.com/")
                 }
@@ -84,12 +109,12 @@ internal fun ProjectAgentDialog(
                 Column(Modifier.fillMaxWidth().heightIn(max = 126.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (candidate in projects) {
-                        Action(candidate, Modifier.fillMaxWidth(), highlight = candidate == project, enabled = !busy) { select(candidate) }
+                        Action(candidate, Modifier.fillMaxWidth(), highlight = candidate == project, enabled = !locked) { select(candidate) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Field(name, { name = it.take(120) }, stringResource(R.string.craka_auto_new_project), Modifier.weight(1f))
-                    Action(stringResource(R.string.craka_auto_create), enabled = !busy && !creating && validProjectName(name.trim())) {
+                    Action(stringResource(R.string.craka_auto_create), enabled = !locked && !creating && validProjectName(name.trim())) {
                         val folder = name.trim()
                         creating = true
                         localError = false
@@ -119,7 +144,7 @@ internal fun ProjectAgentDialog(
             if (localError) CrakaText(stringResource(R.string.craka_auto_invalid), color = Pink)
             error?.let { CrakaText(it, color = Pink, maxLines = 4) }
             if (busy) CrakaText(stringResource(R.string.craka_wait), color = Muted)
-            val canRun = ready && project in projects && task.isNotBlank() && !busy
+            val canRun = ready && project in projects && task.isNotBlank() && !locked
             Action(stringResource(R.string.craka_auto_local), Modifier.fillMaxWidth(), highlight = true, enabled = canRun) {
                 run(project, task.trim(), false)
             }
@@ -128,7 +153,37 @@ internal fun ProjectAgentDialog(
                 if (runCatching { readCloudPlanner(context) }.getOrNull() == null) cloudSettings = true
                 else run(project, task.trim(), true)
             }
-            Action(stringResource(R.string.craka_auto_cloud_setup), Modifier.fillMaxWidth(), enabled = !busy) { cloudSettings = true }
+            Action(stringResource(R.string.craka_auto_cloud_setup), Modifier.fillMaxWidth(), enabled = !locked) { cloudSettings = true }
+            if (ready && project in projects) {
+                for (check in ProjectCheck.entries) {
+                    Action(stringResource(check.label), enabled = !locked, highlight = checkChoice == check) { checkChoice = check }
+                }
+                checkChoice?.let { check ->
+                    CrakaText(check.command, mono = true)
+                    Action(stringResource(R.string.project_check_run), enabled = !locked) { startCheck(check) }
+                }
+                if (checkTask != null) {
+                    CrakaText(stringResource(R.string.craka_wait), color = Muted)
+                    Action(stringResource(android.R.string.cancel)) { checkTask?.cancel() }
+                }
+                if (checkError) CrakaText(stringResource(R.string.files_failed), color = Pink)
+                report?.let { result ->
+                    val code = result.exitCode
+                    CrakaText(if (code == null) stringResource(R.string.assistant_council_timeout)
+                        else stringResource(R.string.project_check_exit, code),
+                        color = if (code == 0) Mint else Pink)
+                    if (result.output.isNotBlank()) {
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            CrakaText(result.output, mono = true)
+                        }
+                    }
+                    if (code != null && code != 0) {
+                        Action(stringResource(R.string.project_check_repair), enabled = !locked && task.isNotBlank()) {
+                            repair(project, result.repairPrompt(task))
+                        }
+                    }
+                }
+            }
         }
     }
 

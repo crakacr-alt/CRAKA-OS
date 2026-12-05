@@ -161,13 +161,13 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         }
     }
 
-    fun launchOpenCode(project: String, draft: String, cloud: Boolean) {
+    fun launchOpenCode(project: String, draft: String, cloud: Boolean, localRepair: Boolean = false) {
         if (busy || draft.isBlank()) return
         if (!runtime.linuxRunning) {
             runtime.openSettings(SettingsPage.Linux)
             return
         }
-        val current = settings
+        val current = if (localRepair && !settings.onPhone) ModelSettings() else settings
         if (current.uri() == null) {
             showProject = false
             adjust = true
@@ -331,7 +331,9 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     if (showProject) {
         ProjectAgentDialog(
             runtime, projectName, { projectName = it }, projectTask, { projectTask = it },
-            busy, error, { showProject = false }, ::launchOpenCode,
+            busy, error, { showProject = false },
+            { project, draft, cloud -> launchOpenCode(project, draft, cloud) },
+            { project, repair -> launchOpenCode(project, repair, cloud = false, localRepair = true) },
         )
     }
 

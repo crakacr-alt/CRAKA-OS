@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Periksa perubahan Git</string>
+    <string name="project_check_python">Uji unit Python</string>
+    <string name="project_check_run">Jalankan perintah yang ditampilkan</string>
+    <string name="project_check_exit">Kode keluar · %1$d</string>
+    <string name="project_check_repair">Tinjau kegagalan di OpenCode lokal</string>
+</resources>

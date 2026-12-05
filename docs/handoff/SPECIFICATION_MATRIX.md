@@ -42,7 +42,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | M-30 · Remote local AI | Private endpoint validation | Verify owned-server pairing, disconnection and data-transfer controls. |
 | M-31 · ChatGPT Hybrid | Provider routing documented | Verify supported authorization, explicit transfer consent and fallback. |
 | M-32 · Cloud and Codex modes | AI architecture and provider handoff | Verify the supported account and provider flows. |
-| M-33 · Multi-agent orchestration | Sequential Community Council and local model selection | Verify bounded execution, review/test/fix, persistence and recovery. |
+| M-33 · Multi-agent orchestration | Sequential Council and on-demand project checks with local repair handoff | Connect plan, edit, verify and repair in a durable task. Verify recovery after cancellation and restart. |
 | M-34 · Memory engine | Local notes, retrieval controls and privacy regressions | Verify durable shared memory, consent, deletion, export and migrations. |
 | M-35 · AI Control Center | AI surfaces and local settings | Verify status, controls, cancellation and errors on device. |
 | M-36 · AI permissions | Existing policy tests and constrained actions | Verify review boundaries, denied actions and explicit consent. |
@@ -88,7 +88,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | AI-02 · Target hardware | S24 physical procedure | Measure release behavior on Galaxy S24 Ultra. |
 | AI-03 · Local models | Qwen catalog and GGUF provisioning | Verify recommended, optional and custom model handling on device. |
 | AI-04 · llama.cpp | Local guest engine and real setup inference probe | Verify native ARM64 generation, cancellation and switching. |
-| AI-05 · OpenCode | Guest installation and project workflow procedure | Verify configured local inference and real approved edits offline. |
+| AI-05 · OpenCode | Guest launch with edit approval, fixed project checks and on-device repair handoff | Verify the full approved edit and repair flow on S24 Ultra. Add session continuation and change review. |
 | AI-06 · ChatGPT integration | Integration and consent requirements documented | Verify supported authentication and transfer policies. |
 | AI-07 · Agent roles | Community Council and Personal role surfaces | Verify routing and executable role behavior under explicit permissions. |
 | AI-08 · Model cooperation | Optional second sequential Community Council model | Verify exchanges, review/test/fix and recovery on device. |

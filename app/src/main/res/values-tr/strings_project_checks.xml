@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Git değişikliklerini denetle</string>
+    <string name="project_check_python">Python birim testleri</string>
+    <string name="project_check_run">Gösterilen komutu çalıştır</string>
+    <string name="project_check_exit">Çıkış kodu · %1$d</string>
+    <string name="project_check_repair">Hatayı yerel OpenCode ile incele</string>
+</resources>
