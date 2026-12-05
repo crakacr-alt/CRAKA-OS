@@ -28,99 +28,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.craka.AuraQuality
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
 import dev.omalauncher.ui.tile
-import kotlinx.coroutines.delay
-import kotlin.math.sin
 
 internal val BorealisDockRoom = 55.dp
 internal val BorealisMint = Color(0xFFA8F0D8)
 private val DockInk = Color(0xFFE0EEFA)
-
-@Composable
-internal fun rememberBorealisMotion(enabled: Boolean): FloatState {
-    val context = LocalContext.current
-    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    val phase = remember { mutableFloatStateOf(0f) }
-    var resumed by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(Unit) {
-        resumed = true
-        onPauseOrDispose { resumed = false }
-    }
-    LaunchedEffect(enabled, resumed, power) {
-        if (!enabled || !resumed || !ValueAnimator.areAnimatorsEnabled()) {
-            phase.floatValue = 0f
-            return@LaunchedEffect
-        }
-        val start = withFrameNanos { it }
-        var previous = 0L
-        var checkPowerAt = 0L
-        while (true) {
-            val now = withFrameNanos { it }
-            if (now - previous < 33_000_000L) continue
-            if (now >= checkPowerAt) {
-                checkPowerAt = now + 1_000_000_000L
-                if (!ValueAnimator.areAnimatorsEnabled() || power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) {
-                    phase.floatValue = 0f
-                    delay(1_000)
-                    continue
-                }
-            }
-            previous = now
-            phase.floatValue = (now - start) / 1e9f
-        }
-    }
-    return phase
-}
-
-@Composable
-internal fun BorealisAmbient(phase: FloatState) {
-    Canvas(Modifier.fillMaxSize().drawWithCache {
-        val glow = Brush.radialGradient(
-            listOf(Color(0x197DEFD7), Color(0x0C47B7DC), Color.Transparent),
-            center = Offset(size.width * .73f, size.height * .64f),
-            radius = size.minDimension * .68f,
-        )
-        onDrawBehind {
-            val time = phase.floatValue
-            if (time > 0) {
-                translate(left = sin(time * .39f) * size.width * .14f) {
-                    drawRect(glow, alpha = .55f + sin(time * .47f) * .32f)
-                }
-            }
-        }
-    }) {}
-}
 
 private enum class DockItem(val label: Int) {
     Apps(R.string.craka_apps_short),
@@ -135,7 +70,10 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
     val context = LocalContext.current
     val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    val animate = !runtime.aura.appearance.reducedMotion && ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode
+    val appearance = runtime.aura.appearance
+    val animate = appearance.effects.quality != AuraQuality.Off && !appearance.reducedMotion &&
+        ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode &&
+        power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(animate) {
         if (animate) entrance.animateTo(1f, spring(dampingRatio = .84f, stiffness = 510f))

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Efekt kalitesi</string>
+    <string name="aura_quality_minimal">En düşük</string>
+    <string name="aura_quality_standard">Standart</string>
+    <string name="aura_quality_enhanced">Güçlendirilmiş AURA</string>
+    <string name="aura_aurora">Hareketli kutup ışıkları</string>
+    <string name="aura_snow">Kar</string>
+    <string name="aura_particles">Parçacıklar</string>
+    <string name="aura_glow">Işıma</string>
+    <string name="aura_refraction">Cam kırılması · %1$d%%</string>
+    <string name="aura_motion_intensity">Hareket yoğunluğu · %1$d%%</string>
+</resources>

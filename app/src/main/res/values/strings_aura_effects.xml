@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Effects quality</string>
+    <string name="aura_quality_minimal">Minimal</string>
+    <string name="aura_quality_standard">Standard</string>
+    <string name="aura_quality_enhanced">Enhanced AURA</string>
+    <string name="aura_aurora">Moving aurora</string>
+    <string name="aura_snow">Snow</string>
+    <string name="aura_particles">Particles</string>
+    <string name="aura_glow">Glow</string>
+    <string name="aura_refraction">Glass refraction · %1$d%%</string>
+    <string name="aura_motion_intensity">Motion intensity · %1$d%%</string>
+</resources>

@@ -18,11 +18,24 @@ environment, and the next action in the matching documents. Preserve work
 already in progress. Keep personal configuration and secrets out of Git.
 Record device checks only after running them on the specified hardware.
 
+## Companion acceptance
+
 The [Companion release criteria](docs/handoff/CHARACTER_SYSTEM.md) and
 [package format](docs/handoff/CHARACTER_PACK_FORMAT.md) apply to CRAKA OS 1.0.
 Extend the existing assistant renderer and preserve separately imported images.
 Keep installer input data-only and validate it before activation. Keep reference
 art and the old developer kit out of the default Community APK.
+
+## AURA and live wallpaper acceptance
+
+Borealis live wallpaper and AURA optics are required for CRAKA OS 1.0.
+Use one scene coordinate system and animation phase for the wallpaper and its
+glass surfaces. Preserve a static rendering path, quality profiles, independent
+effect controls, and lifecycle, power and thermal limits. Keep launcher input,
+Linux, AI and widgets responsive. Verify portrait, landscape and DeX on the
+physical Galaxy S24 Ultra before claiming graphical acceptance. See the
+[design requirements](docs/handoff/DESIGN_SYSTEM.md) and
+[rendering and checks](docs/handoff/AURA_EFFECTS.md).
 
 ## Two kinds of agent
 

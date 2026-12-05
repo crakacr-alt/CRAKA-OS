@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Качество эффектов</string>
+    <string name="aura_quality_minimal">Минимальное</string>
+    <string name="aura_quality_standard">Стандартное</string>
+    <string name="aura_quality_enhanced">Усиленный AURA</string>
+    <string name="aura_aurora">Движение сияния</string>
+    <string name="aura_snow">Снег</string>
+    <string name="aura_particles">Частицы</string>
+    <string name="aura_glow">Свечение</string>
+    <string name="aura_refraction">Преломление стекла · %1$d%%</string>
+    <string name="aura_motion_intensity">Интенсивность движения · %1$d%%</string>
+</resources>

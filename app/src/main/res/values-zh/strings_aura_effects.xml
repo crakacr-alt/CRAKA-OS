@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">效果质量</string>
+    <string name="aura_quality_minimal">最低</string>
+    <string name="aura_quality_standard">标准</string>
+    <string name="aura_quality_enhanced">增强 AURA</string>
+    <string name="aura_aurora">动态极光</string>
+    <string name="aura_snow">飘雪</string>
+    <string name="aura_particles">粒子</string>
+    <string name="aura_glow">辉光</string>
+    <string name="aura_refraction">玻璃折射 · %1$d%%</string>
+    <string name="aura_motion_intensity">动效强度 · %1$d%%</string>
+</resources>

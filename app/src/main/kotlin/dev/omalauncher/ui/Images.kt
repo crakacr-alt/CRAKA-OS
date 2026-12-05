@@ -116,12 +116,13 @@ fun wallpaperCrop(
     w: Int,
     h: Int,
     offset: Float,
+    verticalFocus: Float = .5f,
 ): Rect {
     val scale = maxOf(w.toFloat() / bmpW, h.toFloat() / bmpH)
     val srcW = (w / scale).toInt()
     val srcH = (h / scale).toInt()
     val travel = minOf(bmpW - srcW, srcW / 2)
     val left = (bmpW - srcW - travel) / 2 + (travel * offset.coerceIn(0f, 1f)).roundToInt()
-    val top = (bmpH - srcH) / 2
+    val top = (bmpH * verticalFocus - srcH * .5f).toInt().coerceIn(0, bmpH - srcH)
     return Rect(left, top, left + srcW, top + srcH)
 }
