@@ -33,9 +33,24 @@ CI собирает отладочные предварительные APK в A
 
 ## Публикация подтверждена
 
-Обе ветки доступны на GitHub; исходные SHA, безопасность, архив и ссылки CI: [PUBLICATION.md](docs/handoff/PUBLICATION.md). Первые CI завершились ошибкой кэша Gradle; исправление прошло локальную проверку сохранения и повторного использования кэша обеих редакций. Повторный полный CI ещё не подтверждён; стабильный релиз не заявлен.
+Обе ветки доступны на GitHub; исходные SHA, безопасность, архив и ссылки CI: [PUBLICATION.md](docs/handoff/PUBLICATION.md). Первые CI завершились ошибкой кэша Gradle; исправление прошло локальную проверку сохранения и повторного использования кэша обеих редакций. Повторный полный CI подтверждён ниже; стабильный релиз не заявлен.
 
 ## CI correction — 2026-12-05
 Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
 
-After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. The initial failed runs did not produce preview APKs; the corrected remote runs are documented below.
+
+## Remote CI verified — 2026-12-05
+
+Both corrected preview runs completed successfully at the exact source revisions below. The build jobs report success for JVM/OWL tests, native sanitizers, FOSS debug assembly, FOSS and Play lint, and upload of reports and debug APKs.
+
+| Edition | Tested source | CI run | Preview APK artifact | Reports artifact |
+| --- | --- | --- | --- | --- |
+| Community | `ca0283f11b7b0486a899831a79f75019e7ea47a3` | [47536120228](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536120228) | [15939719238](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536120228/artifacts/15939719238) | [15940137817](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536120228/artifacts/15940137817) |
+| Personal | `fc400e002e9d268dbddf43473471a8cd4053dfcb` | [47536123788](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536123788) | [15940044151](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536123788/artifacts/15940044151) | [15939919660](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47536123788/artifacts/15939919660) |
+
+Job status and artifact metadata were inspected; individual test XML counts and APK contents were not independently inspected. These are debug previews with CI signing, not compatible release updates. Physical S24 Ultra acceptance, latest UI visuals, ARM64 inference and installation/update scenarios remain open. This evidence applies only to the listed source revisions, not later changes.
+
+## Linux workspace refresh — candidate change
+
+Project shortcuts now refresh when the launcher resumes and clear when Linux is stopped or the launcher pauses, rather than retaining stale directory names. Device regression: create, rename and delete a project in Git/Files, return to Linux Home without changing the Linux mode, and verify that the first four shortcuts reflect the current directories. Stop Linux and verify that no stale project shortcut is actionable; restart Linux and verify that the list repopulates. Repeat with portrait/landscape and background/foreground transitions. This candidate has not yet been built or tested on a device.

@@ -21,6 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +34,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.craka.CrakaActivity
@@ -56,8 +60,14 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     val resources = LocalResources.current
     val phase = linuxPhase(runtime)
     val running = runtime.linuxRunning
-    val projects by produceState(emptyList(), running) {
-        if (running) value = withContext(Dispatchers.IO) {
+    var resumed by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        onPauseOrDispose { resumed = false }
+    }
+    val projects by produceState(emptyList<String>(), running, resumed) {
+        value = emptyList()
+        if (running && resumed) value = withContext(Dispatchers.IO) {
             runCatching { projectDirectories(runtime.proot.home).take(4).map { it.name } }.getOrDefault(emptyList())
         }
     }
@@ -107,7 +117,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
         }
         DeskCard {
             CrakaText(stringResource(R.string.craka_desk_projects), size = 14, bold = true, mono = true)
-            if (projects.isNotEmpty()) for (project in projects) {
+            if (running && resumed && projects.isNotEmpty()) for (project in projects) {
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(deskBackground)
                         .clickable(role = Role.Button) {
