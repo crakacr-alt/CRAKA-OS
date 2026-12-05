@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -85,6 +86,7 @@ internal suspend fun localAutomationPlan(
 @Composable
 internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val prefs = remember { context.getSharedPreferences("craka-personal", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(readModelSettings(context)) }
@@ -151,7 +153,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             } catch (e: Exception) {
                 updateHistory(previous)
                 prompt = input
-                error = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
+                error = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
                 busy = false
                 partial = ""
@@ -183,17 +185,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                         CorePhoneEngine.idle(project = true)
                     } else null
                     val plan = if (cloud) {
-                        val key = checkNotNull(readCloudPlanner(context)) { context.getString(R.string.craka_auto_cloud_setup) }
+                        val key = checkNotNull(readCloudPlanner(context)) { resources.getString(R.string.craka_auto_cloud_setup) }
                         cloudProjectPlan(key, draft)
                     } else draft
                     localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, plan, token)
                 }
                 showProject = false
-                runtime.terminal(cmd, context.getString(R.string.craka_opencode), openCode)
+                runtime.terminal(cmd, resources.getString(R.string.craka_opencode), openCode)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
+                error = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
                 busy = false
             }
@@ -231,7 +233,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             }
             Action(stringResource(R.string.craka_new_chat), enabled = !busy) {
                 if (sessions.size >= CONSOLE_SESSION_LIMIT) {
-                    error = context.getString(R.string.craka_console_session_limit)
+                    error = resources.getString(R.string.craka_console_session_limit)
                 } else {
                     active = (sessions.maxOfOrNull { it.id } ?: 0) + 1
                     sessions = sessions + ConsoleSession(active)
@@ -301,7 +303,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             Action(stringResource(R.string.craka_chatgpt)) {
                 if (prompt.isNotBlank()) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
-                        ClipData.newPlainText(context.getString(R.string.craka_chatgpt), prompt),
+                        ClipData.newPlainText(resources.getString(R.string.craka_chatgpt), prompt),
                     )
                 }
                 context.openWeb("https://chatgpt.com/")

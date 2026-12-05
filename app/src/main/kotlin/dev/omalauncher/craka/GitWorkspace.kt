@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.R
@@ -88,6 +89,7 @@ private suspend fun cloneProject(proot: Proot, source: CloneSource) {
 @Composable
 internal fun GitWorkspace(runtime: Runtime) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf<List<GitProject>>(emptyList()) }
     var url by remember { mutableStateOf("") }
@@ -105,7 +107,7 @@ internal fun GitWorkspace(runtime: Runtime) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.localizedMessage.orEmpty().take(360).ifEmpty { context.getString(R.string.craka_git_error) }
+                error = e.localizedMessage.orEmpty().take(360).ifEmpty { resources.getString(R.string.craka_git_error) }
             } finally {
                 busy = false
             }
@@ -125,7 +127,7 @@ internal fun GitWorkspace(runtime: Runtime) {
                     Action(stringResource(R.string.craka_git_clone), highlight = true, enabled = !busy && url.isNotBlank()) {
                         val source = cloneSource(url)
                         if (source == null) {
-                            error = context.getString(R.string.craka_invalid_url)
+                            error = resources.getString(R.string.craka_invalid_url)
                         } else {
                             request { cloneProject(runtime.proot, source); url = "" }
                         }

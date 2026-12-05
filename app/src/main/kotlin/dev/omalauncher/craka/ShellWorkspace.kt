@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -98,6 +99,7 @@ internal fun workspaceOwl(design: WorkspaceDesign, panel: Boolean, label: (Int) 
 @Composable
 internal fun ShellWorkspace(runtime: Runtime, draft: String, review: Boolean = false, close: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val undo = remember { context.getSharedPreferences("craka-workspace-agent", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     var request by remember { mutableStateOf(draft.take(1500)) }
@@ -120,7 +122,7 @@ internal fun ShellWorkspace(runtime: Runtime, draft: String, review: Boolean = f
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(180))
+                message = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(180))
             } finally {
                 pending = false
             }
@@ -157,23 +159,23 @@ internal fun ShellWorkspace(runtime: Runtime, draft: String, review: Boolean = f
                             val parsed = runCatching { parseWorkspaceDesign(checked) }.getOrNull()
                                 ?: runCatching { parseWorkspaceDesign(candidate) }.getOrNull()
                             parsed?.also { entry ->
-                                val source = workspaceOwl(entry, panel) { context.getString(it) }
+                                val source = workspaceOwl(entry, panel) { resources.getString(it) }
                                 withContext(Dispatchers.IO) {
                                     check(Compiler.compile(source).kind == (if (panel) OwlKind.Panel else OwlKind.Widget))
                                 }
                             }
                         }
                         design = result
-                        if (design == null) message = context.getString(R.string.craka_console_shell_invalid)
+                        if (design == null) message = resources.getString(R.string.craka_console_shell_invalid)
                     }
                 }
             }
             design?.let { preview ->
                 CrakaText(preview.title, mono = true, bold = true, color = Ink)
-                CrakaText(preview.tools.joinToString("  /  ") { context.getString(it.label) }, color = Mint, size = 12)
+                CrakaText(preview.tools.joinToString("  /  ") { resources.getString(it.label) }, color = Mint, size = 12)
                 Action(stringResource(R.string.craka_console_shell_apply), Modifier.fillMaxWidth(), highlight = true, enabled = !pending) {
                     run {
-                        val source = workspaceOwl(preview, panel) { context.getString(it) }
+                        val source = workspaceOwl(preview, panel) { resources.getString(it) }
                         val fileName = "craka-workspace-${UUID.randomUUID()}.owl"
                         withTimeout(20_000) { snapshotFlow { runtime.widgets.loaded }.first { it } }
                         withContext(NonCancellable) {
@@ -194,7 +196,7 @@ internal fun ShellWorkspace(runtime: Runtime, draft: String, review: Boolean = f
                             undoFile = fileName
                         }
                         design = null
-                        message = context.getString(if (panel) R.string.craka_console_shell_applied else R.string.craka_console_widget_applied)
+                        message = resources.getString(if (panel) R.string.craka_console_shell_applied else R.string.craka_console_widget_applied)
                     }
                 }
             }
@@ -211,7 +213,7 @@ internal fun ShellWorkspace(runtime: Runtime, draft: String, review: Boolean = f
                     }
                     undo.edit().remove("active_file").apply()
                     undoFile = null
-                    message = context.getString(R.string.craka_console_shell_restored)
+                    message = resources.getString(R.string.craka_console_shell_restored)
                 }
             }
             if (pending) {

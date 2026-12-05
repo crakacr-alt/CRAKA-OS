@@ -28,9 +28,8 @@ bundle exec fastlane android deploy       # build + upload straight to productio
 git tag v<versionName> && git push origin v<versionName>
 ```
 
-Before `deploy` or `promote`, run `scripts/release-smoke.sh <adb serial>` with the release APK
-(`./gradlew :app:assembleFossRelease`) on a phone or emulator whose install has Linux, a coding
-agent and settings changed from their defaults. It cold-starts the build many times in several
+Before `deploy` or `promote`, run `scripts/release-smoke.sh <adb serial> <release APK>` on a phone or emulator whose install has Linux, a coding
+agent and settings changed from their defaults. Put Android Build Tools `aapt` on `PATH` or set `AAPT` to its executable. The script identifies the edition from the APK and requires an existing install of that edition. It cold-starts the build many times in several
 languages and fails on a crash. A debug build is not enough: 1.9.0's startup crash only showed
 in a release build with Linux and an agent, in a language Parakeet knows.
 

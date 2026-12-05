@@ -67,9 +67,26 @@ internal fun isCoreGguf(file: File): Boolean =
         file.inputStream().use { it.readBoundedBytes(4).contentEquals(byteArrayOf(71, 71, 85, 70)) }
 
 internal fun CoreModel.installed(proot: Proot): Boolean = runCatching {
-    val file = File(modelDir(proot), fileName)
-    file.length() == bytes && isCoreGguf(file)
+    installedIn(modelDir(proot))
 }.getOrDefault(false)
+
+internal fun CoreModel.remainingDownloadBytes(proot: Proot): Long = runCatching {
+    remainingDownloadBytes(modelDir(proot))
+}.getOrDefault(bytes)
+
+internal fun CoreModel.remainingDownloadBytes(folder: File): Long =
+    if (installedIn(folder)) 0L else bytes - partialBytes(folder)
+
+private fun CoreModel.installedIn(folder: File): Boolean {
+    val file = File(folder, fileName)
+    return file.length() == bytes && isCoreGguf(file)
+}
+
+private fun CoreModel.partialBytes(folder: File): Long {
+    val part = File(folder, "$fileName.part")
+    if (!Files.isRegularFile(part.toPath(), LinkOption.NOFOLLOW_LINKS)) return 0
+    return part.length().takeIf { it <= bytes } ?: 0L
+}
 
 internal object CoreModels {
     private val transfer = Mutex()
@@ -104,7 +121,7 @@ internal object CoreModels {
                 val part = File(folder, model.fileName + ".part")
                 checkReplaceable(destination)
                 checkReplaceable(part)
-                val present = part.length().takeIf { it <= model.bytes } ?: 0L
+                val present = model.partialBytes(folder)
                 val free = StatFs(folder.path).availableBytes
                 check(hasModelSpace(free, model.bytes, present)) { "Insufficient space to install ${model.name}." }
                 if (present < model.bytes) {

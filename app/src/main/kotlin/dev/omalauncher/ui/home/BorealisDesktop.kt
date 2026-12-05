@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -132,6 +133,7 @@ private enum class DockItem(val label: Int) {
 @Composable
 internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     val animate = !runtime.aura.appearance.reducedMotion && ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
@@ -165,7 +167,7 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
                     DockApp(hit.label, hit.icons(runtime).first) { hit.open(runtime) }
                 }
                 DockButton(DockItem.Terminal, animate, Modifier.width(55.dp)) {
-                    runtime.terminal(null, context.getString(R.string.craka_terminal))
+                    runtime.terminal(null, resources.getString(R.string.craka_terminal))
                 }
                 DockButton(DockItem.Files, animate, Modifier.width(48.dp)) { runtime.openFiles() }
             }

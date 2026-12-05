@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ProfileScreen(store: ProfileStore, open: (String) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val profiles by store.profiles.collectAsState()
     val active by store.active.collectAsState()
     val scope = rememberCoroutineScope()
@@ -83,7 +85,7 @@ internal fun ProfileScreen(store: ProfileStore, open: (String) -> Unit) {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    context.getString(R.string.craka_secure_error)
+                    resources.getString(R.string.craka_secure_error)
                 }
                 removing = null
             }
@@ -94,6 +96,7 @@ internal fun ProfileScreen(store: ProfileStore, open: (String) -> Unit) {
 @Composable
 private fun ProfileEditor(store: ProfileStore, existing: ServerProfile, close: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf(existing) }
     var secret by remember { mutableStateOf<ServerSecret?>(null) }
@@ -105,7 +108,7 @@ private fun ProfileEditor(store: ProfileStore, existing: ServerProfile, close: (
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            error = context.getString(R.string.craka_secure_error)
+            error = resources.getString(R.string.craka_secure_error)
         }
     }
     Dialog(onDismissRequest = { if (!busy) close() }, properties = androidx.compose.ui.window.DialogProperties(securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn)) {
@@ -135,7 +138,7 @@ private fun ProfileEditor(store: ProfileStore, existing: ServerProfile, close: (
                         )
                         val credentials = secret
                         if (!candidate.connectable || credentials == null) {
-                            error = context.getString(R.string.craka_invalid_profile)
+                            error = resources.getString(R.string.craka_invalid_profile)
                         } else {
                             busy = true
                             scope.launch {
@@ -145,7 +148,7 @@ private fun ProfileEditor(store: ProfileStore, existing: ServerProfile, close: (
                                 } catch (e: CancellationException) {
                                     throw e
                                 } catch (_: Exception) {
-                                    error = context.getString(R.string.craka_secure_error)
+                                    error = resources.getString(R.string.craka_secure_error)
                                 } finally {
                                     busy = false
                                 }
@@ -200,6 +203,7 @@ internal fun RemoteShellScreen(runtime: Runtime, store: ProfileStore, openProfil
         return
     }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var remote by remember { mutableStateOf<RemoteTerminal?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -215,7 +219,7 @@ internal fun RemoteShellScreen(runtime: Runtime, store: ProfileStore, openProfil
             withContext(Dispatchers.IO) {
                 check(TerminalLibrary.available)
                 opened = openRemoteTerminal(profile, store.secret(profile.id)) {
-                    scope.launch { message = context.getString(R.string.craka_disconnected) }
+                    scope.launch { message = resources.getString(R.string.craka_disconnected) }
                 }
             }
             remote = opened
@@ -302,6 +306,7 @@ internal fun SftpScreen(store: ProfileStore, profiles: () -> Unit) {
         return
     }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var connection by remember { mutableStateOf<SftpConnection?>(null) }
     var directory by remember { mutableStateOf("/") }
@@ -386,7 +391,7 @@ internal fun SftpScreen(store: ProfileStore, profiles: () -> Unit) {
             withContext(Dispatchers.IO) {
                 requireNotNull(context.contentResolver.openOutputStream(uri)).use { client.download(source, it) }
             }
-            status = context.getString(R.string.craka_done)
+            status = resources.getString(R.string.craka_done)
         }
     }
     val editing = file
@@ -406,7 +411,7 @@ internal fun SftpScreen(store: ProfileStore, profiles: () -> Unit) {
                         val text = draft
                         withContext(Dispatchers.IO) { client.saveText(editing, text) }
                         file = RemoteText(editing.path, text, text.encodeToByteArray())
-                        status = context.getString(R.string.craka_done)
+                        status = resources.getString(R.string.craka_done)
                     }
                 }
             }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.App
@@ -135,10 +136,11 @@ class CrakaActivity : ComponentActivity() {
 @Composable
 private fun WorkspaceSettings(runtime: Runtime) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val summary = remember {
         val ram = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(ram)
-        context.getString(
+        resources.getString(
             R.string.craka_device_info,
             Build.MODEL, Build.VERSION.RELEASE,
             Formatter.formatFileSize(context, StatFs(context.filesDir.path).availableBytes),
@@ -168,6 +170,7 @@ private fun WorkspaceSettings(runtime: Runtime) {
 @Composable
 private fun NetworkScreen() {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var url by rememberSaveable { mutableStateOf("") }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
@@ -179,7 +182,7 @@ private fun NetworkScreen() {
             Action(stringResource(R.string.craka_ask_network), highlight = true, enabled = !busy) {
                 val parsed = runCatching { URI(url.trim()) }.getOrNull()
                 if (parsed?.scheme != "https" || parsed.host == null || parsed.userInfo != null) {
-                    result = context.getString(R.string.craka_invalid_url)
+                    result = resources.getString(R.string.craka_invalid_url)
                     return@Action
                 }
                 busy = true
@@ -200,11 +203,11 @@ private fun NetworkScreen() {
                                 val addresses = InetAddress.getAllByName(parsed.host.removeSurrounding("[", "]"))
                                     .mapNotNull { it.hostAddress }.distinct().joinToString(", ")
                                 buildList {
-                                    add(context.getString(R.string.craka_network_result, status, duration))
-                                    add(context.getString(R.string.craka_network_dns, addresses))
+                                    add(resources.getString(R.string.craka_network_result, status, duration))
+                                    add(resources.getString(R.string.craka_network_dns, addresses))
                                     peers?.let { cert ->
                                         val short = java.text.DateFormat.getDateTimeInstance().format(cert.notAfter)
-                                        add(context.getString(R.string.craka_network_valid, short))
+                                        add(resources.getString(R.string.craka_network_valid, short))
                                         add(sha256Fingerprint(cert.encoded))
                                     }
                                 }.joinToString("\n")
@@ -226,7 +229,7 @@ private fun NetworkScreen() {
                 CrakaText(report, color = Mint, mono = true)
                 Action(stringResource(R.string.craka_copy)) {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
-                        ClipData.newPlainText(context.getString(R.string.craka_audit), report),
+                        ClipData.newPlainText(resources.getString(R.string.craka_audit), report),
                     )
                 }
             }
@@ -282,7 +285,7 @@ class DesktopTile : TileService() {
             val launch = PendingIntent.getActivity(this, 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             startActivityAndCollapse(launch)
         } else {
-            @Suppress("DEPRECATION")
+            @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
             startActivityAndCollapse(intent)
         }
     }

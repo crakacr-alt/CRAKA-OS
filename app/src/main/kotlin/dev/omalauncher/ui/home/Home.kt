@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import android.app.WallpaperManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.WorkspaceSkin
 import androidx.activity.compose.BackHandler
@@ -121,6 +122,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val borealis = runtime.aura.appearance.skin == WorkspaceSkin.Borealis
     val engine = runtime.widgets
     val linuxState = linuxPhase(runtime)
@@ -190,7 +192,7 @@ fun HomeScreen(
                 }
                 "craka:terminal" -> {
                     state.closePull()
-                    runtime.terminal(null, context.getString(R.string.craka_terminal))
+                    runtime.terminal(null, resources.getString(R.string.craka_terminal))
                 }
                 "craka:assistant", "craka:crm" -> {
                     state.closePull()

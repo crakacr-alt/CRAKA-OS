@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -333,6 +334,7 @@ internal fun AuraStudio(runtime: Runtime) {
     val appearance = store.appearance
     val picture = auraWallpaper(runtime)
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -423,6 +425,6 @@ internal fun AuraStudio(runtime: Runtime) {
                 store.update(appearance.copy(useCustomBackdrop = true))
             }
         }
-        if (error) CrakaText(context.getString(R.string.craka_aura_photo_error), color = Pink)
+        if (error) CrakaText(resources.getString(R.string.craka_aura_photo_error), color = Pink)
     }
 }

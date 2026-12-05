@@ -5,6 +5,19 @@ This file is for coding agents (and people) changing this repository. Read
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), which also lists where to change
 common things.
 
+## CRAKA OS handoff
+
+Start with [project memory](docs/PROJECT_MEMORY.md) and
+[current state](docs/CURRENT_STATE.md). Check `git status --short --branch`
+and recent commits before editing. Use the [roadmap](docs/ROADMAP.md) for
+specification coverage and [next steps](docs/NEXT_STEPS.md) for the next
+work item. Read the affected code, test report, and feature documentation.
+
+After a significant change, record its result, the actual checks and their
+environment, and the next action in the matching documents. Preserve work
+already in progress. Keep personal configuration and secrets out of Git.
+Record device checks only after running them on the specified hardware.
+
 ## Two kinds of agent
 
 The app itself runs coding agents on the phone, and they write widgets. That is
@@ -32,8 +45,8 @@ file.
 ./scripts/sanitize-c.sh       # the C's tests again with ASan and UBSan; needs gcc
 ```
 
-These are what CI runs (`.github/workflows/ci.yml`), apart from
-`fetch-proot.sh`: CI builds without proot. Run them before you call a change done.
+These commands cover the upstream CI checks and native setup. Run them before
+you call a change done. Check the current branch for enabled CI workflows.
 
 - `app/src/main/jniLibs/` (proot) and `local.properties` are gitignored. A new
   `git worktree` has neither: its APK installs, but every Linux command exits

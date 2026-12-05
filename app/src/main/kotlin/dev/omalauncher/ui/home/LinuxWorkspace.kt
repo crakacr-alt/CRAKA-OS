@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ private val deskOrange = Color(0xFFFFB289)
 @Composable
 internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val phase = linuxPhase(runtime)
     val running = runtime.linuxRunning
     val projects by produceState(emptyList(), running) {
@@ -60,7 +62,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     }
 
     fun terminal() {
-        runtime.terminal(null, context.getString(R.string.craka_terminal))
+        runtime.terminal(null, resources.getString(R.string.craka_terminal))
     }
 
     fun tool(route: String) {

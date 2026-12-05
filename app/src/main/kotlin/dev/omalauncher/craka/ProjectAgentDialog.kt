@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ internal fun ProjectAgentDialog(
     run: (String, String, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val clip = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf(emptyList<String>()) }
@@ -73,7 +75,7 @@ internal fun ProjectAgentDialog(
                     clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.take(MAX_AGENT_TASK)?.let(edit)
                 }
                 Action(stringResource(R.string.craka_auto_chatgpt), Modifier.weight(1f), enabled = !busy && task.isNotBlank()) {
-                    clip.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.craka_auto_draft), task))
+                    clip.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.craka_auto_draft), task))
                     context.openWeb("https://chatgpt.com/")
                 }
             }

@@ -155,7 +155,6 @@ internal suspend fun installWorkspacePack(
     val panel = pack.components.firstOrNull { it.kind == OwlKind.Panel }?.let(pack::filename)
     val existingPage = tiles.firstNotNullOfOrNull { engine.layout.page(pack.filename(it), Screen.MAIN) }
     val page = if (tiles.isEmpty()) null else existingPage ?: ((engine.itemsByPageOn(Screen.MAIN).keys.maxOrNull() ?: 0).coerceAtLeast(0) + 1)
-    // Commit the bounded write and its placements together even if the screen is closed mid-install.
     withContext(NonCancellable) {
         when (pack.skin) {
             WorkspaceSkin.Borealis -> runtime.themes.useBorealis()

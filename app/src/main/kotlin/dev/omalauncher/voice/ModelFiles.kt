@@ -44,6 +44,8 @@ internal class ModelFiles(
 
     fun downloaded(context: Context) = parts.all { file(context, it).length() == it.size }
 
+    fun remainingDownloadBytes(context: Context) = size - parts.sumOf { have(context, it) }
+
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     @Volatile
@@ -80,6 +82,7 @@ internal class ModelFiles(
         private set
 
     @Volatile private var cancelled = false
+    private var downloadOwner: Any? = null
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -89,10 +92,11 @@ internal class ModelFiles(
     ): String = Formatter.formatShortFileSize(context, bytes)
 
     @MainThread
-    fun download(context: Context) {
+    fun download(context: Context, owner: Any? = null) {
         if (downloading) return
         val app = context.applicationContext
         cancelled = false
+        downloadOwner = owner
         error = null
         downloading = true
         done = parts.sumOf { have(app, it) }
@@ -107,6 +111,7 @@ internal class ModelFiles(
                 }
             main.post {
                 downloading = false
+                downloadOwner = null
                 changes++
                 if (failed == null) setOn(app, true) else if (!cancelled) error = failed
             }
@@ -115,6 +120,11 @@ internal class ModelFiles(
 
     fun cancel() {
         cancelled = true
+    }
+
+    @MainThread
+    fun cancelIfOwnedBy(owner: Any) {
+        if (downloadOwner === owner) cancel()
     }
 
     @MainThread
@@ -133,11 +143,11 @@ internal class ModelFiles(
         part: Part,
     ): Long {
         val f = file(context, part)
-        return if (f.length() == part.size) part.size else File(f.path + PARTIAL).length().coerceAtMost(part.size)
+        return if (f.length() == part.size) part.size else File(f.path + PARTIAL).length().takeIf { it <= part.size } ?: 0L
     }
 
     private fun fetchAll(context: Context) {
-        val missing = size - parts.sumOf { have(context, it) }
+        val missing = remainingDownloadBytes(context)
         val free = dir(context).apply { mkdirs() }.usableSpace
         if (free < missing + SPARE) throw IOException(context.getString(R.string.voice_parakeet_space, size(context, missing)))
         var before = 0L

@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -67,6 +68,7 @@ private fun roleLabel(role: CoreRole): String = stringResource(when (role) {
 @Composable
 internal fun AssistantCouncil(runtime: Runtime, request: String, close: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val store = remember { CoreStore(context) }
     val scope = rememberCoroutineScope()
     var input by remember { mutableStateOf(request.take(4000)) }
@@ -84,7 +86,7 @@ internal fun AssistantCouncil(runtime: Runtime, request: String, close: () -> Un
     fun launch(task: CoreTask) {
         if (job != null) return
         if (looksLikeSecret(task.request)) {
-            notice = context.getString(R.string.assistant_memory_secret)
+            notice = resources.getString(R.string.assistant_memory_secret)
             return
         }
         notice = null
@@ -103,11 +105,11 @@ internal fun AssistantCouncil(runtime: Runtime, request: String, close: () -> Un
                     withContext(Dispatchers.IO) { store.saveTask(saved) }
                 }
             } catch (_: TimeoutCancellationException) {
-                notice = context.getString(R.string.assistant_council_timeout)
+                notice = resources.getString(R.string.assistant_council_timeout)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notice = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(160))
+                notice = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(160))
             } finally {
                 val saved = current?.let { if (it.state == "running") it.copy(state = "paused") else it }
                 if (saved != null) {

@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -47,6 +48,7 @@ internal fun CrakaHome(
     openAndroid: () -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val roomForColumns = LocalConfiguration.current.screenWidthDp >= 652
     val appearance = runtime.aura.appearance
     val backdrop = if (appearance.enabled) auraWallpaper(runtime) else null
@@ -119,7 +121,7 @@ internal fun CrakaHome(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Action(stringResource(if (drawer) R.string.craka_home else R.string.craka_apps_short), Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
-            Action(stringResource(R.string.craka_terminal_short), Modifier.weight(1f)) { runtime.terminal(null, context.getString(R.string.craka_terminal)) }
+            Action(stringResource(R.string.craka_terminal_short), Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
             Action(stringResource(R.string.craka_files), Modifier.weight(1f)) { runtime.openFiles() }
             Action(stringResource(R.string.craka_settings), Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
         }
@@ -184,6 +186,7 @@ private fun Infrastructure(
 @Composable
 private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         SurfaceCard(Modifier.weight(1f), Color(0xFF1F1A33), { open(CrakaActivity.AI) }) {
             CrakaText(stringResource(R.string.craka_ai), color = Violet, size = 16, bold = true)
@@ -194,7 +197,7 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
         }
     }
-    SurfaceCard(Modifier.fillMaxWidth(), Color(0xFF101A22), { runtime.terminal(null, context.getString(R.string.craka_terminal)) }) {
+    SurfaceCard(Modifier.fillMaxWidth(), Color(0xFF101A22), { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }) {
         CrakaText(stringResource(R.string.craka_terminal), color = Mint, size = 16, bold = true)
         CrakaText(
             if (runtime.linuxRunning) "craka@arch ~ $" else stringResource(R.string.craka_linux_off),

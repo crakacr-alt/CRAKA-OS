@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.R
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun CoreModelPicker(runtime: Runtime, current: ModelSettings, select: (ModelSettings) -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
     var revision by remember { mutableIntStateOf(0) }
@@ -43,7 +45,7 @@ internal fun CoreModelPicker(runtime: Runtime, current: ModelSettings, select: (
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                message = context.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(180))
+                message = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(180))
             } finally {
                 progress = null
                 revision++

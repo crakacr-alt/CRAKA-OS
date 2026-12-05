@@ -18,7 +18,7 @@
 3 app/src/main/kotlin/dev/omalauncher/EditorActivity.kt
 5 app/src/main/kotlin/dev/omalauncher/InstantActivity.kt
 1 app/src/main/kotlin/dev/omalauncher/LinuxService.kt
-6 app/src/main/kotlin/dev/omalauncher/LinuxWindowActivity.kt
+5 app/src/main/kotlin/dev/omalauncher/LinuxWindowActivity.kt
 4 app/src/main/kotlin/dev/omalauncher/LogText.kt
 4 app/src/main/kotlin/dev/omalauncher/MainActivity.kt
 1 app/src/main/kotlin/dev/omalauncher/PinShortcutActivity.kt
@@ -65,7 +65,7 @@
 8 app/src/main/kotlin/dev/omalauncher/terminal/TerminalKeyboard.kt
 9 app/src/main/kotlin/dev/omalauncher/terminal/TerminalSession.kt
 10 app/src/main/kotlin/dev/omalauncher/terminal/Vt.kt
-35 app/src/main/kotlin/dev/omalauncher/theme/GuestThemeConfig.kt
+32 app/src/main/kotlin/dev/omalauncher/theme/GuestThemeConfig.kt
 8 app/src/main/kotlin/dev/omalauncher/theme/OmarchyRelease.kt
 24 app/src/main/kotlin/dev/omalauncher/theme/OmarchyTheme.kt
 1 app/src/main/kotlin/dev/omalauncher/theme/OmarchyWallpaperService.kt
@@ -202,7 +202,6 @@
 1 app/src/test/kotlin/dev/omalauncher/linux/SystemUpdatesTest.kt
 2 app/src/test/kotlin/dev/omalauncher/linux/TerminalFontTest.kt
 3 app/src/test/kotlin/dev/omalauncher/net/WebSocketAutobahnTest.kt
-2 app/src/test/kotlin/dev/omalauncher/net/WebSocketConnectTest.kt
 3 app/src/test/kotlin/dev/omalauncher/terminal/TerminalKeyboardTest.kt
 3 app/src/test/kotlin/dev/omalauncher/terminal/TerminalSessionTest.kt
 6 app/src/test/kotlin/dev/omalauncher/terminal/VtTest.kt

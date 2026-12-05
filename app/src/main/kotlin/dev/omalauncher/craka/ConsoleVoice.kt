@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.R
@@ -27,6 +28,7 @@ internal fun ConsoleVoice(
     onText: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val speech = remember(context) { Speech(context.applicationContext) }
     val receive by rememberUpdatedState(onText)
     fun listen() {
@@ -37,7 +39,7 @@ internal fun ConsoleVoice(
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) listen() else speech.error = context.getString(R.string.prompt_speech_mic_permission)
+        if (granted) listen() else speech.error = resources.getString(R.string.prompt_speech_mic_permission)
     }
     DisposableEffect(speech) { onDispose { speech.cancel() } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
