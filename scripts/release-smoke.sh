@@ -18,8 +18,16 @@ badging=$("${AAPT:-aapt}" dump badging "$apk")
 pkg=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$badging")
 [[ "$pkg" =~ ^[a-zA-Z0-9_.]+$ ]] || { echo "No valid application ID found in $apk." >&2; exit 2; }
 adb=(adb -s "$serial")
-installed=$("${adb[@]}" shell pm path "$pkg")
+installed=$("${adb[@]}" shell pm path "$pkg" | tr -d '\r')
 [[ "$installed" == package:* ]] || { echo "$pkg needs an existing install on $serial." >&2; exit 1; }
+installed_base=$(sed -n 's/^package:\(.*\/base\.apk\)$/\1/p' <<< "$installed")
+[[ -n "$installed_base" && "$installed_base" != *$'\n'* ]] || { echo "Could not identify installed base APK." >&2; exit 1; }
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+"${adb[@]}" pull "$installed_base" "$tmp/installed-base.apk" >/dev/null
+bash "$(dirname "$0")/check-apk-update.sh" "$tmp/installed-base.apk" "$apk"
+rm -rf -- "$tmp"
+trap - EXIT
 
 before=$("${adb[@]}" shell cmd locale get-app-locales "$pkg" | sed -n 's/.*\[\(.*\)\].*/\1/p')
 restore() { "${adb[@]}" shell cmd locale set-app-locales "$pkg" --locales "'$before'" >/dev/null; }
