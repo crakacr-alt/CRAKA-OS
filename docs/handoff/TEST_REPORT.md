@@ -14,3 +14,8 @@ Evidence is limited to named runs from this development session; no claim of com
 | Community | Windows full suite | 28 failures / 34 skipped of 546 in POSIX-oriented harness; not a passing suite |
 
 Build logs at generation time were local work files and are not test artifacts until the GitHub workflow uploads them. Check Actions on both development branches. CI artifact and device/runtime claims must be updated only after the new workflow run is inspected.
+
+## CI correction — 2026-12-05
+Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
+
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.

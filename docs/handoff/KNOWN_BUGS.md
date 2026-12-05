@@ -8,3 +8,8 @@
 - Historical Windows full-test failures caused by POSIX-oriented harness behavior are described in `docs/CRAKA_TEST_RESULTS.md`; don't misrepresent them as a clean full suite.
 - Debug/Preview CI artifacts use debug signing and cannot update a release signed by a different key. The compatible signing keys remain outside the repository.
 - Business hostnames and credentials/config were purposefully omitted from public handoff sources; integration needs owner-supplied local config.
+
+## CI correction — 2026-12-05
+Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
+
+After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.
