@@ -18,3 +18,7 @@ Never extract browser credentials/tokens. Cloud/API access is optional and needs
 ## Senko-san
 
 The handoff request explicitly names Senko-san as part of AI/persona requirements. Preserve this requirement; the three attached specification sources do not contain that name, and no current implementation/runtime evidence was found. Treat persona integration as outstanding and confirm intended behavior from the user before claiming completion.
+
+## Personal inference safety candidate
+
+New local requests re-check low-memory, severe thermal and critical battery conditions even when a model is already loaded. A reused model is not charged a second full allocation in the load budget. Unsafe ordinary sessions unload their server; an active project session is not forcibly terminated, but new connections are rejected. Cancellation is checked after blocking SSE reads and server readiness; the completion path schedules idle cleanup even if connecting fails or is cancelled. Two regression tests cover device policy and cancelled reads. Candidate CI and physical thermal, battery, RAM and process-lifecycle testing remain outstanding; external OpenCode requests already using a project endpoint are not governed by this new connection check.

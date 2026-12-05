@@ -23,6 +23,14 @@ class CorePolicyTest {
         assertNotNull(coreBudget(device.copy(battery = 5, charging = true), CORE_GIB, CoreProfile.Balanced))
     }
 
+    @Test fun aLoadedModelStillRequiresSafeDeviceConditions() {
+        assertTrue(coreInferenceAllowed(device.copy(available = CORE_GIB / 2)))
+        assertFalse(coreInferenceAllowed(device.copy(lowMemory = true)))
+        assertFalse(coreInferenceAllowed(device.copy(thermal = 3)))
+        assertFalse(coreInferenceAllowed(device.copy(battery = 10)))
+        assertTrue(coreInferenceAllowed(device.copy(battery = 5, charging = true)))
+    }
+
     @Test fun modelSpaceIncludesTransferReserve() {
         assertTrue(hasModelSpace(CORE_GIB / 4 + 500, 1000, 500))
         assertFalse(hasModelSpace(CORE_GIB / 4 + 499, 1000, 500))
