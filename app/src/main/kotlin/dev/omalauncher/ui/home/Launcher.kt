@@ -186,7 +186,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
     val covered = remember(state) { { state.homeCovered || runtime.widgets.openScreen != null } }
     val backdrop = remember(runtime, state) { Backdrop({ runtime.themes.background }, { state.wallpaperOffset }) }
     CompositionLocalProvider(LocalHomeCovered provides covered, LocalBackdrop provides backdrop) {
-        HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace })
+        HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace }, visible = !workspace)
         if (workspace && !panelShown && !runtime.terminals.typing && state.pulled == null && runtime.widgets.openScreen == null) {
             LinuxWorkspace(
                 runtime, state,

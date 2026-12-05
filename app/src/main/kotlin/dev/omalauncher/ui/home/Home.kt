@@ -120,6 +120,7 @@ fun HomeScreen(
     runtime: Runtime,
     state: LauncherState,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -260,7 +261,11 @@ fun HomeScreen(
     val faceTyping = shown.mapNotNull(::faceOn).any { f -> engine.instance(f.spec)?.let(terminals::typingIn) == true }
     val faceShowing = shown.all(::full)
     val statusBarAway = shown.all { faceOn(it)?.let { f -> engine.instance(f.spec) }?.showsStatusBar() == false }
-    LaunchedEffect(engine, shown) {
+    LaunchedEffect(engine, shown, visible) {
+        if (!visible) {
+            terminals.holdWidgets(emptySet(), emptySet())
+            return@LaunchedEffect
+        }
         snapshotFlow {
             val showing = shown.flatMap(engine::itemsOn).filterIsInstance<WidgetItem>().mapNotNullTo(HashSet()) { engine.instance(it.spec) }
             showing to showing.filterTo(HashSet()) { it.holdsHome() }
@@ -268,8 +273,8 @@ fun HomeScreen(
     }
     val fullSlots = slots.map { it.all(::full) }
     SideEffect {
-        state.faceShowing = faceShowing
-        state.statusBarAway = statusBarAway
+        state.faceShowing = visible && faceShowing
+        state.statusBarAway = visible && statusBarAway
         state.barShift = { barShift(fullSlots, pager.currentPage + pager.currentPageOffsetFraction) }
     }
     // Android passes the wallpaper offsets on to our live wallpaper.
@@ -295,7 +300,14 @@ fun HomeScreen(
             }
         }
     }
-    LaunchedEffect(pager.currentPage) { terminals.deactivate() }
+    LaunchedEffect(pager.currentPage, visible) { terminals.deactivate() }
+    LaunchedEffect(visible) {
+        if (!visible) {
+            state.editing = null
+            arrange.folder = null
+            arrange.drop()
+        }
+    }
     val typing = terminals.active != null
     LaunchedEffect(typing) { if (!typing) terminals.keyboard?.hide() }
     DisposableEffect(state) {
@@ -303,8 +315,12 @@ fun HomeScreen(
         onDispose { state.onHomeAgain = {} }
     }
     LaunchedEffect(state.requestedPage) {
-        state.requestedPage?.let { slotOf(it).takeIf { i -> i >= 0 }?.let { i -> pager.animateScrollToPage(i) } }
-        state.requestedPage = null
+        val requested = state.requestedPage ?: return@LaunchedEffect
+        val slot = withTimeoutOrNull(2_000) {
+            snapshotFlow { currentSlots.indexOfFirst { requested in it } }.first { it >= 0 }
+        }
+        if (slot != null) pager.animateScrollToPage(slot)
+        if (state.requestedPage == requested) state.requestedPage = null
     }
 
     fun remove(item: HomeItem) {

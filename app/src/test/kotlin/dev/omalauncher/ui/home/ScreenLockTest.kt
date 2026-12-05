@@ -117,6 +117,18 @@ class ScreenLockTest {
         assertTrue(holds.locked)
     }
 
+    @Test fun hidingWidgetsClearsTheirLockWithoutForgettingTheirState() {
+        val holds = HomeLock()
+        val widget = Any()
+        val showing = setOf(widget)
+        holds.widgets(showing, showing)
+        assertTrue(holds.locked)
+        holds.widgets(emptySet(), emptySet())
+        assertFalse(holds.locked)
+        holds.widgets(showing, showing)
+        assertTrue(holds.locked)
+    }
+
     @Test fun aPageTurnedAwayFromAndBackDoesntLockAgain() {
         val holds = HomeLock()
         val game = Any()
