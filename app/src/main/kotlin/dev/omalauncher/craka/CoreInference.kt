@@ -63,9 +63,12 @@ internal fun coreDevice(context: Context): CoreDevice {
     )
 }
 
+internal fun coreInferenceAllowed(device: CoreDevice): Boolean =
+    !device.lowMemory && device.thermal < PowerManager.THERMAL_STATUS_SEVERE &&
+        (device.charging || device.battery !in 0..10)
+
 internal fun coreBudget(device: CoreDevice, bytes: Long, profile: CoreProfile): CoreBudget? {
-    if (device.lowMemory || device.thermal >= PowerManager.THERMAL_STATUS_SEVERE) return null
-    if (!device.charging && device.battery in 0..10) return null
+    if (!coreInferenceAllowed(device)) return null
     if (device.available < bytes + CORE_GIB * 5 / 4) return null
     val reduced = device.saver || device.thermal >= PowerManager.THERMAL_STATUS_MODERATE ||
         !device.charging && device.battery in 11..22 || profile == CoreProfile.Eco
@@ -111,8 +114,8 @@ internal object CoreInference {
             return lock.withLock {
                 val endpoint = requireNotNull(settings.uri())
                 withContext(Dispatchers.IO) { validatePrivateModelEndpoint(endpoint) }
-                val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
                 try {
+                    val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
                     completeOnEndpoint(settings, messages, secret, maxTokens, delta)
                 } finally {
                     if (settings.onPhone) withContext(NonCancellable) { CorePhoneEngine.idle() }
@@ -221,6 +224,7 @@ internal fun readModelSse(
     while (true) {
         job.ensureActive()
         val char = reader.read()
+        job.ensureActive()
         if (char == -1) break
         check(++total <= 4 * 1024 * 1024) { "Streaming response is too large." }
         if (char != 10) {
@@ -288,6 +292,10 @@ internal object CorePhoneEngine {
                 ?: throw IOException("On-device model is unavailable.")
             check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
             server?.takeIf { it.id == modelId && it.process.isAlive }?.let {
+                if (!coreInferenceAllowed(coreDevice(context))) {
+                    if (projectModel == null) stopNow()
+                    throw IOException("On-device inference is paused due to memory, temperature, or battery.")
+                }
                 reap?.cancel()
                 if (project) projectModel = modelId
                 return@withContext it.token
@@ -312,6 +320,7 @@ internal object CorePhoneEngine {
             }
             try {
                 waitReady(process, token, modelId)
+                currentCoroutineContext().ensureActive()
                 loaded.value = modelId
                 if (project) projectModel = modelId
                 token
