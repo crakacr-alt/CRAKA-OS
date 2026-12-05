@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_council_second_model">Use a second local model</string>
+    <string name="assistant_council_private_resume">Resume this task with an on-device model to keep its previous replies private.</string>
+</resources>
