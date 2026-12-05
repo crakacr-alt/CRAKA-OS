@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_council_second_model">使用第二个本地模型</string>
+    <string name="assistant_council_private_resume">请使用设备上的模型继续任务，以保护先前回复的隐私。</string>
+</resources>

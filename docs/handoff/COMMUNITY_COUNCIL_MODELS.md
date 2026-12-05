@@ -1,0 +1,7 @@
+# Community AI Council model routing
+
+Adds an optional second installed local GGUF model to the existing Community Council. The architect and developer use the selected primary; the reviewer and tester use a second explicitly enabled model. The partner is the smallest eligible installed model other than the primary; selection is checked again before running. Roles run sequentially to avoid loading two models simultaneously, and the task log records the actual model for every role. No change to saved model preferences.
+
+Fresh tasks may still use the configured private remote endpoint, without local notes. Because historic task events can include material derived from opted-in local notes and do not record provenance, resuming any task that already has replies requires an on-device model. Existing notes opt-in and local-only selection stay intact. Credential-like generated replies are rejected before a checkpoint or next role. Four JVM test methods cover partner selection, role routing, resume privacy and checkpoint model identity. The two-model workflow is optional and still subject to the existing inference resource limits and seven-minute council timeout.
+
+CI and physical acceptance remain pending. This is sequential local role cooperation, not a claim that the models can independently run tools or that actual project tests have run. The full agent tool/review/test loop, persistent provenance and authenticated cloud integration remain separate 1.0 requirements.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_council_second_model">İkinci yerel modeli kullan</string>
+    <string name="assistant_council_private_resume">Önceki yanıtları gizli tutmak için görevi cihazdaki modelle sürdür.</string>
+</resources>

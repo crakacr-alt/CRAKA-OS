@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="assistant_council_second_model">استفاده از مدل محلی دوم</string>
+    <string name="assistant_council_private_resume">برای حفظ حریم پاسخ‌های قبلی، این کار را با مدل روی دستگاه ادامه دهید.</string>
+</resources>
