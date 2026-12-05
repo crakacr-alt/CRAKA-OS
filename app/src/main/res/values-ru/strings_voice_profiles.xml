@@ -1,0 +1,11 @@
+<resources>
+    <string name="voice_profile_senko">Сенко-сан</string>
+    <string name="voice_profile_jarvis">JARVIS</string>
+    <string name="voice_profile_friday">FRIDAY</string>
+    <string name="voice_profile_standard">Стандартный</string>
+    <string name="voice_profile_custom">Пользовательский</string>
+    <string name="voice_profile_choice">Голосовой профиль · %1$s</string>
+    <string name="voice_profile_auto_language">Определять язык ответа</string>
+    <string name="voice_profile_local_speaker">Локальный голос · %1$d</string>
+    <string name="voice_profile_download_tts">Скачать локальный синтез · %1$s</string>
+</resources>

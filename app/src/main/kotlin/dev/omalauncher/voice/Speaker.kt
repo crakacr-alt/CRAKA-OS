@@ -88,18 +88,23 @@ class Speaker(
         if (text.isBlank()) return
         followPick()
         speaking = true
-        supertonicLanguage()?.let {
-            problem = null
-            queued++
-            supertonic.say(text, SupertonicModel.code(it), rate, SupertonicModel.sid(voice) ?: 0)
-            return
-        }
+        if (speakLocally(text, locale.toLanguageTag(), SupertonicModel.sid(voice) ?: 0, rate)) return
         if (!ready) {
             waiting += text
             start()
             return
         }
         say(text)
+    }
+
+    internal fun speakLocally(text: String, language: String, voice: Int, speed: Float): Boolean {
+        val code = supertonicLanguage(Locale.forLanguageTag(language)) ?: return false
+        if (text.isBlank() || voice !in 0 until SupertonicModel.VOICES) return false
+        speaking = true
+        problem = null
+        queued++
+        supertonic.say(text, SupertonicModel.code(code), speed, voice)
+        return true
     }
 
     fun stop() {
