@@ -3,9 +3,18 @@ package dev.omalauncher.ui.home
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LauncherNavigationTest {
+    @Test fun explicitLinuxSwitchCancelsPendingWidgetNavigation() {
+        val state = LauncherState()
+        state.openWidgetPage(2)
+        state.openLinuxWorkspace()
+        assertTrue(state.showWorkspace)
+        assertNull(state.requestedPage)
+    }
+
     @Test fun anExplicitPageRequestRevealsWidgets() {
         val state = LauncherState()
         assertTrue(state.showWorkspace)

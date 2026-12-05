@@ -96,7 +96,7 @@ internal fun AssistantCouncil(runtime: Runtime, request: String, close: () -> Un
                 val settings = readModelSettings(context)
                 val notes = withContext(Dispatchers.IO) {
                     val use = context.getSharedPreferences("craka-core", Context.MODE_PRIVATE).getBoolean("use_notes", false)
-                    if (use) store.notes(task.request) else emptyList()
+                    if (assistantMayUseNotes(settings.onPhone, use)) store.referenceNotes(task.request) else emptyList()
                 }
                 runLocalCouncil(task, settings.model, notes, { instruction, data ->
                     CoreInference.complete(runtime, context, settings, listOf(Message("system", instruction), Message("user", data)), maxTokens = 680)

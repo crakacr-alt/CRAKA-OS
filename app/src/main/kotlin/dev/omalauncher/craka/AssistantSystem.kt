@@ -40,6 +40,8 @@ internal suspend fun executeAssistantCommand(context: Context, runtime: Runtime,
             AssistantCommand.Page.System -> return result(R.string.craka_device_info, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE,
                 Formatter.formatFileSize(context, StatFs(context.filesDir.path).availableBytes), Formatter.formatFileSize(context, coreDevice(context).available))
             AssistantCommand.Page.Workspace -> MainActivity.openWorkspace(context, null)
+            AssistantCommand.Page.LinuxWorkspace -> MainActivity.openLinuxWorkspace(context)
+            AssistantCommand.Page.AndroidHome -> openAndroidHome(context)
             AssistantCommand.Info.Applications -> {
                 val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 val manager = context.packageManager
@@ -119,17 +121,24 @@ internal suspend fun executeAssistantCommand(context: Context, runtime: Runtime,
                 audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
                 return result(R.string.assistant_media_sent)
             }
+            is AssistantCommand.VideoSearch -> {
+                require(command.query.isNotBlank() && command.query.length <= 200 && command.query.none(Char::isISOControl))
+                val uri = Uri.Builder().scheme("https").authority("www.youtube.com").path("/results")
+                    .appendQueryParameter("search_query", command.query).build()
+                val videoIntent = Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.youtube")
+                try {
+                    context.startActivity(videoIntent)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                }
+            }
             is AssistantCommand.OpenApp -> {
-                val manager = context.packageManager
-                val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val matches = manager.queryIntentActivities(launcher, 0).filter {
-                    normalizeAssistantText(it.loadLabel(manager).toString()) == command.name
-                }.distinctBy { it.activityInfo.packageName }
-                val entry = matches.singleOrNull() ?: return result(R.string.assistant_app_missing, command.name)
-                val pkg = entry.activityInfo.packageName
-                val launch = if (command.settings) Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
-                    else manager.getLaunchIntentForPackage(pkg) ?: return result(R.string.assistant_app_missing, command.name)
-                context.startActivity(launch)
+                val matches = withContext(Dispatchers.IO) {
+                    rankAssistantApps(command.name, installedAssistantApps(context))
+                }
+                val exact = matches.singleOrNull()?.takeIf { it.score == 100 }
+                    ?: return result(R.string.assistant_app_missing, command.name)
+                return launchAssistantApp(context, exact.app, command.settings)
             }
             is AssistantCommand.Alarm -> {
                 require(command.hour in 0..23 && command.minute in 0..59)
