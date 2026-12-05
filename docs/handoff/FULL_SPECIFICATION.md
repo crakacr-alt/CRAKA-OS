@@ -6,7 +6,7 @@ The three complete caller-provided source documents are preserved below as reada
 2. [Final Addendum — §§51–60](specs/ADDENDUM_51_60.md)
 3. [CRAKA AI Core implementation spec — §§1–23](specs/AI_CORE_SPEC.md)
 
-For the evidence-based implementation matrix, see [PROJECT_STATUS.md](PROJECT_STATUS.md). Remaining acceptance items are in [TODO.md](TODO.md) and [ROADMAP.md](../../ROADMAP.md).
+The [specification matrix](SPECIFICATION_MATRIX.md) tracks all 83 sections. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for edition status and [TODO.md](TODO.md) for priorities.
 
 ## Later user instructions (conversation, 2026-12-05)
 

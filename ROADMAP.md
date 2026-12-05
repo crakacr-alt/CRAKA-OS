@@ -1,6 +1,6 @@
 # CRAKA OS roadmap and acceptance status
 
-This roadmap maps the complete source requirements (Master §1–50, Addendum §51–60, AI Core §1–23) to implementation and remaining acceptance. The complete, privacy-redacted copies are in [docs/handoff/FULL_SPECIFICATION.md](docs/handoff/FULL_SPECIFICATION.md). Status means evidence exists, not merely that code is present.
+The [83-section specification matrix](docs/handoff/SPECIFICATION_MATRIX.md) records current evidence and remaining acceptance for each source section. The [full specifications](docs/handoff/FULL_SPECIFICATION.md) describe the acceptance criteria. The table below summarizes the release work by feature.
 
 | Source coverage | Current evidence | Remaining acceptance |
 |---|---|---|

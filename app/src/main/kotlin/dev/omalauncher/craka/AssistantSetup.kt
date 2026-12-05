@@ -18,6 +18,7 @@ import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.linux.LinuxState
+import dev.omalauncher.linux.run
 import dev.omalauncher.voice.ParakeetModel
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -31,7 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-private enum class SetupComponent { Arch, OpenCode, Engine, Lite, Large, Speech, LiteProbe, LargeProbe }
+private enum class SetupComponent { Arch, OpenCodeReady, Engine, Lite, Large, Speech, LiteProbe, LargeProbe }
 
 private data class SetupResult(val passed: Boolean, val error: String = "")
 
@@ -112,7 +113,7 @@ internal fun AssistantSetup(runtime: Runtime) {
     }
     val labels = buildMap {
         put(SetupComponent.Arch, stringResource(R.string.assistant_setup_arch))
-        put(SetupComponent.OpenCode, code.name)
+        put(SetupComponent.OpenCodeReady, code.name)
         put(SetupComponent.Engine, stringResource(R.string.assistant_setup_engine))
         put(SetupComponent.Lite, lite.name)
         put(SetupComponent.LiteProbe, "${lite.name} · ${stringResource(R.string.assistant_model_test)}")
@@ -137,7 +138,7 @@ internal fun AssistantSetup(runtime: Runtime) {
         if (!result.passed) return result
         val present = when (component) {
             SetupComponent.Arch -> linux == LinuxState.Installed
-            SetupComponent.OpenCode -> runtime.agents.isInstalled(code)
+            SetupComponent.OpenCodeReady -> linux == LinuxState.Installed && runtime.agents.isInstalled(code)
             SetupComponent.Engine -> File(runtime.proot.home, "$CORE_MODEL_HOME/$CORE_ENGINE_DIR/llama-server").canExecute()
             SetupComponent.Lite -> lite.installed(runtime.proot)
             SetupComponent.Large -> large.installed(runtime.proot)
@@ -188,11 +189,17 @@ internal fun AssistantSetup(runtime: Runtime) {
                 if (withSpeech && !speech.downloaded(context)) speech.download(context, speechOwner)
                 val archReady = checkComponent(SetupComponent.Arch) { awaitSetupLinux(runtime) }
                 if (archReady) {
-                    checkComponent(SetupComponent.OpenCode) {
-                        check(runtime.agents.isInstalled(code) || runtime.agents.install(code)) {
-                            resources.getString(R.string.linux_log_agent_failed, code.name)
-                        }
-                        check(runtime.agents.isInstalled(code)) { resources.getString(R.string.linux_log_agent_failed, code.name) }
+                    checkComponent(SetupComponent.OpenCodeReady) {
+                        val ready = setupOpenCode(
+                            isInstalled = { runtime.agents.isInstalled(code) },
+                            install = { runtime.agents.install(code) },
+                            launches = {
+                                withContext(Dispatchers.IO) {
+                                    runtime.proot.run("timeout -k 5s 20s opencode --version </dev/null") == 0
+                                }
+                            },
+                        )
+                        check(ready) { resources.getString(R.string.linux_log_agent_failed, code.name) }
                     }
                     val engineReady = checkComponent(SetupComponent.Engine) { runtime.bootstrap.ensureCrakaEngine() }
                     for (model in selectedModels) {
@@ -311,4 +318,13 @@ private suspend fun awaitSetupLinux(runtime: Runtime) = withTimeout(40 * 60_000L
 
 internal fun requireSetupProbeReply(reply: String) {
     check(reply.any(Char::isLetterOrDigit)) { "The local model returned no usable text." }
+}
+
+internal suspend fun setupOpenCode(
+    isInstalled: () -> Boolean,
+    install: suspend () -> Boolean,
+    launches: suspend () -> Boolean,
+): Boolean {
+    if (!isInstalled() && (!install() || !isInstalled())) return false
+    return launches()
 }

@@ -18,7 +18,7 @@
 - Complete memory persistence/consent/forget/export, council cooperation, review/test/fix loop, offline/Hybrid/Auto mode and recovery.
 
 ## P2 — full technical specification
-- Walk every Master §1–50, Addendum §51–60 and AI Core §1–23 acceptance criterion against implementation and evidence.
+- Verify each open criterion and record the result in the [83-section specification matrix](SPECIFICATION_MATRIX.md).
 - Complete AURA visual/performance, themes/live wallpapers, DeX/S Pen/120Hz, notifications/search, secure networking/business integration, system API, Vault/backup/rollback.
 - Verify fresh install, migration, update, package/signature continuity, battery/memory/thermal/performance and accessibility.
 - Publish stable 1.0 only after all release blockers and device checks pass.
