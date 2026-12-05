@@ -27,7 +27,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val CORE_LLAMA_ENDPOINT = "http://127.0.0.1:17483/v1"
-internal const val DEFAULT_MODEL_ID = "qwen3.5-0.8b"
 internal const val LEGACY_MODEL_ID = "qwen2.5-coder-1.5b"
 internal const val CORE_MODEL_HOME = ".local/share/craka-ai"
 internal const val CORE_ENGINE_DIR = "llama-b12969"
@@ -41,19 +40,27 @@ internal data class CoreModel(
     val sha256: String,
     val url: String? = null,
 ) {
+    val experimental get() = id == "qwen3.5-9b"
     val imported get() = id.startsWith("gguf-")
     val fileName get() = if (id == LEGACY_MODEL_ID) "model.gguf" else "$id.gguf"
 }
 
 internal val coreCatalog = listOf(
-    CoreModel(DEFAULT_MODEL_ID, "Qwen3.5-0.8B", "Q4_0", 563036064,
+    CoreModel("qwen3.5-0.8b", "Qwen3.5-0.8B", "Q4_0", 563036064,
         "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
         "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q4_0.gguf"),
+    CoreModel("qwen3.5-2b", "Qwen3.5-2B", "Q4_K_M", 1280835840,
+        "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+        "https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_K_M.gguf"),
     CoreModel("qwen3.5-4b", "Qwen3.5-4B", "Q4_K_M", 3032091584,
         "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14",
         "https://huggingface.co/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf"),
+    CoreModel("qwen3.5-9b", "Qwen3.5-9B", "Q4_K_M", 5680522464,
+        "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+        "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf"),
     CoreModel(LEGACY_MODEL_ID, "Qwen2.5-Coder-1.5B", "Q4_K_M", 1117320768,
-        "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046"),
+        "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+        "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/f86cb2c1fa58255f8052cc32aeede1b7482d4361/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"),
 )
 
 internal fun modelDir(proot: Proot): File {
@@ -67,26 +74,9 @@ internal fun isCoreGguf(file: File): Boolean =
         file.inputStream().use { it.readBoundedBytes(4).contentEquals(byteArrayOf(71, 71, 85, 70)) }
 
 internal fun CoreModel.installed(proot: Proot): Boolean = runCatching {
-    installedIn(modelDir(proot))
+    val file = File(modelDir(proot), fileName)
+    file.length() == bytes && isCoreGguf(file)
 }.getOrDefault(false)
-
-internal fun CoreModel.remainingDownloadBytes(proot: Proot): Long = runCatching {
-    remainingDownloadBytes(modelDir(proot))
-}.getOrDefault(bytes)
-
-internal fun CoreModel.remainingDownloadBytes(folder: File): Long =
-    if (installedIn(folder)) 0L else bytes - partialBytes(folder)
-
-private fun CoreModel.installedIn(folder: File): Boolean {
-    val file = File(folder, fileName)
-    return file.length() == bytes && isCoreGguf(file)
-}
-
-private fun CoreModel.partialBytes(folder: File): Long {
-    val part = File(folder, "$fileName.part")
-    if (!Files.isRegularFile(part.toPath(), LinkOption.NOFOLLOW_LINKS)) return 0
-    return part.length().takeIf { it <= bytes } ?: 0L
-}
 
 internal object CoreModels {
     private val transfer = Mutex()
@@ -121,7 +111,7 @@ internal object CoreModels {
                 val part = File(folder, model.fileName + ".part")
                 checkReplaceable(destination)
                 checkReplaceable(part)
-                val present = model.partialBytes(folder)
+                val present = part.length().takeIf { it <= model.bytes } ?: 0L
                 val free = StatFs(folder.path).availableBytes
                 check(hasModelSpace(free, model.bytes, present)) { "Insufficient space to install ${model.name}." }
                 if (present < model.bytes) {
@@ -194,8 +184,7 @@ internal object CoreModels {
     }
 
     suspend fun remove(context: Context, proot: Proot, model: CoreModel) = transfer.withLock {
-        withContext(Dispatchers.IO) {
-            CorePhoneEngine.unload(model.id)
+        CoreInference.withModelRemoval(model.id) {
             val dir = modelDir(proot)
             Files.deleteIfExists(File(dir, model.fileName).toPath())
             Files.deleteIfExists(File(dir, model.fileName + ".part").toPath())

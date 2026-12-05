@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">Önerilen modeli kur</string>
+    <string name="craka_core_import">İçe aktar</string>
+    <string name="craka_core_download_size">İndirme boyutu: %1$s</string>
+    <string name="craka_core_search">Ara</string>
+    <string name="craka_core_experimental">Deneysel</string>
+    <string name="craka_core_use">Kullan</string>
+    <string name="craka_core_test">Test et</string>
+    <string name="craka_core_remove">Kaldır</string>
+    <string name="craka_core_download">İndir</string>
+    <string name="craka_core_pc">Bilgisayardaki model</string>
+    <string name="craka_core_discover">Modelleri bul</string>
+    <string name="craka_core_models_count">Bulunan model sayısı: %1$d</string>
+    <string name="craka_core_use_memory">Cihazdaki sohbette notları kullan</string>
+    <string name="craka_core_export">Dışa aktar</string>
+    <string name="craka_core_note_title">Not başlığı</string>
+    <string name="craka_core_note_body">Not metni</string>
+    <string name="craka_core_edit">Düzenle</string>
+    <string name="craka_core_notes">Yapay zekâ notları</string>
+</resources>

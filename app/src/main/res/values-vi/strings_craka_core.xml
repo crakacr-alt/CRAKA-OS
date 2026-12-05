@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">Cài mô hình đề xuất</string>
+    <string name="craka_core_import">Nhập</string>
+    <string name="craka_core_download_size">Kích thước tải xuống: %1$s</string>
+    <string name="craka_core_search">Tìm kiếm</string>
+    <string name="craka_core_experimental">Thử nghiệm</string>
+    <string name="craka_core_use">Dùng</string>
+    <string name="craka_core_test">Kiểm tra</string>
+    <string name="craka_core_remove">Xóa</string>
+    <string name="craka_core_download">Tải xuống</string>
+    <string name="craka_core_pc">Mô hình trên PC</string>
+    <string name="craka_core_discover">Tìm mô hình</string>
+    <string name="craka_core_models_count">Số mô hình tìm thấy: %1$d</string>
+    <string name="craka_core_use_memory">Dùng ghi chú trong cuộc trò chuyện trên thiết bị</string>
+    <string name="craka_core_export">Xuất</string>
+    <string name="craka_core_note_title">Tiêu đề ghi chú</string>
+    <string name="craka_core_note_body">Nội dung ghi chú</string>
+    <string name="craka_core_edit">Sửa</string>
+    <string name="craka_core_notes">Ghi chú AI</string>
+</resources>

@@ -11,5 +11,4 @@
     <external-path name="phone" path="." />
     <!-- QR codes of widgets, for sharing as an image. -->
     <cache-path name="share" path="share/" />
-    <cache-path name="launcher-update" path="launcher-update/" />
 </paths>

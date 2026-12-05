@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">安装推荐模型</string>
+    <string name="craka_core_import">导入</string>
+    <string name="craka_core_download_size">下载大小：%1$s</string>
+    <string name="craka_core_search">搜索</string>
+    <string name="craka_core_experimental">实验性</string>
+    <string name="craka_core_use">使用</string>
+    <string name="craka_core_test">测试</string>
+    <string name="craka_core_remove">移除</string>
+    <string name="craka_core_download">下载</string>
+    <string name="craka_core_pc">电脑上的模型</string>
+    <string name="craka_core_discover">查找模型</string>
+    <string name="craka_core_models_count">找到 %1$d 个模型</string>
+    <string name="craka_core_use_memory">在本机聊天中使用笔记</string>
+    <string name="craka_core_export">导出</string>
+    <string name="craka_core_note_title">笔记标题</string>
+    <string name="craka_core_note_body">笔记正文</string>
+    <string name="craka_core_edit">编辑</string>
+    <string name="craka_core_notes">AI 笔记</string>
+</resources>

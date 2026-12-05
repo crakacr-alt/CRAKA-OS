@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">empfohlenes Modell installieren</string>
+    <string name="craka_core_import">importieren</string>
+    <string name="craka_core_download_size">Downloadgröße: %1$s</string>
+    <string name="craka_core_search">suchen</string>
+    <string name="craka_core_experimental">experimentell</string>
+    <string name="craka_core_use">verwenden</string>
+    <string name="craka_core_test">testen</string>
+    <string name="craka_core_remove">entfernen</string>
+    <string name="craka_core_download">herunterladen</string>
+    <string name="craka_core_pc">Modell auf einem PC</string>
+    <string name="craka_core_discover">Modelle suchen</string>
+    <string name="craka_core_models_count">gefundene Modelle: %1$d</string>
+    <string name="craka_core_use_memory">Notizen im Chat auf dem Gerät verwenden</string>
+    <string name="craka_core_export">exportieren</string>
+    <string name="craka_core_note_title">Notiztitel</string>
+    <string name="craka_core_note_body">Notiztext</string>
+    <string name="craka_core_edit">bearbeiten</string>
+    <string name="craka_core_notes">KI-Notizen</string>
+</resources>

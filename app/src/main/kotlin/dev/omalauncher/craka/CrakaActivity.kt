@@ -29,8 +29,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.App
@@ -54,9 +54,9 @@ class CrakaActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
         window.statusBarColor = Color.rgb(11, 15, 25)
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
         window.navigationBarColor = Color.rgb(11, 15, 25)
         runtime.start()
         val store = ProfileStore.get(this)
@@ -65,7 +65,6 @@ class CrakaActivity : ComponentActivity() {
             SSH -> R.string.craka_ssh
             FILES -> R.string.craka_sftp
             AI -> R.string.craka_ai
-            SETUP -> R.string.craka_setup
             NETWORK -> R.string.craka_network
             AURA -> R.string.craka_aura
             GIT -> R.string.craka_git
@@ -87,13 +86,12 @@ class CrakaActivity : ComponentActivity() {
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
                     AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty(), intent.getBooleanExtra(EXTRA_REVIEW, false))
-                    SETUP -> AssistantSetup(runtime)
                     NETWORK -> NetworkScreen()
                     AURA -> AuraStudio(runtime)
                     GIT -> GitWorkspace(runtime)
                     PACK -> WorkspacePackScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty())
                     INFRA -> InfrastructureBoard(runtime, store)
-                    else -> WorkspaceSettings(runtime)
+                    else -> PersonalSettings(runtime)
                 }
             }
         }
@@ -115,8 +113,8 @@ class CrakaActivity : ComponentActivity() {
         internal const val SERVERS = "servers"
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"
+        internal const val CRM = "crm"
         internal const val AI = "ai"
-        internal const val SETUP = "setup"
         internal const val NETWORK = "network"
         internal const val AURA = "aura"
         internal const val GIT = "git"
@@ -128,13 +126,14 @@ class CrakaActivity : ComponentActivity() {
         private const val EXTRA_REVIEW = "craka.review"
 
         internal fun open(context: Context, tool: String, prompt: String? = null, reviewTask: Boolean = false) {
-            context.startActivity(Intent(context, CrakaActivity::class.java).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
+            val target = if (tool == CRM) CrmActivity::class.java else CrakaActivity::class.java
+            context.startActivity(Intent(context, target).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
         }
     }
 }
 
 @Composable
-private fun WorkspaceSettings(runtime: Runtime) {
+private fun PersonalSettings(runtime: Runtime) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val summary = remember {
@@ -157,13 +156,11 @@ private fun WorkspaceSettings(runtime: Runtime) {
         Action(stringResource(R.string.craka_add_tile), Modifier.fillMaxWidth()) { addCrakaTile(context) }
         Action(stringResource(R.string.craka_home_settings), Modifier.fillMaxWidth()) { showHomeSettings(context) }
         Action(stringResource(R.string.craka_owl_settings), Modifier.fillMaxWidth()) { runtime.openSettings() }
-        Action(stringResource(R.string.craka_setup_install), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SETUP) }
         Action(stringResource(R.string.craka_linux_setup), Modifier.fillMaxWidth()) { runtime.openSettings(SettingsPage.Linux) }
         Action(stringResource(R.string.craka_servers), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SERVERS) }
         Action(stringResource(R.string.craka_auto_infra), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.INFRA) }
         if (BuildConfig.APPLICATION_ID == "io.craka.os.community") CommunityUpdateCard(runtime)
-        Action(stringResource(R.string.assistant_safe_mode), Modifier.fillMaxWidth()) { LauncherRecovery.open(context) }
-        Action(stringResource(R.string.assistant_title), Modifier.fillMaxWidth()) { context.startActivity(Intent(context, AssistantActivity::class.java)) }
+        Action(businessLabel(context), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.CRM) }
     }
 }
 
@@ -172,7 +169,7 @@ private fun NetworkScreen() {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var url by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf(BuildConfig.CRAKA_SITE_URL) }
     var result by rememberSaveable { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,7 +240,7 @@ internal fun showHomeSettings(context: Context) {
 
 internal fun openAndroidHome(context: Context) {
     val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
     val candidates = context.packageManager.queryIntentActivities(home, PackageManager.MATCH_DEFAULT_ONLY)
         .map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
         .filter { it.packageName != context.packageName && it.packageName != "dev.omalauncher" }

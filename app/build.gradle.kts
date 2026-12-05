@@ -17,6 +17,18 @@ val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }
 val prootNdk = rootProject.file("scripts/fetch-proot.sh").readLines().first { it.startsWith("NDK_VERSION=") }.substringAfter('=')
 
 val sherpaAar = file("libs/sherpa-onnx.aar")
+val personalDefaults = Properties().apply {
+    if (providers.gradleProperty("craka.community").orNull != "true") {
+        rootProject.file("craka-personal.properties").takeIf { it.isFile }?.reader(Charsets.UTF_8)?.use(::load)
+    }
+}
+val isPersonal = personalDefaults.getProperty("personal") == "true"
+
+fun configString(name: String): String {
+    val value = personalDefaults.getProperty(name, "")
+    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+}
+
 val bundledNative = providers.gradleProperty("craka.prebuiltNative").orNull == "true"
 
 extensions.configure<ApplicationExtension> {
@@ -27,11 +39,15 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = "io.craka.os.community"
+        applicationId = if (isPersonal) "io.craka.os" else "io.craka.os.community"
         minSdk = 29
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.6.1-community"
+        versionCode = 9
+        versionName = if (isPersonal) "0.5.0-personal" else "0.5.0-community"
+        buildConfigField("boolean", "CRAKA_PERSONAL", isPersonal.toString())
+        listOf("SITE_URL", "CRM_URL", "SITE_PROFILE_ID", "CRM_PROFILE_ID", "BUSINESS_EN", "BUSINESS_RU", "LEGACY_SLOT").forEach {
+            buildConfigField("String", "CRAKA_$it", configString(it))
+        }
         ndk { abiFilters += "arm64-v8a" }
     }
 
@@ -85,6 +101,11 @@ extensions.configure<ApplicationExtension> {
     buildTypes {
         // en-XA and ar-XB: text that stays plain English or left-to-right there isn't in res/ yet.
         debug { isPseudoLocalesEnabled = true }
+        create("personal") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-sherpa.pro", "proguard-reproducible.pro")
@@ -154,6 +175,9 @@ tasks.matching { it.name.matches(Regex("pre\\w*(Debug|Release)Build")) }.configu
 }
 
 abstract class CheckPlayPermissions : DefaultTask() {
+    @get:Input
+    abstract val applicationId: Property<String>
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val manifest: RegularFileProperty
@@ -170,7 +194,8 @@ abstract class CheckPlayPermissions : DefaultTask() {
         val declared =
             Regex("""<uses-permission(?:-sdk-23)?\s[^>]*?android:name="([^"]+)"""")
                 .findAll(manifest.get().asFile.readText()).map { it.groupValues[1] }.toSortedSet()
-        val listed = allowed.get().asFile.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSortedSet()
+        val listed = allowed.get().asFile.readLines().map { it.trim().replace("\${applicationId}", applicationId.get()) }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }.toSortedSet()
         val added = declared - listed
         val gone = listed - declared
         check(added.isEmpty()) {
@@ -188,6 +213,7 @@ extensions.configure<ApplicationAndroidComponentsExtension> {
         val name = variant.name.replaceFirstChar(Char::uppercase)
         val checkPermissions =
             tasks.register<CheckPlayPermissions>("check${name}Permissions") {
+                applicationId.set(variant.applicationId)
                 manifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
                 allowed.set(layout.projectDirectory.file("play-permissions.txt"))
                 checked.set(layout.buildDirectory.file("intermediates/play-permissions/${variant.name}.txt"))

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">おすすめのモデルをインストール</string>
+    <string name="craka_core_import">インポート</string>
+    <string name="craka_core_download_size">ダウンロードサイズ：%1$s</string>
+    <string name="craka_core_search">検索</string>
+    <string name="craka_core_experimental">試験的</string>
+    <string name="craka_core_use">使用</string>
+    <string name="craka_core_test">テスト</string>
+    <string name="craka_core_remove">削除</string>
+    <string name="craka_core_download">ダウンロード</string>
+    <string name="craka_core_pc">PC 上のモデル</string>
+    <string name="craka_core_discover">モデルを探す</string>
+    <string name="craka_core_models_count">見つかったモデル数：%1$d</string>
+    <string name="craka_core_use_memory">端末上のチャットでメモを使う</string>
+    <string name="craka_core_export">エクスポート</string>
+    <string name="craka_core_note_title">メモの件名</string>
+    <string name="craka_core_note_body">メモの本文</string>
+    <string name="craka_core_edit">編集</string>
+    <string name="craka_core_notes">AI メモ</string>
+</resources>

@@ -8,7 +8,6 @@ import android.os.SystemClock
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.shellQuote
 import java.io.BufferedReader
-import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
@@ -106,7 +105,6 @@ internal object CoreInference {
         messages: List<Message>,
         maxTokens: Int = 1536,
         delta: ((String) -> Unit)? = null,
-        schema: JSONObject? = null,
     ): String {
         queue.update { it + 1 }
         try {
@@ -115,7 +113,7 @@ internal object CoreInference {
                 withContext(Dispatchers.IO) { validatePrivateModelEndpoint(endpoint) }
                 val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
                 try {
-                    completeOnEndpoint(settings, messages, secret, maxTokens, delta, schema)
+                    completeOnEndpoint(settings, messages, secret, maxTokens, delta)
                 } finally {
                     if (settings.onPhone) withContext(NonCancellable) { CorePhoneEngine.idle() }
                 }
@@ -125,17 +123,26 @@ internal object CoreInference {
         }
     }
 
+    suspend fun projectConnection(runtime: Runtime, context: Context, settings: ModelSettings): String? = lock.withLock {
+        withContext(Dispatchers.IO) { validatePrivateModelEndpoint(requireNotNull(settings.uri())) }
+        if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model, project = true) else null
+    }
+
+    suspend fun unloadPhone() = lock.withLock { CorePhoneEngine.unload() }
+
+    suspend fun <T> withModelRemoval(modelId: String, remove: () -> T): T = lock.withLock {
+        CorePhoneEngine.unload(modelId)
+        withContext(Dispatchers.IO) { remove() }
+    }
+
     private suspend fun completeOnEndpoint(
-        settings: ModelSettings, messages: List<Message>, token: String?, maxTokens: Int, delta: ((String) -> Unit)?, schema: JSONObject?,
+        settings: ModelSettings, messages: List<Message>, token: String?, maxTokens: Int, delta: ((String) -> Unit)?,
     ): String = exchange(URI(settings.endpoint + "/chat/completions")) { connection, job ->
         val start = SystemClock.elapsedRealtime()
         var first: Long? = null
         val body = JSONObject().put("model", settings.model)
             .put("stream", delta != null).put("max_tokens", maxTokens.coerceIn(1, 2600))
             .put("messages", JSONArray(messages.map(Message::json)))
-        if (settings.onPhone && schema != null) {
-            body.put("response_format", JSONObject().put("type", "json_schema").put("schema", schema))
-        }
         if (settings.onPhone) body.put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
         if (settings.onPhone && delta != null) body.put("stream_options", JSONObject().put("include_usage", true))
         connection.requestMethod = "POST"
@@ -272,19 +279,26 @@ internal object CorePhoneEngine {
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: Server? = null
     private var reap: Job? = null
+    private var projectModel: String? = null
 
-    suspend fun connect(runtime: Runtime, context: Context, modelId: String): String = gate.withLock {
-        reap?.cancel()
+    suspend fun connect(runtime: Runtime, context: Context, modelId: String, project: Boolean = false): String = gate.withLock {
         withContext(Dispatchers.IO) {
             check(runtime.linuxRunning) { "Start Arch Linux before using an on-device model." }
             val model = CoreModels.all(context).singleOrNull { it.id == modelId }
                 ?: throw IOException("On-device model is unavailable.")
+            check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
+            server?.takeIf { it.id == modelId && it.process.isAlive }?.let {
+                reap?.cancel()
+                if (project) projectModel = modelId
+                return@withContext it.token
+            }
+            check(projectModel == null || server?.process?.isAlive != true) {
+                "Stop the project model in AI Models before loading another model."
+            }
+            stopNow()
             val budget = coreBudget(coreDevice(context), model.bytes, coreProfile(context))
                 ?: throw IOException("On-device inference is paused due to memory, temperature, or battery.")
-            check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
-            server?.takeIf { it.id == modelId && it.process.isAlive }?.let { return@withContext it.token }
-            stopNow()
-            check(File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").isFile) { "Install the local engine in AI Models." }
+            installCoreEngine(context, runtime.proot)
             val token = UUID.randomUUID().toString()
             val path = "/root/$CORE_MODEL_HOME/$CORE_ENGINE_DIR"
             val file = "/root/$CORE_MODEL_HOME/${model.fileName}"
@@ -299,6 +313,7 @@ internal object CorePhoneEngine {
             try {
                 waitReady(process, token, modelId)
                 loaded.value = modelId
+                if (project) projectModel = modelId
                 token
             } catch (e: Exception) {
                 stopNow()
@@ -329,6 +344,9 @@ internal object CorePhoneEngine {
     }
 
     private fun stopNow() {
+        reap?.cancel()
+        reap = null
+        projectModel = null
         server?.process?.let {
             it.destroy()
             if (!it.waitFor(1500, TimeUnit.MILLISECONDS)) {
@@ -347,11 +365,13 @@ internal object CorePhoneEngine {
         }
     }
 
-    suspend fun idle(project: Boolean = false) = gate.withLock {
-        reap?.cancel()
-        reap = workerScope.launch {
-            delay(if (project) 30 * 60_000L else 4 * 60_000L)
-            gate.withLock { stopNow() }
+    suspend fun idle() = gate.withLock {
+        if (projectModel == null && server != null) {
+            reap?.cancel()
+            reap = workerScope.launch {
+                delay(4 * 60_000L)
+                gate.withLock { stopNow() }
+            }
         }
     }
 }

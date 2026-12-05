@@ -6,8 +6,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import android.app.WallpaperManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.WorkspaceSkin
 import androidx.activity.compose.BackHandler
@@ -194,16 +194,13 @@ fun HomeScreen(
                     state.closePull()
                     runtime.terminal(null, resources.getString(R.string.craka_terminal))
                 }
-                "craka:assistant", "craka:crm" -> {
-                    state.closePull()
-                    context.startActivity(android.content.Intent(context, dev.omalauncher.craka.AssistantActivity::class.java))
-                }
-                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:ai", "craka:packs", "craka:infra", "craka:aura" -> {
+                "craka:git", "craka:servers", "craka:sftp", "craka:network", "craka:crm", "craka:ai", "craka:packs", "craka:infra", "craka:aura" -> {
                     val tool = when (action) {
                         "craka:git" -> CrakaActivity.GIT
                         "craka:servers" -> CrakaActivity.SERVERS
                         "craka:sftp" -> CrakaActivity.FILES
                         "craka:network" -> CrakaActivity.NETWORK
+                        "craka:crm" -> CrakaActivity.CRM
                         "craka:ai" -> CrakaActivity.AI
                         "craka:packs" -> CrakaActivity.PACK
                         "craka:infra" -> CrakaActivity.INFRA

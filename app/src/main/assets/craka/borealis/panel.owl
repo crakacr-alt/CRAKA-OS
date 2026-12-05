@@ -17,7 +17,7 @@ panel "Borealis Control Centre" {
     {label: "SFTP", action: "craka:sftp", glyph: "↗", accent: "#a8c5ff"},
     {label: str.network, action: "craka:network", glyph: "⌁", accent: "#a8f0d8"},
     {label: str.infra, action: "craka:infra", glyph: "▦", accent: "#ffb289"},
-    {label: "Assistant", action: "craka:assistant", glyph: "◇", accent: "#cfbaff"},
+    {label: "CRM", action: "craka:crm", glyph: "◇", accent: "#cfbaff"},
     {label: str.packs, action: "craka:packs", glyph: "⊞", accent: "#a8c5ff"},
     {label: str.theme, action: "craka:aura", glyph: "◉", accent: "#a8f0d8"}
   ]

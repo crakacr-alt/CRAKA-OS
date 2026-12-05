@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">تثبيت النموذج المقترح</string>
+    <string name="craka_core_import">استيراد</string>
+    <string name="craka_core_download_size">حجم التنزيل: %1$s</string>
+    <string name="craka_core_search">بحث</string>
+    <string name="craka_core_experimental">تجريبي</string>
+    <string name="craka_core_use">استخدام</string>
+    <string name="craka_core_test">اختبار</string>
+    <string name="craka_core_remove">إزالة</string>
+    <string name="craka_core_download">تنزيل</string>
+    <string name="craka_core_pc">نموذج على الحاسوب</string>
+    <string name="craka_core_discover">البحث عن النماذج</string>
+    <string name="craka_core_models_count">عدد النماذج: %1$d</string>
+    <string name="craka_core_use_memory">استخدام الملاحظات في المحادثة على الجهاز</string>
+    <string name="craka_core_export">تصدير</string>
+    <string name="craka_core_note_title">عنوان الملاحظة</string>
+    <string name="craka_core_note_body">نص الملاحظة</string>
+    <string name="craka_core_edit">تعديل</string>
+    <string name="craka_core_notes">ملاحظات الذكاء الاصطناعي</string>
+</resources>

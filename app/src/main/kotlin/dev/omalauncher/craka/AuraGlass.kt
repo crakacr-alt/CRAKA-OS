@@ -33,8 +33,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -180,6 +180,7 @@ internal fun AuraSurface(
     var center by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     val canTouch = interactive && appearance.enabled && !appearance.reducedMotion
     val touch = if (canTouch) Modifier.pointerInput(power) {

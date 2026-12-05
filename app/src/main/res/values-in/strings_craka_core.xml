@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">Instal model yang disarankan</string>
+    <string name="craka_core_import">Impor</string>
+    <string name="craka_core_download_size">Ukuran unduhan: %1$s</string>
+    <string name="craka_core_search">Cari</string>
+    <string name="craka_core_experimental">Eksperimental</string>
+    <string name="craka_core_use">Gunakan</string>
+    <string name="craka_core_test">Uji</string>
+    <string name="craka_core_remove">Hapus</string>
+    <string name="craka_core_download">Unduh</string>
+    <string name="craka_core_pc">Model di PC</string>
+    <string name="craka_core_discover">Cari model</string>
+    <string name="craka_core_models_count">Model ditemukan: %1$d</string>
+    <string name="craka_core_use_memory">Gunakan catatan dalam obrolan di perangkat</string>
+    <string name="craka_core_export">Ekspor</string>
+    <string name="craka_core_note_title">Judul catatan</string>
+    <string name="craka_core_note_body">Isi catatan</string>
+    <string name="craka_core_edit">Edit</string>
+    <string name="craka_core_notes">Catatan AI</string>
+</resources>

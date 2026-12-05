@@ -1,16 +1,6 @@
 package dev.omalauncher
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.core.content.FileProvider
-import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.Proxy
-import java.net.URI
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
@@ -32,10 +22,9 @@ class LauncherUpdates(
 ) {
     private val fromFdroid = installerOf(context) in FDROID_CLIENTS
     private val scope = MainScope()
-    private var nextCheckAt = 0L
+    private var checkedAt = 0L
 
     private var page: String? = null
-    private var checkedRelease: Pair<String, File>? = null
 
     var available by mutableStateOf(false)
         private set
@@ -52,8 +41,7 @@ class LauncherUpdates(
     fun check(force: Boolean = false) {
         val community = BuildConfig.APPLICATION_ID == "io.craka.os.community"
         if ((!community && BuildConfig.APPLICATION_ID != "dev.omalauncher") || fromFdroid || checking) return
-        if (!force && android.os.SystemClock.elapsedRealtime() < nextCheckAt) return
-        nextCheckAt = android.os.SystemClock.elapsedRealtime() + CHECK_EVERY
+        if (!force && System.currentTimeMillis() - checkedAt < CHECK_EVERY) return
         checking = true
         failed = false
         scope.launch {
@@ -64,6 +52,7 @@ class LauncherUpdates(
                 page = newer?.second
                 version = newer?.first
                 available = newer != null
+                checkedAt = System.currentTimeMillis()
             } catch (e: Exception) {
                 failed = true
                 Log.w(TAG, "checking GitHub for a release failed", e)
@@ -75,99 +64,8 @@ class LauncherUpdates(
 
     @Suppress("UNUSED_PARAMETER")
     fun start(launcher: ActivityResultLauncher<IntentSenderRequest>) {
-        val release = page ?: return
-        val target = version ?: return
-        if (checking) return
-        if (BuildConfig.APPLICATION_ID != "io.craka.os.community") {
-            context.openUrl(release)
-            return
-        }
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.fromParts("package", context.packageName, null))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.onFailure { failed = true }
-            return
-        }
-        checking = true
-        failed = false
-        scope.launch {
-            try {
-                val file = withContext(Dispatchers.IO) {
-                    checkedRelease?.takeIf { (v, path) -> v == target && path.isFile }?.second ?: download(target)
-                }
-                val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
-                context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
-            } catch (e: Exception) {
-                failed = true
-                Log.w(TAG, "preparing verified GitHub update failed", e)
-            } finally {
-                checking = false
-            }
-        }
-    }
-
-    private fun download(version: String): File {
-        val folder = File(context.cacheDir, "launcher-update").apply { mkdirs() }
-        val part = File(folder, "craka-pending.apk")
-        val result = File(folder, "craka-update.apk")
-        val asset = "https://github.com/crakacr-alt/CRAKA-OS/releases/download/v$version-community/CRAKA-OS-Community-$version-arm64.apk"
-        var address = URI(asset)
-        try {
-            repeat(6) {
-                val host = address.host.orEmpty()
-                require(address.scheme == "https" && address.userInfo == null &&
-                    (host == "github.com" || host.endsWith(".githubusercontent.com")))
-                val connection = address.toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
-                connection.instanceFollowRedirects = false
-                connection.connectTimeout = 10000
-                connection.readTimeout = 30000
-                try {
-                    when (val status = connection.responseCode) {
-                        in 300..399 -> address = address.resolve(requireNotNull(connection.getHeaderField("Location")))
-                        200 -> {
-                            connection.inputStream.use { input -> part.outputStream().use { output ->
-                                val buffer = ByteArray(64 * 1024)
-                                var total = 0L
-                                while (true) {
-                                    val size = input.read(buffer)
-                                    if (size < 0) break
-                                    total += size
-                                    check(total <= 256L * 1024 * 1024)
-                                    output.write(buffer, 0, size)
-                                }
-                                if (connection.contentLengthLong >= 0) check(total == connection.contentLengthLong)
-                            } }
-                            verifyApk(part)
-                            java.nio.file.Files.move(part.toPath(), result.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-                            checkedRelease = version to result
-                            return result
-                        }
-                        else -> throw IOException("GitHub asset returned HTTP $status")
-                    }
-                } finally {
-                    connection.disconnect()
-                }
-            }
-            throw IOException("Too many GitHub redirects")
-        } finally {
-            part.delete()
-        }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun verifyApk(file: File) {
-        val flags = PackageManager.GET_SIGNING_CERTIFICATES
-        val packageManager = context.packageManager
-        val candidate = requireNotNull(packageManager.getPackageArchiveInfo(file.path, flags))
-        val installed = packageManager.getPackageInfo(context.packageName, flags)
-        val candidateSigners = requireNotNull(candidate.signingInfo).apkContentsSigners
-        val installedSigners = requireNotNull(installed.signingInfo).apkContentsSigners
-        check(candidate.packageName == installed.packageName && candidate.longVersionCode > installed.longVersionCode &&
-            candidateSigners.isNotEmpty() && candidateSigners.toSet() == installedSigners.toSet()) {
-            "Unexpected package name, version or APK signing certificate"
-        }
+        val page = page ?: return
+        if (!context.openUrl(page)) Log.w(TAG, "no app opens $page")
     }
 
     @Suppress("UNUSED_PARAMETER")

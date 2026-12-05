@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">Установить рекомендуемую модель</string>
+    <string name="craka_core_import">Импортировать</string>
+    <string name="craka_core_download_size">Размер загрузки: %1$s</string>
+    <string name="craka_core_search">Поиск</string>
+    <string name="craka_core_experimental">Экспериментальная</string>
+    <string name="craka_core_use">Выбрать</string>
+    <string name="craka_core_test">Проверить</string>
+    <string name="craka_core_remove">Удалить</string>
+    <string name="craka_core_download">Скачать</string>
+    <string name="craka_core_pc">Модель на ПК</string>
+    <string name="craka_core_discover">Найти модели</string>
+    <string name="craka_core_models_count">Найдено моделей: %1$d</string>
+    <string name="craka_core_use_memory">Использовать заметки в чате на устройстве</string>
+    <string name="craka_core_export">Экспортировать</string>
+    <string name="craka_core_note_title">Заголовок заметки</string>
+    <string name="craka_core_note_body">Текст заметки</string>
+    <string name="craka_core_edit">Изменить</string>
+    <string name="craka_core_notes">Заметки ИИ</string>
+</resources>

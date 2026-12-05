@@ -49,8 +49,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -70,6 +70,7 @@ private val DockInk = Color(0xFFE0EEFA)
 @Composable
 internal fun rememberBorealisMotion(enabled: Boolean): FloatState {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     val phase = remember { mutableFloatStateOf(0f) }
     var resumed by remember { mutableStateOf(false) }

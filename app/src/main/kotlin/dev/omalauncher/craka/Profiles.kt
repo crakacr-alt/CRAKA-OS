@@ -1,6 +1,8 @@
 package dev.omalauncher.craka
 
 import android.content.Context
+import android.net.Uri
+import dev.omalauncher.BuildConfig
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
@@ -152,7 +154,12 @@ internal class ProfileStore private constructor(context: Context) {
     }
 
     private fun load(): List<ServerProfile> {
-        val raw = prefs.getString("profiles", null) ?: return emptyList()
+        val raw = prefs.getString("profiles", null) ?: return listOf(
+            BuildConfig.CRAKA_SITE_PROFILE_ID to BuildConfig.CRAKA_SITE_URL,
+            BuildConfig.CRAKA_CRM_PROFILE_ID to BuildConfig.CRAKA_CRM_URL,
+        ).mapNotNull { (id, url) ->
+            Uri.parse(url).host?.takeIf { id.isNotBlank() }?.let { ServerProfile(id = id, label = it) }
+        }
         return runCatching {
             val json = JSONArray(raw)
             (0 until json.length()).map { ServerProfile.fromJson(json.getJSONObject(it)) }

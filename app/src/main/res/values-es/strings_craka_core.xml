@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">Instalar modelo recomendado</string>
+    <string name="craka_core_import">Importar</string>
+    <string name="craka_core_download_size">Tamaño de descarga: %1$s</string>
+    <string name="craka_core_search">Buscar</string>
+    <string name="craka_core_experimental">Experimental</string>
+    <string name="craka_core_use">Usar</string>
+    <string name="craka_core_test">Probar</string>
+    <string name="craka_core_remove">Eliminar</string>
+    <string name="craka_core_download">Descargar</string>
+    <string name="craka_core_pc">Modelo en un PC</string>
+    <string name="craka_core_discover">Buscar modelos</string>
+    <string name="craka_core_models_count">Modelos encontrados: %1$d</string>
+    <string name="craka_core_use_memory">Usar notas en el chat del dispositivo</string>
+    <string name="craka_core_export">Exportar</string>
+    <string name="craka_core_note_title">Título de la nota</string>
+    <string name="craka_core_note_body">Texto de la nota</string>
+    <string name="craka_core_edit">Editar</string>
+    <string name="craka_core_notes">Notas de IA</string>
+</resources>

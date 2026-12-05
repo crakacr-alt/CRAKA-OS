@@ -30,12 +30,12 @@ internal fun CommunityUpdateCard(runtime: Runtime) {
         }
         when {
             updates.checking -> CrakaText(stringResource(R.string.craka_wait), color = Muted)
+            updates.failed -> CrakaText(stringResource(R.string.craka_auto_update_error), color = Pink)
             updates.available && version != null -> {
                 CrakaText(stringResource(R.string.craka_auto_new_update, BuildConfig.VERSION_NAME, version), color = Muted)
-                Action(stringResource(R.string.assistant_install_update), Modifier.fillMaxWidth(), highlight = true) { updates.start(launcher) }
+                Action(stringResource(R.string.craka_auto_open_release), Modifier.fillMaxWidth(), highlight = true) { updates.start(launcher) }
             }
             requested -> CrakaText(stringResource(R.string.craka_auto_update_current), color = Muted)
         }
-        if (updates.failed) CrakaText(stringResource(R.string.craka_auto_update_error), color = Pink)
     }
 }

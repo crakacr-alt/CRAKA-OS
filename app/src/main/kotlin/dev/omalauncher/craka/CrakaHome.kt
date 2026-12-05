@@ -23,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.omalauncher.R
+import dev.omalauncher.BuildConfig
 import dev.omalauncher.Runtime
 import dev.omalauncher.linux.LinuxState
 import dev.omalauncher.ui.home.AppHit
@@ -40,6 +41,7 @@ import dev.omalauncher.ui.home.allApps
 import dev.omalauncher.ui.home.icons
 import dev.omalauncher.ui.home.open
 import dev.omalauncher.ui.settings.SettingsPage
+import dev.omalauncher.ui.settings.rememberLinuxInstall
 
 @Composable
 internal fun CrakaHome(
@@ -57,7 +59,17 @@ internal fun CrakaHome(
     val activeId by store.active.collectAsState()
     val selected = profiles.firstOrNull { it.id == activeId } ?: profiles.firstOrNull()
     val linux by runtime.bootstrap.state.collectAsState()
-    val installWorkspace = { CrakaActivity.open(context, CrakaActivity.SETUP) }
+    val install = rememberLinuxInstall(runtime)
+    val installWorkspace = {
+        val memory = android.app.ActivityManager.MemoryInfo()
+        context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(memory)
+        val available = android.os.StatFs(context.filesDir.path).availableBytes
+        if (available < 7L * 1024 * 1024 * 1024 || memory.totalMem < 3500L * 1024 * 1024) {
+            android.widget.Toast.makeText(context, R.string.craka_min_ram, android.widget.Toast.LENGTH_LONG).show()
+        } else {
+            install(listOf("opencode"))
+        }
+    }
     val installMissing = linux == LinuxState.NotInstalled
     var drawer by rememberSaveable { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf("android") }
@@ -134,7 +146,7 @@ private fun Identity(appearance: AuraAppearance, backdrop: android.graphics.Bitm
         if (appearance.enabled) AuraSurface(appearance, backdrop, Modifier.matchParentSize(), shade = .28f)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             CrakaText(stringResource(R.string.app_name), size = 31, bold = true)
-            CrakaText(stringResource(R.string.craka_edition_community), color = Blue, size = 13)
+            CrakaText(stringResource(if (BuildConfig.CRAKA_PERSONAL) R.string.craka_edition else R.string.craka_edition_community), color = Blue, size = 13)
         }
     }
 }
@@ -154,9 +166,8 @@ private fun SetupStrip(linux: LinuxState, installMissing: Boolean, install: () -
             if (installMissing) {
                 runtime.finishWelcome()
                 install()
-            } else {
-                install()
             }
+            runtime.openSettings(SettingsPage.Linux)
         }
     }
 }
@@ -192,9 +203,9 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.craka_ai), color = Violet, size = 16, bold = true)
             CrakaText(stringResource(R.string.craka_ai_local), color = Muted, size = 12, maxLines = 1)
         }
-        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(android.content.Intent(context, AssistantActivity::class.java)) }) {
-            CrakaText(stringResource(R.string.assistant_title), color = Pink, size = 16, bold = true)
-            CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
+        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { open(CrakaActivity.CRM) }) {
+            CrakaText(businessLabel(context), color = Pink, size = 16, bold = true)
+            CrakaText(stringResource(R.string.craka_bookings), color = Muted, size = 12, maxLines = 1)
         }
     }
     SurfaceCard(Modifier.fillMaxWidth(), Color(0xFF101A22), { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }) {

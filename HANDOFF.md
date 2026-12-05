@@ -1,4 +1,6 @@
-# CRAKA OS / OmaLauncher — передача разработки
+# CRAKA OS / OmaLauncher — Personal handoff
+
+Эта ветка содержит Personal. Скопируйте `craka-personal.properties.example` в игнорируемый `craka-personal.properties` перед сборкой, иначе получится Community application ID.
 
 Срез: 5 декабря 2026. GitHub — единый источник актуальных публичных исходников: https://github.com/crakacr-alt/CRAKA-OS.
 

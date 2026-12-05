@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_core_install">نصب مدل پیشنهادی</string>
+    <string name="craka_core_import">درون‌ریزی</string>
+    <string name="craka_core_download_size">اندازهٔ دانلود: %1$s</string>
+    <string name="craka_core_search">جستجو</string>
+    <string name="craka_core_experimental">آزمایشی</string>
+    <string name="craka_core_use">استفاده</string>
+    <string name="craka_core_test">آزمایش</string>
+    <string name="craka_core_remove">حذف</string>
+    <string name="craka_core_download">دانلود</string>
+    <string name="craka_core_pc">مدل روی رایانه</string>
+    <string name="craka_core_discover">یافتن مدل‌ها</string>
+    <string name="craka_core_models_count">تعداد مدل‌ها: %1$d</string>
+    <string name="craka_core_use_memory">استفاده از یادداشت‌ها در گفت‌وگوی روی دستگاه</string>
+    <string name="craka_core_export">برون‌ریزی</string>
+    <string name="craka_core_note_title">عنوان یادداشت</string>
+    <string name="craka_core_note_body">متن یادداشت</string>
+    <string name="craka_core_edit">ویرایش</string>
+    <string name="craka_core_notes">یادداشت‌های هوش مصنوعی</string>
+</resources>

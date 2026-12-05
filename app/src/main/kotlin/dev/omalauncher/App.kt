@@ -13,6 +13,9 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (getProcessName().endsWith(":crm")) {
+            android.webkit.WebView.setDataDirectorySuffix("craka-crm")
+        }
         MeshKernels.kernel = NativeMeshKernel
     }
 

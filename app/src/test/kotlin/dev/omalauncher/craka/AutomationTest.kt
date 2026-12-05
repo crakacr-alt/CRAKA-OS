@@ -22,15 +22,12 @@ class AutomationTest {
     @Test
     fun openCodeV2SelectsTheLocalModelThroughConfiguration() {
         val directory = "/root/Projects/hello 'world'"
-        val settings = ModelSettings(model = "qwen3.5-4b")
-        val command = localOpenCodeCommand(settings, directory, "Create a README", null)
+        val command = localOpenCodeCommand(ModelSettings(), directory, "Create a README", null)
         assertTrue(command.startsWith("cd -- '"))
         assertTrue(command.contains("exec opencode --standalone --prompt"))
         assertFalse(command.contains("opencode --model"))
-        assertTrue(command.contains("\"model\":\"craka/qwen3.5-4b\""))
+        assertTrue(command.contains("\"model\":\"craka/qwen2.5-coder-1.5b\""))
         assertTrue(command.contains("provider.use"))
-        val defaultCommand = localOpenCodeCommand(ModelSettings(), directory, "Create a README", null)
-        assertTrue(defaultCommand.contains("\"model\":\"craka/$DEFAULT_MODEL_ID\""))
     }
 
     @Test

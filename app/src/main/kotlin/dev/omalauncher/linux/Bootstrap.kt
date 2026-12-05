@@ -7,8 +7,6 @@ import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.StringRes
 import dev.omalauncher.R
-import dev.omalauncher.craka.CORE_ENGINE_DIR
-import dev.omalauncher.craka.CORE_MODEL_HOME
 import dev.omalauncher.system.CountingInputStream
 import dev.omalauncher.storage.LauncherData
 import dev.omalauncher.widgets.lang.hex
@@ -27,9 +25,6 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
-import java.nio.file.Files
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -39,8 +34,6 @@ import kotlin.concurrent.thread
 private const val TAG = "bootstrap"
 private const val ROOTFS_URL = "http://os.archlinuxarm.org/os/ArchLinuxARM-aarch64-latest.tar.gz"
 private const val TARBALL = "ArchLinuxARM-aarch64-latest.tar.gz"
-private const val ROOTFS_STEP = "rootfs"
-private const val ROOTFS_EXTRACTED = ".craka-rootfs-extracted"
 
 private const val NETWORK_TRIES = 3
 
@@ -144,10 +137,8 @@ class Bootstrap(
 
     private val log = OutputTail(200)
     private val journal = StepJournal(File(proot.filesDir, "rootfs-steps.json"))
-    private val rootfsStaging = File(proot.filesDir, "arch-bootstrap-staging")
 
     private val choiceFile get() = File(proot.filesDir, "setup-agents")
-    private val crakaModelDir get() = File(proot.home, CORE_MODEL_HOME)
 
     val chosenAgents: List<Agent>
         get() = runCatching { choiceFile.readLines() }.getOrDefault(emptyList()).mapNotNull { bin -> AGENTS.find { it.bin == bin } }
@@ -162,7 +153,7 @@ class Bootstrap(
 
     private val steps =
         listOf(
-            Step(ROOTFS_STEP, Stage.Download, R.string.linux_step_download, network = true) { installRootfs() },
+            Step("rootfs", Stage.Download, R.string.linux_step_download, network = true) { installRootfs() },
             Step("etc-2", Stage.Configure, R.string.linux_step_configure, network = false) { configure() },
             Step("forks-1", Stage.Configure, R.string.linux_step_forks, network = false, isDone = { journal.setupComplete }) {
                 checkForks()
@@ -188,32 +179,12 @@ class Bootstrap(
             },
             Step("keymap-1", Stage.Packages, R.string.linux_step_keymap, network = false, isDone = { proot.keymap.exists() }) { compileKeymap() },
             Step("cliamp-$CLIAMP_VERSION", Stage.Packages, R.string.linux_step_cliamp, network = true) { installCliamp() },
-            Step("craka-model-2", Stage.Agents, R.string.craka_ai_install, network = true, optional = true,
-                isDone = {
-                    val models = crakaModelDir
-                    File(models, "$CORE_ENGINE_DIR/llama-server").canExecute() &&
-                        (File(models, "model-1.ready").isFile || File(models, "qwen3.5-0.8b.gguf").length() == 563036064L)
-                },
+            Step("craka-engine-2", Stage.Agents, R.string.craka_ai_install, network = true, optional = true,
+                isDone = { dev.omalauncher.craka.coreEngineReady(proot) },
             ) {
-                guest(crakaInstallerCommand())
+                dev.omalauncher.craka.installCoreEngine(context, proot)
             },
         )
-
-    private fun crakaInstallerCommand(engineOnly: Boolean = false): String {
-        val path = File(crakaModelDir, "install-local-model.sh")
-        context.assets.open("craka/install-local-model.sh").use { input ->
-            writeAtomically(path, input.readBytes())
-        }
-        return "bash /root/$CORE_MODEL_HOME/${path.name}" + if (engineOnly) " --engine-only" else ""
-    }
-
-    internal suspend fun ensureCrakaEngine() = withContext(Dispatchers.IO) {
-        pacman.lock.withLock {
-            check(isInstalled && !proot.stopped) { text(R.string.craka_ai_install) }
-            val (ok, tail) = proot.runJob(crakaInstallerCommand(engineOnly = true))
-            check(ok) { tail.toList().lastOrNull() ?: text(R.string.craka_ai_install) }
-        }
-    }
 
     private fun Step.done() = isDone?.invoke() ?: (id in journal)
 
@@ -254,8 +225,8 @@ class Bootstrap(
         }
 
     private fun recoverExistingGuest() {
-        if (journal.setupComplete || ROOTFS_STEP in journal || rootfsExtracted(proot.rootfs) || !hasInstalledArch(proot.rootfs)) return
-        for (step in listOf(ROOTFS_STEP, "etc-2", "forks-1", "machine-id-1", "keyring-1", "no-kernel-1", "packages-2")) {
+        if (journal.setupComplete || "rootfs" in journal || !hasInstalledArch(proot.rootfs)) return
+        for (step in listOf("rootfs", "etc-2", "forks-1", "machine-id-1", "keyring-1", "no-kernel-1", "packages-2")) {
             journal.mark(step)
         }
         journal.completeSetup()
@@ -308,11 +279,6 @@ class Bootstrap(
                 } catch (e: Exception) {
                     Log.e(TAG, "rootfs not fully deleted", e)
                 }
-                try {
-                    LauncherData.deleteTree(rootfsStaging)
-                } catch (e: Exception) {
-                    Log.e(TAG, "rootfs staging not fully deleted", e)
-                }
                 journal.reset()
                 provisioner.forgetAll()
                 choiceFile.delete()
@@ -340,8 +306,6 @@ class Bootstrap(
         installAgents()
         checkCancelled()
         journal.completeSetup()
-        File(proot.rootfs, ROOTFS_EXTRACTED).delete()
-        File(context.cacheDir, TARBALL).delete()
     }
 
     private suspend fun update() {
@@ -370,24 +334,20 @@ class Bootstrap(
 
     private suspend fun runSteps() =
         withContext(Dispatchers.IO) {
-            var attempted = false
-            for (step in backlog) {
+            val todo = backlog.filterNot { it.done() }
+            if (todo.isEmpty()) return@withContext
+            for (step in todo) {
+                _updates.value = JobState.Working(step.label, emptyList())
                 try {
-                    pacman.lock.withLock {
-                        if (!journal.setupComplete || _state.value == LinuxState.Removing) return@withContext
-                        if (step.done()) return@withLock
-                        attempted = true
-                        _updates.value = JobState.Working(step.label, emptyList())
-                        step.attempt()
-                        journal.mark(step.id)
-                    }
+                    pacman.lock.withLock { step.attempt() }
+                    journal.mark(step.id)
                 } catch (e: Throwable) {
                     Log.w(TAG, "update step ${step.id} failed", e)
                     _updates.value = JobState.Failed(log.toList().takeLast(12) + (e.message ?: e.toString()))
                     return@withContext
                 }
             }
-            if (attempted) _updates.value = JobState.Idle
+            _updates.value = JobState.Idle
         }
 
     private suspend fun installAgents() {
@@ -419,13 +379,7 @@ class Bootstrap(
 
     private fun installRootfs() {
         check(!journal.setupComplete) { "refusing to replace a set-up system" }
-        if (rootfsExtracted(proot.rootfs)) return
-        if (!canPromoteRootfs(proot.rootfs)) throw NoRetry(text(R.string.craka_arch_preserved))
-        if (rootfsExtracted(rootfsStaging)) {
-            promoteRootfs()
-            return
-        }
-        LauncherData.deleteTree(rootfsStaging)
+        check(!hasExistingGuestData(proot.rootfs)) { context.getString(R.string.craka_arch_preserved) }
         val tarball =
             try {
                 obtainTarball()
@@ -433,32 +387,16 @@ class Bootstrap(
                 throw if (e.outOfSpace()) outOfSpace(e) else e
             }
         try {
-            requireSpace(SYSTEM_SPACE)
-            Files.createDirectory(rootfsStaging.toPath())
-            extract(tarball, rootfsStaging)
-            check(File(rootfsStaging, "usr/bin/bash").isFile && File(rootfsStaging, "usr/bin/pacman").isFile) {
-                text(R.string.linux_error_cut_short)
-            }
-            journal.reset()
-            provisioner.forgetAll()
-            check(File(rootfsStaging, ROOTFS_EXTRACTED).createNewFile())
+            extract(tarball)
         } catch (e: Exception) {
-            runCatching { LauncherData.deleteTree(rootfsStaging) }
-                .onFailure { Log.w(TAG, "rootfs staging not fully deleted", it) }
             if (e is NoRetry || e is CancellationException || e.outOfSpace()) {
+                runCatching { LauncherData.deleteTree(proot.rootfs) }
                 throw if (e is NoRetry || e is CancellationException) e else outOfSpace(e)
             }
             if (tarball.parentFile == context.cacheDir) tarball.delete()
             throw e
         }
-        promoteRootfs()
         tarball.delete()
-    }
-
-    private fun promoteRootfs() {
-        checkCancelled()
-        if (!canPromoteRootfs(proot.rootfs)) throw NoRetry(text(R.string.craka_arch_preserved))
-        Files.move(rootfsStaging.toPath(), proot.rootfs.toPath(), ATOMIC_MOVE)
     }
 
     private fun requireSpace(bytes: Long) {
@@ -536,12 +474,17 @@ class Bootstrap(
         check(total <= 0 || partial.length() == total) { text(R.string.linux_error_cut_short) }
     }
 
-    private fun extract(tarball: File, root: File) {
+    private fun extract(tarball: File) {
         report(Stage.Extract, text(R.string.linux_step_extract_start), 0f)
+        val root = proot.rootfs
+        LauncherData.deleteTree(root)
+        requireSpace(SYSTEM_SPACE)
+        root.mkdirs()
+        journal.reset()
+        provisioner.forgetAll()
         val total = tarball.length()
         val counter = CountingInputStream(tarball.inputStream())
-        val gzip = GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)
-        TarArchiveInputStream(gzip).use { tar ->
+        TarArchiveInputStream(GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)).use { tar ->
             var count = 0
             while (true) {
                 checkCancelled()
@@ -569,8 +512,6 @@ class Bootstrap(
                     report(Stage.Extract, context.resources.getQuantityString(R.plurals.linux_step_extracted, count, count), counter.count.toFloat() / total)
                 }
             }
-            val buffer = ByteArray(1 shl 16)
-            while (gzip.read(buffer) != -1) checkCancelled()
         }
     }
 
@@ -685,11 +626,3 @@ class Bootstrap(
         check(code == 0) { text(R.string.linux_error_command, script.take(60), code) }
     }
 }
-
-internal fun canPromoteRootfs(root: File): Boolean =
-    Files.notExists(root.toPath(), NOFOLLOW_LINKS) ||
-        (Files.isDirectory(root.toPath(), NOFOLLOW_LINKS) && root.list()?.isEmpty() == true)
-
-internal fun rootfsExtracted(root: File): Boolean =
-    Files.isDirectory(root.toPath(), NOFOLLOW_LINKS) &&
-        Files.isRegularFile(File(root, ROOTFS_EXTRACTED).toPath(), NOFOLLOW_LINKS)

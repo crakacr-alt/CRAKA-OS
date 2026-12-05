@@ -63,18 +63,18 @@ internal fun CoreMemoryPanel(store: CoreStore) {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Action(stringResource(R.string.assistant_memory_use), highlight = rememberNotes) {
+        Action(stringResource(R.string.craka_core_use_memory), highlight = rememberNotes) {
             rememberNotes = !rememberNotes
             prefs.edit().putBoolean("use_notes", rememberNotes).apply()
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(stringResource(R.string.assistant_memory_export), Modifier.weight(1f)) { export.launch("craka-ai-memory.json") }
-            Action(stringResource(R.string.assistant_memory_import), Modifier.weight(1f)) { import.launch(arrayOf("application/json", "text/plain")) }
+            Action(stringResource(R.string.craka_core_export), Modifier.weight(1f)) { export.launch("craka-ai-memory.json") }
+            Action(stringResource(R.string.craka_core_import), Modifier.weight(1f)) { import.launch(arrayOf("application/json", "text/plain")) }
         }
-        Field(query, { query = it.take(180) }, stringResource(R.string.assistant_memory_search))
+        Field(query, { query = it.take(180) }, stringResource(R.string.craka_core_search))
         SurfaceCard(Modifier.fillMaxWidth(), color = ConsoleSurface) {
-            Field(title, { title = it.take(96) }, stringResource(R.string.assistant_memory_title))
-            Field(body, { body = it.take(8000) }, stringResource(R.string.assistant_memory_body), lines = 3)
+            Field(title, { title = it.take(96) }, stringResource(R.string.craka_core_note_title))
+            Field(body, { body = it.take(8000) }, stringResource(R.string.craka_core_note_body), lines = 3)
             Action(stringResource(R.string.craka_save), highlight = true, enabled = title.isNotBlank() && body.isNotBlank()) {
                 val name = title
                 val text = body
@@ -89,10 +89,10 @@ internal fun CoreMemoryPanel(store: CoreStore) {
                 CrakaText(note.title, bold = true, color = Mint)
                 CrakaText(note.body, maxLines = if (edit == note.id) 8 else 4)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Action(stringResource(R.string.assistant_memory_edit)) {
+                    Action(stringResource(R.string.craka_core_edit)) {
                         edit = note.id; title = note.title; body = note.body
                     }
-                    Action(stringResource(R.string.assistant_memory_remove), highlight = pendingDelete == note.id) {
+                    Action(stringResource(R.string.craka_core_remove), highlight = pendingDelete == note.id) {
                         if (pendingDelete == note.id) {
                             pendingDelete = null
                             io { store.deleteNote(note.id) }
