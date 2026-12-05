@@ -67,7 +67,7 @@ internal fun CoreCouncilDialog(runtime: Runtime, settings: ModelSettings, initia
                     if (settings.onPhone && memoryTerms(task).isNotEmpty() &&
                         context.getSharedPreferences("craka-core", android.content.Context.MODE_PRIVATE)
                             .getBoolean("use_notes", false)) {
-                        CoreStore(context).use { it.notes(task).take(4) }
+                        CoreStore(context).use { it.referenceNotes(task) }
                     } else emptyList()
                 }
                 result = CoreOrchestrator().run(
