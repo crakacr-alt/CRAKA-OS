@@ -13,6 +13,10 @@ Linux controls must look like terminal commands/widgets: compact, utilitarian, c
 ## Acceptance still needed
 Review portrait and landscape on Galaxy S24 Ultra, text scaling, keyboard/IME, contrast, talkback, scroll versus horizontal swipes, and empty-page navigation. Ensure command rows remain legible and controls do not shrink below touch target. No screenshot/evidence of final restyle on device exists yet.
 
+## Shared tools and settings
+
+The handoff's Omalauncher reference sets the geometry for CRAKA panels. Shared assistant, setup, AURA and engineering screens use flat surfaces, thin outlines, panel corners up to 6 dp and controls with 4 dp corners. Align actions to the leading edge and keep a 48 dp touch target. Use monospace for commands and system values. Keep saved data, labels and action handlers through the visual changes.
+
 ## Live scenes and AURA optics
 
 Borealis uses slow northern lights, a gentle glow over the lake, soft reflections, drifting mist and wind. Winter scenes may add fine snow and sparse particles at different depths. Keep the sky and foreground quiet around text, widgets and terminal controls.
