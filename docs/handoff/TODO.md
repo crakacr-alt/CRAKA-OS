@@ -1,9 +1,9 @@
 # Remaining work (priority order)
 
-## P0 — safe handoff / repeatability
-- Verify GitHub `develop` and `develop-personal` refs; ensure CI runs and inspect both job results.
-- Finish Personal targeted tests; record exact total/result. Fix genuine failures; never weaken baseline or conceal a failure.
-- Run gitleaks on staged trees and all outgoing reachable history; review findings and sensitive business docs manually.
+## P0 — finish remote validation
+- Publication completed: remote refs verified, both edition snapshots and full specification/status documents pushed. See PUBLICATION.md.
+- Personal focused tests completed: 20 passed; Community 15 passed. Secret scans completed with no findings; privacy substitutions applied.
+- Inspect both running CI job results and fix actual failures before calling CI green or publishing stable APKs.
 - Keep stable `main` untouched. Use PRs for subsequent changes.
 
 ## P1 — user-facing reliability
