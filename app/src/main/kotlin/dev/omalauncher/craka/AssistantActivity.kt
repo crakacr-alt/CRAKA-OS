@@ -365,8 +365,7 @@ class AssistantActivity : ComponentActivity() {
         fun submit(input: String = prompt, fromDialogue: Boolean = dialogue) {
             val text = input.trim().take(MAX_AGENT_TASK)
             if (text.isEmpty() || generation != null) return
-            if (fromDialogue && normalizeAssistantText(text).trimEnd('.', '!', '?', '…') in
-                setOf("стоп", "остановись", "хватит", "stop", "stop listening")) {
+            if (fromDialogue && isAssistantDialogueStop(text)) {
                 endDialogue()
                 prompt = ""
                 return
@@ -431,7 +430,7 @@ class AssistantActivity : ComponentActivity() {
                 generation = scope.launch {
                     try {
                         val selected = readModelSettings(this@AssistantActivity)
-                        val settings = if (fromDialogue && !selected.onPhone) ModelSettings() else selected
+                        val settings = if (fromDialogue) assistantDialogueModel(selected) else selected
                         val notes = withContext(Dispatchers.IO) {
                             if (assistantMayUseNotes(settings.onPhone, getSharedPreferences("craka-core", MODE_PRIVATE).getBoolean("use_notes", false))) {
                                 CoreStore(this@AssistantActivity).use { it.referenceNotes(text).take(3) }
@@ -624,11 +623,18 @@ class AssistantActivity : ComponentActivity() {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Action(stringResource(if (hasMicrophoneSession) R.string.assistant_stop else R.string.assistant_dictate), Modifier.weight(1f), enabled = microphoneAvailable) {
+                val speechPending = speaking || pendingSpeech != null
+                val microphoneAction = when {
+                    hasMicrophoneSession -> R.string.assistant_stop
+                    dialogue && speechPending -> R.string.assistant_voice_mute
+                    else -> R.string.assistant_dictate
+                }
+                Action(stringResource(microphoneAction), Modifier.weight(1f),
+                    enabled = microphoneAvailable && (!dialogue || hasMicrophoneSession || speechPending)) {
                     if (hasMicrophoneSession && dialogue) endDialogue()
                     else if (hasMicrophoneSession) stopListening()
                     else if (dialogue) {
-                        if (speaking || pendingSpeech != null) stopSpeech()
+                        if (speechPending) stopSpeech()
                     }
                     else if (microphoneGranted) listen(language) { prompt = it }
                     else microphone.launch(Manifest.permission.RECORD_AUDIO)

@@ -21,3 +21,10 @@ internal fun assistantVoiceLanguage(text: String, fallback: String): String {
         else -> fallback
     }
 }
+
+internal fun isAssistantDialogueStop(text: String): Boolean =
+    normalizeAssistantText(text).trimEnd('.', '!', '?', '…') in
+        setOf("стоп", "остановись", "хватит", "stop", "stop listening")
+
+internal fun assistantDialogueModel(selected: ModelSettings): ModelSettings =
+    if (selected.onPhone) selected else ModelSettings()

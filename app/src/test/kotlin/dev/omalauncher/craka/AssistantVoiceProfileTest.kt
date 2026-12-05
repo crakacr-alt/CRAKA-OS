@@ -22,4 +22,18 @@ class AssistantVoiceProfileTest {
         assertFalse(SupertonicModel.supportsNativeAbi("x86_64"))
         assertFalse(SupertonicModel.supportsNativeAbi(null))
     }
+
+    @Test fun dialogueStopDoesNotMatchOrdinaryRequestsMentioningStop() {
+        assertTrue(isAssistantDialogueStop(" Стоп! "))
+        assertTrue(isAssistantDialogueStop("Stop listening."))
+        assertFalse(isAssistantDialogueStop("How do I stop a service?"))
+    }
+
+    @Test fun automaticDialogueKeepsTheSelectedOnDeviceModelAndRejectsLanRouting() {
+        val local = ModelSettings(model = "qwen3.5-4b")
+        val remote = ModelSettings(endpoint = "http://192.0.2.1:8080/v1", model = "remote")
+        assertEquals(local, assistantDialogueModel(local))
+        assertEquals(ModelSettings(), assistantDialogueModel(remote))
+        assertTrue(assistantDialogueModel(remote).onPhone)
+    }
 }
