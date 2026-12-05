@@ -30,8 +30,14 @@ internal class CoreStore(context: Context) : SQLiteOpenHelper(context.applicatio
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     fun notes(query: String = ""): List<CoreNote> {
-        val expression = memoryTerms(query).joinToString(" OR ") { "\"${it.replace("\"", "")}\"" }
-        return searchableNotes(expression.takeIf(String::isNotBlank))
+        if (query.isBlank()) return searchableNotes(null)
+        val expression = memoryMatchExpression(query) ?: return emptyList()
+        return searchableNotes(expression)
+    }
+
+    fun referenceNotes(query: String): List<CoreNote> {
+        val expression = memoryMatchExpression(query) ?: return emptyList()
+        return searchableNotes(expression).take(4)
     }
 
     private fun searchableNotes(expression: String?): List<CoreNote> = readableDatabase.query(
@@ -45,8 +51,14 @@ internal class CoreStore(context: Context) : SQLiteOpenHelper(context.applicatio
         val values = noteValues(title, body)
         val db = writableDatabase
         if (id == null) {
-            check(db.longForCount("notes") < 150) { "The local note limit is 150." }
-            db.insertOrThrow("notes", null, values)
+            db.beginTransaction()
+            try {
+                check(db.longForCount("notes") < 150) { "The local note limit is 150." }
+                db.insertOrThrow("notes", null, values)
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
         } else check(db.update("notes", values, "rowid = ?", arrayOf(id.toString())) == 1)
     }
 
@@ -130,6 +142,9 @@ private fun SQLiteDatabase.longForCount(table: String): Long = rawQuery("SELECT 
 
 internal fun memoryTerms(query: String): List<String> =
     Regex("[\\p{L}\\p{N}]{3,48}").findAll(query.take(1800)).map { it.value }.distinct().take(12).toList()
+
+internal fun memoryMatchExpression(query: String): String? =
+    memoryTerms(query).joinToString(" OR ") { "\"$it\"" }.takeIf(String::isNotBlank)
 
 internal fun looksLikeSecret(text: String): Boolean =
     Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-[A-Za-z0-9_-]{18,}\\b|\\bgh[pousr]_[A-Za-z0-9]{28,}\\b|(?i)\\b(?:password|api[_ -]?key|token)\\s*[:=]\\s*\\S{8,}")

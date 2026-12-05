@@ -18,3 +18,7 @@ Never extract browser credentials/tokens. Cloud/API access is optional and needs
 ## Senko-san
 
 The handoff request explicitly names Senko-san as part of AI/persona requirements. Preserve this requirement; the three attached specification sources do not contain that name, and no current implementation/runtime evidence was found. Treat persona integration as outstanding and confirm intended behavior from the user before claiming completion.
+
+## Memory reliability candidate (Personal)
+
+Automatic local chat context now uses explicit reference-note lookup rather than the note browser's list-all behavior. Empty, punctuation-only and too-short queries cannot implicitly retrieve the latest notes; non-empty queries without usable search terms also return no search results in the memory panel. FTS expressions are built from bounded Unicode letter/number terms. The note count check and insertion share a SQLite transaction. The note editor clears the draft only after a successful write and only if it still matches the submitted draft; a failed write preserves the user's text. The database schema and note-use opt-in remain unchanged. Three JVM regression tests cover FTS expression construction and empty/non-searchable context. CI and on-device persistence, delete/export and consent testing remain pending; this is not encrypted Vault storage or a guarantee of secure erasure.
