@@ -30,9 +30,15 @@ internal enum class CharacterPose(val label: Int) {
     Jump(R.string.assistant_pose_jump), Fall(R.string.assistant_pose_fall), Sit(R.string.assistant_pose_sit),
     Read(R.string.assistant_pose_read), Write(R.string.assistant_pose_write), Study(R.string.assistant_pose_study),
     Laugh(R.string.assistant_pose_laugh), Cry(R.string.assistant_pose_cry),
-}
+    ;
 
-private const val CharacterAssetLimit = 4 * 1024 * 1024
+    val packState get() = when (this) {
+        Speak -> "talk"
+        Walk -> "walk_right"
+        Cry -> "sad"
+        else -> name.lowercase()
+    }
+}
 
 private fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
 
@@ -46,11 +52,16 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
 }
 
 internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
-    val file = characterFile(context, pose).takeIf { it.isFile } ?: characterFile(context, CharacterPose.Idle)
     return runCatching {
-        val bytes = file.inputStream().use { it.readBoundedBytes(CharacterAssetLimit + 1) }
+        val exact = characterFile(context, pose)
+        val clip = if (exact.isFile) null else characterPack(context).clip(pose.packState)
+        val fallback = if (exact.isFile) exact else characterFile(context, CharacterPose.Idle)
+        val bytes = clip?.bytes ?: fallback.inputStream().use { it.readBoundedBytes(CharacterAssetLimit + 1) }
         require(bytes.size <= CharacterAssetLimit)
-        if (animate) readCharacter(bytes)
+        if (animate) readCharacter(bytes).also { drawable ->
+            (drawable as? AnimatedImageDrawable)?.repeatCount =
+                if (clip?.loop ?: (pose != CharacterPose.Idle)) AnimatedImageDrawable.REPEAT_INFINITE else 0
+        }
         else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
         ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
@@ -66,7 +77,6 @@ internal fun CharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(image, lifecycle, animate) {
         val animation = image as? AnimatedImageDrawable
-        animation?.repeatCount = if (pose == CharacterPose.Idle) 0 else AnimatedImageDrawable.REPEAT_INFINITE
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && animate) animation?.start()
             if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) animation?.stop()
@@ -92,6 +102,31 @@ internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (Cha
     var error by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val present = remember(pose, revision) { characterFile(context, pose).isFile }
+    val pack = remember(context) { characterPack(context) }
+    val hasPack = remember(pack, revision) { pack.installed }
+    val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null && !busy) {
+            busy = true
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                            pack.install(input) { readCharacter(it) }
+                        }
+                    }
+                    error = false
+                    changed()
+                    preview(CharacterPose.Idle)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    error = true
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && !busy) {
             val selected = target
@@ -127,6 +162,13 @@ internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (Cha
         Action(stringResource(R.string.assistant_character_import), enabled = !busy) {
             target = pose
             picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp"))
+        }
+        Action(stringResource(R.string.character_pack_import), enabled = !busy) {
+            packPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+        }
+        if (hasPack) Action(stringResource(R.string.character_pack_remove), enabled = !busy) {
+            error = !pack.remove()
+            if (!error) changed()
         }
         if (present) Action(stringResource(R.string.assistant_character_remove), enabled = !busy) {
             error = !characterFile(context, pose).delete()

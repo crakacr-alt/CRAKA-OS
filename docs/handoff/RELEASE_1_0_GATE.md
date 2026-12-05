@@ -5,6 +5,7 @@ The user's latest instruction is to complete the full 1.0 product, not stop at d
 | Gate | Required evidence | Status at this candidate |
 | --- | --- | --- |
 | Full specification | Implementation and verified acceptance of every mandatory criterion | Open; see the [83-section specification matrix](SPECIFICATION_MATRIX.md) |
+| Companion and voice | Detailed licensed assets, all required states, safe pack management, event-driven animation and offline RU/EN voice profiles and dialogue | Open. See [Companion acceptance](CHARACTER_SYSTEM.md). |
 | Functional integration | Combined JVM/OWL tests, native sanitizers, lint in both flavors and current branch integration | Open for the final 1.0 revision; prior candidates passed |
 | Release binary | R8-minified FOSS release built with pinned ARM64 components, release lint both flavors, mapping and APK checksums | Passed for PR #14 in [47570697470](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47570697470). Re-run on the final 1.0 revision. |
 | Owner signing | Compatible certificate, increasing versionCode, verified APK signature, package identity and hash | Blocked until owner-controlled signing and device comparison |

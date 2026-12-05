@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">Karakter paketini içe aktar</string>
+    <string name="character_pack_remove">Karakter paketini devre dışı bırak</string>
+</resources>

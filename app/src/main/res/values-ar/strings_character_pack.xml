@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">استيراد حزمة شخصية</string>
+    <string name="character_pack_remove">إيقاف حزمة الشخصية</string>
+</resources>

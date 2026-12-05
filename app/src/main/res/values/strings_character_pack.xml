@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">Import character pack</string>
+    <string name="character_pack_remove">Deactivate character pack</string>
+</resources>

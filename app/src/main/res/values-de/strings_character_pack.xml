@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">Figurenpaket importieren</string>
+    <string name="character_pack_remove">Figurenpaket deaktivieren</string>
+</resources>

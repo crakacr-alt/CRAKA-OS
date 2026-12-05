@@ -8,6 +8,10 @@ The three complete caller-provided source documents are preserved below as reada
 
 The [specification matrix](SPECIFICATION_MATRIX.md) tracks all 83 sections. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for edition status and [TODO.md](TODO.md) for priorities.
 
+The [Companion release criteria](CHARACTER_SYSTEM.md) supplement these specifications. The
+[transfer revision](https://github.com/crakacr-alt/CRAKA-OS/tree/ecbc73a8739b933051b52f4831b3798af66d537a/handoff/companion-transfer)
+preserves the full Russian supplement, visual references and version 1 developer kit.
+
 ## Later user instructions (conversation, 2026-12-05)
 
 - Continue both editions to a stable, complete release; no functionality cuts for speed and no unverified claims.
