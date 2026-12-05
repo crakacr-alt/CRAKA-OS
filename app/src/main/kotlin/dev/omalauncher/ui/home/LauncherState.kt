@@ -72,6 +72,11 @@ class LauncherState {
 
     var requestedPage by mutableStateOf<Int?>(null)
 
+    fun openWidgetPage(page: Int) {
+        showWorkspace = false
+        requestedPage = page
+    }
+
     var onHomeAgain: () -> Unit = {}
 
     /** Compose animations need a composition's frame clock. */

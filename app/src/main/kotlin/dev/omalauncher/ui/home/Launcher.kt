@@ -12,6 +12,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -177,15 +178,20 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
     if (borealis != null) BorealisAmbient(borealis)
     val panelShown by remember(state) { derivedStateOf { state.drawer.value > 0.01f } }
     val workspace = borealis != null && state.showWorkspace
+    val workspaceScroll = rememberScrollState()
+    val workspaceBarRoom = with(LocalDensity.current) {
+        state.barHeight.takeIf { it > 0 }?.toDp() ?: (PromptBarHeight + 20.dp)
+    }
     if (workspace || !state.faceShowing) SystemBarFrames()
     val covered = remember(state) { { state.homeCovered || runtime.widgets.openScreen != null } }
     val backdrop = remember(runtime, state) { Backdrop({ runtime.themes.background }, { state.wallpaperOffset }) }
     CompositionLocalProvider(LocalHomeCovered provides covered, LocalBackdrop provides backdrop) {
-        HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace })
+        HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace }, visible = !workspace)
         if (workspace && !panelShown && !runtime.terminals.typing && state.pulled == null && runtime.widgets.openScreen == null) {
             LinuxWorkspace(
                 runtime, state,
-                Modifier.safePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + PromptBarHeight + 20.dp),
+                Modifier.safePadding().imePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + workspaceBarRoom),
+                scrollState = workspaceScroll,
             )
         }
     }
