@@ -33,20 +33,24 @@ internal fun CoreMemoryPanel(store: CoreStore) {
     var pendingDelete by remember { mutableStateOf<Long?>(null) }
     var changed by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
     val notes by produceState(emptyList(), changed, query) {
         value = withContext(Dispatchers.IO) { store.notes(query) }
     }
 
-    fun io(action: () -> Unit) {
+    fun io(onSuccess: () -> Unit = {}, onFinally: () -> Unit = {}, action: () -> Unit) {
         scope.launch {
             notice = null
             try {
                 withContext(Dispatchers.IO) { action() }
                 changed++
+                onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 notice = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(180))
+            } finally {
+                onFinally()
             }
         }
     }
@@ -75,12 +79,18 @@ internal fun CoreMemoryPanel(store: CoreStore) {
         SurfaceCard(Modifier.fillMaxWidth(), color = ConsoleSurface) {
             Field(title, { title = it.take(96) }, stringResource(R.string.craka_core_note_title))
             Field(body, { body = it.take(8000) }, stringResource(R.string.craka_core_note_body), lines = 3)
-            Action(stringResource(R.string.craka_save), highlight = true, enabled = title.isNotBlank() && body.isNotBlank()) {
+            Action(stringResource(R.string.craka_save), highlight = true, enabled = !saving && title.isNotBlank() && body.isNotBlank()) {
                 val name = title
                 val text = body
                 val id = edit
-                io { store.saveNote(name, text, id) }
-                title = ""; body = ""; edit = null
+                saving = true
+                io(onSuccess = {
+                    if (title == name && body == text && edit == id) {
+                        title = ""; body = ""; edit = null
+                    }
+                }, onFinally = { saving = false }) {
+                    store.saveNote(name, text, id)
+                }
             }
         }
         notice?.let { CrakaText(it, color = Pink, maxLines = 4) }
