@@ -3,7 +3,7 @@ package dev.omalauncher.craka
 import java.util.Locale
 
 internal sealed interface AssistantCommand {
-    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura, Browser, System, Workspace }
+    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura, Browser, System, Workspace, LinuxWorkspace, AndroidHome }
     enum class Info : AssistantCommand { Time, Date, Battery, Memory, Storage, Applications }
     enum class Media : AssistantCommand { Play, Pause, Next, Previous }
     data class Torch(val enabled: Boolean) : AssistantCommand
@@ -24,7 +24,9 @@ private val phrases = mapOf(
     AssistantCommand.Page.Mobile to setOf("настройки мобильной сети", "open mobile network settings"),
     AssistantCommand.Page.Saver to setOf("открой энергосбережение", "open battery saver settings"),
     AssistantCommand.Page.Files to setOf("открой файлы", "открой файловый менеджер", "open files", "open file manager"),
-    AssistantCommand.Page.Terminal to setOf("открой терминал", "открой linux", "open terminal", "open linux"),
+    AssistantCommand.Page.Terminal to setOf("открой терминал", "open terminal"),
+    AssistantCommand.Page.LinuxWorkspace to setOf("открой linux", "открой линукс", "переключись на linux", "переключись на линукс", "открой рабочий стол linux", "open linux", "open linux workspace", "switch to linux"),
+    AssistantCommand.Page.AndroidHome to setOf("открой android", "открой андроид", "переключись на android", "переключись на андроид", "вернись в android", "open android", "switch to android"),
     AssistantCommand.Page.Aura to setOf("открой настройки стекла", "open glass settings", "open aura"),
     AssistantCommand.Page.Browser to setOf("открой браузер", "open browser"),
     AssistantCommand.Page.System to setOf("покажи состояние системы", "system status", "device status"),

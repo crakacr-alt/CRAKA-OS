@@ -40,6 +40,8 @@ internal suspend fun executeAssistantCommand(context: Context, runtime: Runtime,
             AssistantCommand.Page.System -> return result(R.string.craka_device_info, android.os.Build.MODEL, android.os.Build.VERSION.RELEASE,
                 Formatter.formatFileSize(context, StatFs(context.filesDir.path).availableBytes), Formatter.formatFileSize(context, coreDevice(context).available))
             AssistantCommand.Page.Workspace -> MainActivity.openWorkspace(context, null)
+            AssistantCommand.Page.LinuxWorkspace -> MainActivity.openLinuxWorkspace(context)
+            AssistantCommand.Page.AndroidHome -> openAndroidHome(context)
             AssistantCommand.Info.Applications -> {
                 val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                 val manager = context.packageManager
