@@ -3,13 +3,14 @@
 ## P0 — finish remote validation
 - Publication completed: remote refs verified, both edition snapshots and full specification/status documents pushed. See PUBLICATION.md.
 - Personal focused tests completed: 20 passed; Community 15 passed. Secret scans completed with no findings; privacy substitutions applied.
-- Inspect both running CI job results and fix actual failures before calling CI green or publishing stable APKs.
+- Corrected Community and Personal preview CI runs succeeded; artifacts and exact source revisions are recorded in PUBLICATION.md. Re-run checks on later changes before release.
 - Keep stable `main` untouched. Use PRs for subsequent changes.
 
 ## P1 — user-facing reliability
+- Verify project shortcut refresh on resume and stop/restart after the candidate change (see TEST_REPORT.md).
 - Re-test Linux horizontal/vertical navigation and no empty reachable page on both editions; verify the newest terminal-like button style visually on Android emulator and physical Galaxy S24 Ultra.
 - Exercise assistant install/resume/cancel/reboot/network failure/optional-component failure without losing Linux data.
-- Run full `:owl:test`, `:app:testFossDebugUnitTest`, `:app:lintFossDebug`, `:app:lintPlayDebug`, sanitizers and edition builds on clean Linux CI.
+- Full JVM/OWL, lint, sanitizer and preview assembly steps passed on both corrected CI revisions; repeat on subsequent changes.
 
 ## P1 — Personal AI Core
 - Test selected Qwen model download/hash/space, native ARM64 inference and fallback; verify 0.8B and 4B on S24 Ultra within memory/thermal targets.

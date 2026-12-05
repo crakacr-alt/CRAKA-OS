@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,6 +34,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.craka.CrakaActivity
@@ -51,13 +55,19 @@ private val deskEdge = Color(0xFF36454B)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier) {
+internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier, scrollState: ScrollState) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val phase = linuxPhase(runtime)
     val running = runtime.linuxRunning
-    val projects by produceState(emptyList(), running) {
-        if (running) value = withContext(Dispatchers.IO) {
+    var resumed by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        resumed = true
+        onPauseOrDispose { resumed = false }
+    }
+    val projects by produceState(emptyList<String>(), running, resumed) {
+        value = emptyList()
+        if (running && resumed) value = withContext(Dispatchers.IO) {
             runCatching { projectDirectories(runtime.proot.home).take(4).map { it.name } }.getOrDefault(emptyList())
         }
     }
@@ -105,9 +115,12 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 DeskAction(R.string.craka_apps_short, Modifier.widthIn(min = 120.dp).weight(1f)) { state.open() }
             }
         }
+    }
+
+    val projectSection = @Composable {
         DeskCard {
             CrakaText(stringResource(R.string.craka_desk_projects), size = 14, bold = true, mono = true)
-            if (projects.isNotEmpty()) for (project in projects) {
+            if (running && resumed && projects.isNotEmpty()) for (project in projects) {
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(deskBackground)
                         .clickable(role = Role.Button) {
@@ -145,17 +158,21 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val wide = maxWidth >= 630.dp
         Column(
-            Modifier.widthIn(max = 1120.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.widthIn(max = 1120.dp).fillMaxWidth().verticalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) { workspace() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        workspace()
+                        projectSection()
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) { services() }
                 }
             } else {
                 workspace()
                 services()
+                projectSection()
             }
         }
     }
