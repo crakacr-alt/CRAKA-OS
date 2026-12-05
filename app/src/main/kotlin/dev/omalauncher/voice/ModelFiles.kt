@@ -152,6 +152,7 @@ internal class ModelFiles(
         if (free < missing + SPARE) throw IOException(context.getString(R.string.voice_parakeet_space, size(context, missing)))
         var before = 0L
         for (part in parts) {
+            checkCancelled()
             val start = before
             fetch(context, part) { n -> main.post { done = start + n } }
             before += part.size
@@ -163,6 +164,7 @@ internal class ModelFiles(
         part: Part,
         progress: (Long) -> Unit,
     ) {
+        checkCancelled()
         val target = file(context, part)
         if (target.length() == part.size) return progress(part.size)
         target.parentFile?.mkdirs()
@@ -176,10 +178,13 @@ internal class ModelFiles(
             val c = openHttp(part.url, readTimeout = 30_000)
             try {
                 c.useCaches = false
+                c.setRequestProperty("Accept-Encoding", "identity")
                 if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
                 when (val code = c.responseCode) {
                     200 -> have = 0
-                    206 -> {}
+                    206 -> if (!speechContentRangeMatches(c.getHeaderField("Content-Range"), have, part.size)) {
+                        throw IOException("Unexpected model download range.")
+                    }
                     else -> throw IOException("HTTP $code")
                 }
                 FileOutputStream(partial, have > 0).use { out ->
@@ -187,9 +192,11 @@ internal class ModelFiles(
                         val buffer = ByteArray(256 * 1024)
                         var reported = have
                         while (true) {
-                            if (cancelled) throw IOException("cancelled")
+                            checkCancelled()
                             val n = input.read(buffer)
                             if (n < 0) break
+                            checkCancelled()
+                            if (!speechChunkFits(have, n, part.size)) throw IOException("Model download exceeds expected size.")
                             out.write(buffer, 0, n)
                             have += n
                             if (have - reported >= REPORT) {
@@ -203,14 +210,17 @@ internal class ModelFiles(
                 c.disconnect()
             }
         }
+        checkCancelled()
         progress(have)
+        if (partial.length() != part.size) throw IOException("Model transfer incomplete. Retry to resume.")
         main.post { checking = true }
         val sound =
             try {
-                partial.length() == part.size && sha256(partial) == part.sha256
+                sha256(partial) == part.sha256
             } finally {
                 main.post { checking = false }
             }
+        checkCancelled()
         if (!sound) {
             partial.delete()
             throw IOException(context.getString(R.string.voice_parakeet_damaged))
@@ -218,11 +228,16 @@ internal class ModelFiles(
         if (!partial.renameTo(target)) throw IOException("can't rename $partial")
     }
 
+    private fun checkCancelled() {
+        if (cancelled) throw IOException("cancelled")
+    }
+
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(1024 * 1024)
             while (true) {
+                checkCancelled()
                 val n = input.read(buffer)
                 if (n < 0) break
                 digest.update(buffer, 0, n)
@@ -238,3 +253,9 @@ internal class ModelFiles(
         const val SPARE = 200 * 1024 * 1024L
     }
 }
+
+internal fun speechContentRangeMatches(header: String?, offset: Long, total: Long): Boolean =
+    offset in 0 until total && header == "bytes $offset-${total - 1}/$total"
+
+internal fun speechChunkFits(have: Long, count: Int, total: Long): Boolean =
+    have in 0..total && count >= 0 && count.toLong() <= total - have
