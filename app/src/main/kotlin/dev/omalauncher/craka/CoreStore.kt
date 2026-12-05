@@ -24,8 +24,14 @@ internal class CoreStore(context: Context) : SQLiteOpenHelper(context.applicatio
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     fun notes(query: String = ""): List<CoreNote> {
-        val expression = memoryTerms(query).joinToString(" OR ") { "\"${it.replace("\"", "")}\"" }
-        return searchableNotes(expression.takeIf(String::isNotBlank))
+        if (query.isBlank()) return searchableNotes(null)
+        val expression = assistantMemoryMatch(query) ?: return emptyList()
+        return searchableNotes(expression)
+    }
+
+    fun referenceNotes(query: String): List<CoreNote> {
+        val expression = assistantMemoryMatch(query) ?: return emptyList()
+        return searchableNotes(expression).take(4)
     }
 
     private fun searchableNotes(expression: String?): List<CoreNote> = readableDatabase.query(
@@ -136,3 +142,8 @@ internal fun looksLikeSecret(text: String): Boolean =
     Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-[A-Za-z0-9_-]{18,}\\b|\\bgh[pousr]_[A-Za-z0-9]{28,}\\b|(?i)\\b(?:password|api[_ -]?key|token)\\s*[:=]\\s*\\S{8,}")
         .containsMatchIn(text)
 
+
+internal fun assistantMayUseNotes(onPhone: Boolean, optedIn: Boolean): Boolean = onPhone && optedIn
+
+internal fun assistantMemoryMatch(query: String): String? =
+    memoryTerms(query).joinToString(" OR ") { "\"$it\"" }.takeIf(String::isNotBlank)
