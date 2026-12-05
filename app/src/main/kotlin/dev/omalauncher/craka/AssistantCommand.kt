@@ -10,6 +10,7 @@ internal sealed interface AssistantCommand {
     data class Volume(val percent: Int) : AssistantCommand
     data class Brightness(val percent: Int) : AssistantCommand
     data class OpenApp(val name: String, val settings: Boolean = false) : AssistantCommand
+    data class VideoSearch(val query: String) : AssistantCommand
     data class Alarm(val hour: Int, val minute: Int) : AssistantCommand
     data class Timer(val seconds: Int) : AssistantCommand
     data class Note(val text: String) : AssistantCommand
@@ -54,6 +55,10 @@ internal fun normalizeAssistantText(text: String): String = text.trim().lowercas
 internal fun fastAssistantCommand(input: String): AssistantCommand? {
     val text = normalizeAssistantText(input)
     phrases[text]?.let { return it }
+    videoSearchCommand(input)?.let { return it }
+    if (text in setOf("открой youtube", "открой ютуб", "включи youtube", "включи ютуб", "open youtube")) {
+        return AssistantCommand.OpenApp("youtube")
+    }
     percentCommand.matchEntire(text)?.let {
         val (property, value) = it.destructured
         val percent = value.toInt().takeIf { number -> number in 0..100 } ?: return null
@@ -84,10 +89,35 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
     return null
 }
 
+private val videoSearch = Regex(
+    "^(?:(?:открой|включи|запусти)\\s+(?:youtube|ютуб)\\s+и\\s+найди(?:\\s+видео)?|найди\\s+(?:на|в)\\s+(?:youtube|ютубе?)(?:\\s+видео)?|(?:open|launch)\\s+youtube\\s+and\\s+(?:search for|find)(?:\\s+videos? (?:about|on))?|search\\s+youtube\\s+for)[: ]+(.{1,200})$",
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun videoSearchCommand(input: String): AssistantCommand.VideoSearch? {
+    if (input.any(Char::isISOControl)) return null
+    val query = videoSearch.matchEntire(input.trim())?.groupValues?.get(1)?.trim()?.takeIf(String::isNotBlank)
+        ?: return null
+    return AssistantCommand.VideoSearch(query)
+}
+
+internal fun assistantAppAlias(name: String): String? = when (normalizeAssistantText(name)) {
+    "youtube", "ютуб" -> "com.google.android.youtube"
+    "chrome", "хром" -> "com.android.chrome"
+    else -> null
+}
+
 private val workspaceVerb = Regex("^(?:создай|сделай|добавь|подготовь|create|build|make|add) ")
 private val workspaceObject = Regex("(?:виджет|рабоч(?:ий стол|ее пространство)|панел|widget|workspace|dashboard|panel)")
 
 internal fun assistantWorkspaceRequest(text: String): Boolean {
     val normalized = normalizeAssistantText(text)
     return workspaceVerb.containsMatchIn(normalized) && workspaceObject.containsMatchIn(normalized)
+}
+
+internal fun assistantPersona(name: String, russian: Boolean): String {
+    val character = if (name.equals("Senko-san", ignoreCase = true) || name.equals("Сенко-сан", ignoreCase = true)) {
+        "You are Senko-san, a warm, attentive fox-themed engineering assistant. Be friendly and informal, practical, and honest. Do not pretend to have acted or observed anything you have not."
+    } else "You are a practical engineering assistant. Be helpful, concise and honest."
+    return character + if (russian) " Reply in Russian using informal ты unless the user requests another language." else " Reply in English unless the user requests another language."
 }
