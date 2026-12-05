@@ -148,8 +148,11 @@ internal object CoreModels {
                         connection.disconnect()
                     }
                 }
+                job.ensureActive()
                 progress(model.bytes, model.bytes)
-                if (!isCoreGguf(part) || sha256(part, job) != model.sha256) {
+                val verified = part.length() == model.bytes && isCoreGguf(part) && sha256(part, job) == model.sha256
+                job.ensureActive()
+                if (!verified) {
                     Files.deleteIfExists(part.toPath())
                     throw IOException("Model SHA-256 verification failed. Download it again.")
                 }
@@ -179,6 +182,7 @@ internal object CoreModels {
                 val id = "gguf-" + UUID.randomUUID().toString().replace("-", "").take(24)
                 val model = CoreModel(id, label.orEmpty().filterNot(Char::isISOControl).take(100).ifBlank { id }, "GGUF", size, hash)
                 val destination = File(folder, model.fileName)
+                job.ensureActive()
                 Files.move(temporary.toPath(), destination.toPath(), StandardCopyOption.ATOMIC_MOVE)
                 try {
                     saveImports(context, existing + model)
@@ -237,7 +241,7 @@ private fun downloadConnection(url: String, offset: Long): HttpURLConnection {
     throw IOException("Too many model download redirects.")
 }
 
-private fun copyModel(
+internal fun copyModel(
     input: InputStream,
     output: java.io.OutputStream,
     job: CoroutineContext,
@@ -245,14 +249,16 @@ private fun copyModel(
     limit: Long,
     progress: (Long) -> Unit,
 ): Long {
+    require(offset in 0..limit)
     val buffer = ByteArray(128 * 1024)
     var size = offset
     var reported = offset - 8 * 1024 * 1024
     while (true) {
         job.ensureActive()
         val count = input.read(buffer)
+        job.ensureActive()
         if (count < 0) break
-        check(size + count <= limit) { "Model file exceeds the available size." }
+        check(count.toLong() <= limit - size) { "Model file exceeds the available size." }
         output.write(buffer, 0, count)
         size += count
         if (size - reported >= 8 * 1024 * 1024) {
