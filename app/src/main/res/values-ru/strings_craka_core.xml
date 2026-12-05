@@ -18,4 +18,9 @@
     <string name="craka_core_note_body">Текст заметки</string>
     <string name="craka_core_edit">Изменить</string>
     <string name="craka_core_notes">Заметки ИИ</string>
+    <string name="craka_core_council">Совет ИИ</string>
+    <string name="craka_core_council_hint">Планирование, черновик и проверка локальными моделями. Файлы проекта и системы не изменяются.</string>
+    <string name="craka_core_council_partner">Использовать вторую установленную модель</string>
+    <string name="craka_core_council_unapproved">Проверка не пройдена: это неподтверждённый черновик.</string>
+    <string name="craka_core_council_approved">Проверка моделью пройдена, но это не означает прохождение тестов проекта.</string>
 </resources>

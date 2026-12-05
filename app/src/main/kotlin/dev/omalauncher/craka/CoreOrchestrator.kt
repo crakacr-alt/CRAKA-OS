@@ -135,7 +135,10 @@ internal fun looksLikeSecret(text: String): Boolean =
     Regex("-----BEGIN [A-Z ]*PRIVATE KEY-----|\\bsk-[A-Za-z0-9_-]{18,}\\b|\\bgh[pousr]_[A-Za-z0-9]{28,}\\b|(?i)\\b(?:password|api[_ -]?key|token)\\s*[:=]\\s*\\S{8,}")
         .containsMatchIn(text)
 
-internal data class CoreRun(val result: String, val design: WorkspaceDesign?)
+internal data class CoreRun(val result: String, val design: WorkspaceDesign?, val reviewPassed: Boolean? = null)
+
+internal fun coreReviewPasses(verdict: String): Boolean =
+    Regex("^PASS(?:\\b|$)", RegexOption.IGNORE_CASE).containsMatchIn(verdict.trimStart())
 
 internal class CoreOrchestrator {
     suspend fun run(
@@ -174,26 +177,31 @@ internal class CoreOrchestrator {
             "Return one JSON object with title and tools. Use two to six distinct tool IDs from: $toolIds. Title is plain text in the user's language. No extra fields or prose."
         } else "$policy Produce a concrete implementation draft, including code where helpful. Work on ordinary local development tasks. Any script is text for review; do not claim to execute it."
         var result = call(developer, drafting, "$base\nPlan:\n${plan.take(2400)}", 1200)
+        var reviewPassed: Boolean? = null
         if (CoreRole.Reviewer in participants || mode != CoreMode.Council) {
-            val verdict = call(
+            suspend fun review(draft: String) = call(
                 CoreRole.Reviewer,
                 "$policy Review the draft against the request for correctness and compatibility. Begin with PASS if no revision is needed, or REVISE and a short list of corrections.",
-                "Request:\n${request.take(4200)}\nDraft:\n$result", 650,
+                "Request:\n${request.take(4200)}\nDraft:\n$draft", 650,
             )
-            if (verdict.trimStart().startsWith("REVISE", ignoreCase = true)) {
+            val verdict = review(result)
+            if (coreReviewPasses(verdict)) {
+                reviewPassed = true
+            } else {
                 result = call(developer, drafting, "$base\nDraft:\n${result.take(4000)}\nReview:\n${verdict.take(1800)}", 1100)
+                reviewPassed = coreReviewPasses(review(result))
             }
         }
-        val workspace = if (design) parseWorkspaceDesign(result) else null
+        val workspace = if (design && reviewPassed != false) parseWorkspaceDesign(result) else null
         if (workspace != null) {
             val source = workspaceOwl(workspace, true) { "Tool" }
             check(dev.omalauncher.widgets.lang.Compiler.compile(source).kind == dev.omalauncher.widgets.lang.OwlKind.Panel)
             event(CoreEvent(CoreRole.Tester, "OWL", "OWL syntax compiled. Layout contains only registered launcher actions."))
         } else {
-            event(CoreEvent(CoreRole.Tester, "", "Draft ready for review in OpenCode. No project tests were executed."))
+            event(CoreEvent(CoreRole.Tester, "", "No project tests were executed. The draft requires human or project-tool verification."))
         }
         event(CoreEvent(CoreRole.Security, "", "No project or system files were modified during this run."))
-        CoreRun(result, workspace)
+        CoreRun(result, workspace, reviewPassed)
     }
 }
 

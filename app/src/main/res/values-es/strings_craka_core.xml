@@ -18,4 +18,9 @@
     <string name="craka_core_note_body">Texto de la nota</string>
     <string name="craka_core_edit">Editar</string>
     <string name="craka_core_notes">Notas de IA</string>
+    <string name="craka_core_council">Consejo de IA</string>
+    <string name="craka_core_council_hint">Planifica, redacta y revisa con modelos locales. No se modifican archivos del proyecto ni del sistema.</string>
+    <string name="craka_core_council_partner">Usar un segundo modelo instalado</string>
+    <string name="craka_core_council_unapproved">La revisión no se ha superado; es un borrador sin verificar.</string>
+    <string name="craka_core_council_approved">La revisión del modelo ha pasado; no equivale a superar las pruebas del proyecto.</string>
 </resources>

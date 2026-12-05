@@ -45,3 +45,7 @@ After correction, both editions passed local `:app:preFossDebugBuild :app:prePla
 ## AI Core model transfer cancellation — candidate (Personal)
 
 Model transfers check cancellation immediately after a blocking read, including EOF, before appending bytes; they validate the initial offset and remaining size without overflow. Download publication checks the expected file size and SHA-256, then checks cancellation again before deleting a failed partial or publishing the model. Imported models check cancellation before atomic publication. Existing model paths, catalog and credentials are unchanged. Added four JVM regression tests for resume bounds, oversized input, invalid offsets and cancellation during a read. No completed CI or ARM64 runtime evidence yet for this candidate. On device, pause during transfer and during hash verification, restart and verify that the partial file is retained, no incomplete final GGUF is present and resuming reaches a verified model.
+
+## Local Council UI candidate
+
+Personal now exposes a read-only local AI Council from the console, with optional second installed phone model for Architect and Reviewer, explicit task entry, stage output and cancellation. The bounded review loop rechecks a revised draft and distinguishes a model verdict from actual project tests. No automatic file writes, cloud calls or widget installation. See [COUNCIL_VALIDATION.md](docs/handoff/COUNCIL_VALIDATION.md). CI and physical acceptance pending.
