@@ -1,0 +1,5 @@
+# Community installer inference smoke check — candidate
+
+The setup wizard previously treated a downloaded GGUF and installed llama-server as sufficient evidence that the local AI was ready. The candidate adds separate per-model inference smoke-check stages after a successful engine and model installation. It sends a fixed synthetic prompt to the selected local model, never a user's prompt or notes, checks for usable text, and uses a 180-second timeout. It preserves current user model settings, clears previous probe checkpoints when setup resumes, and does not mark a skipped/failed probe as passed. Existing on-device budget and permission guards remain in force. Two JVM cases cover usable versus empty/control-only responses.
+
+CI and physical acceptance pending. This tests that inference can produce text, not model answer quality or sustained throughput. Verify recommended 0.8B and optional 4B on S24 Ultra, setup cancellation, failed/missing engine, memory/thermal limits, insufficient space, repeated setup and preservation of existing data. OpenCode login and end-to-end project execution are separate acceptance items. No signing changes, no published stable APK.
