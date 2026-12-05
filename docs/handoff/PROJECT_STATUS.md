@@ -18,3 +18,6 @@ Status labels: **implemented** means code exists; **verified** means the named c
 
 ## Release readiness
 Neither branch is a stable release. CI artifacts/debug signing do not preserve the private compatible signing certificates. Only publish builds as Preview until CI is green and device/update acceptance is complete.
+
+## Publication
+Both branches are available remotely; full specs and preserved work were pushed. See [PUBLICATION.md](PUBLICATION.md) for exact source checkpoints, scan scope and observed pending CI.
