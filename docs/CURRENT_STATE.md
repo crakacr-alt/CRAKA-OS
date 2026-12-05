@@ -1,23 +1,5 @@
-# Текущее состояние
+# Current status
 
-Срез от 5 декабря 2026 года. Ветка `craka-assistant` продолжает общую базу `1d5a870` с коммитами `ff04c25` и `2bb1584`. Community 0.6.1 находится на стадии Preview. В `main` зафиксирована Community 0.5.0. Для 0.6.1 доступен подписанный APK предварительной сборки. Публикация релиза 0.6.1 не подтверждена.
+The current handoff supersedes previous session snapshots: [HANDOFF.md](../HANDOFF.md), [evidence-based status](handoff/PROJECT_STATUS.md), [test report](handoff/TEST_REPORT.md), [complete requirements](handoff/FULL_SPECIFICATION.md).
 
-## Что доступно в Preview
-
-- Системный ассистент, компактное окно, команды, персонажи и плавающая кнопка. Состав и ограничения перечислены в [руководстве ассистента](CRAKA_ASSISTANT.md).
-- Менеджер моделей GGUF, локальные заметки, монитор ресурсов, OpenCode, последовательный совет из четырёх ролей, выбор компонентов установки и Safe Mode.
-- Перечень возможностей унаследованной рабочей среды и процедуры сборки ведутся в [документации Community](CRAKA_COMMUNITY.md).
-
-## Personal
-
-Последняя найденная упакованная Personal — 0.5.0. Её исходный checkout `omalauncher` на `craka-os/personal` содержит незавершённые правки AI Core поверх `f746ad9`. Текущая ветка CRAKA OS собирает Community. Перед переносом функций нужно сопоставить установки и данные обеих редакций, учесть незакоммиченные правки Personal и подтвердить совместимость обновлений.
-
-## Текущая доработка
-
-Исправлены оценка места для повторной установки и отмена голосовой загрузки из мастера. FOSS Debug, целевые JVM-тесты и повторный Linux-прогон прошли. Добавлены переводы 90 ключей в 13 локалях. Повторный lint FOSS/Play в очереди. Текущее состояние релиза ведётся в [RELEASE_PROGRESS](../RELEASE_PROGRESS.md). Сценарий обновления теперь определяет пакет по APK и находит Home Activity на устройстве. Результаты и границы проверок записаны в [журнале](CRAKA_TEST_RESULTS.md).
-
-Для приёмки 1.0 остаются реализация и комплексная проверка требований из [дорожной карты](ROADMAP.md). По ADB доступен Android 16 AVD x86_64. Приёмка на физическом S24 Ultra пока открыта.
-
-## Linux UI, актуальный этап 5 декабря 2026
-
-Карточки адаптированы к крупному шрифту и двум ориентациям. Исправлены пустые обычные страницы Home, смещение нижней панели Linux и перехват прокрутки списком приложений. AVD update/smoke, FOSS Debug и оба lint прошли; Linux direct JUnit — 547 успешных, 4 пропуска, 0 ошибок. Это Preview; физическая приёмка S24 Ultra и AI runtime остаются открытыми. Подробнее в HANDOFF и журнале проверок.
+Earlier test evidence is retained in [CRAKA_TEST_RESULTS.md](CRAKA_TEST_RESULTS.md); it does not establish full current runtime acceptance.

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — Community 0.6.1 Preview handoff
+- Linux workspace now uses compact, flat terminal-style command rows, monospace labels, muted terminal colors, and square geometry; no glossy gradients or pill buttons.
+- Empty ordinary Home pages expose existing add actions; Linux workspace no longer inherits hidden Home pager translation, and vertical scrolling is not captured by the parent drawer.
+- Assistant setup can resume installation and reports component outcomes; Linux bootstrap stages and recovers installations.
+- Personal branch carries the AI Core implementation work in progress. This is not a stable release.
+
+See [docs/CRAKA_TEST_RESULTS.md](docs/CRAKA_TEST_RESULTS.md) for dated evidence and caveats.
+
+## Upstream release history
+
+# Changelog
+
 The most important changes in each release. The Play Store notes for a release
 are in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 Dates are when the build was uploaded to Play.

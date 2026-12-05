@@ -22,3 +22,15 @@ keystore.properties
 # captured by scripts/collage-captures.sh
 store/collage/raw/
 craka-personal.properties
+
+# Private signing and local credentials
+*.p12
+*.pfx
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+store.pass
+*.apk
+*.aab

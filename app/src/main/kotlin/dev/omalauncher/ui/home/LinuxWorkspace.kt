@@ -25,7 +25,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -47,9 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val deskBackground = Color(0xFF0D171D)
-private val deskSurface = Color(0xF51B2A32)
-private val deskEdge = Color(0x664F6870)
-private val deskOrange = Color(0xFFFFBD99)
+private val deskSurface = Color(0xF510171B)
+private val deskEdge = Color(0xFF36454B)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,14 +75,14 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF31584B), Color(0xFF1E3733))))
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(deskBackground)
                         .padding(horizontal = 13.dp, vertical = 12.dp),
                 ) {
                     CrakaText(stringResource(R.string.craka_desk_shell_mark), size = 20, color = Mint, bold = true, mono = true)
                 }
                 Column(Modifier.weight(1f)) {
-                    CrakaText(stringResource(R.string.craka_desk_arch), size = 21, bold = true, maxLines = 1)
+                    CrakaText(stringResource(R.string.craka_desk_arch), size = 19, bold = true, mono = true, maxLines = 1)
                     val status = when {
                         running -> R.string.craka_desk_running
                         phase == LinuxPhase.Stopped -> R.string.craka_desk_stopped
@@ -108,7 +106,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             }
         }
         DeskCard {
-            CrakaText(stringResource(R.string.craka_desk_projects), size = 15, bold = true)
+            CrakaText(stringResource(R.string.craka_desk_projects), size = 14, bold = true, mono = true)
             if (projects.isNotEmpty()) for (project in projects) {
                 Box(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(deskBackground)
@@ -129,7 +127,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
 
     val services = @Composable {
         DeskCard {
-            CrakaText(stringResource(R.string.craka_desk_services), size = 15, bold = true)
+            CrakaText(stringResource(R.string.craka_desk_services), size = 14, bold = true, mono = true)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DeskAction(R.string.craka_servers, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.SERVERS) }
                 DeskAction(R.string.craka_sftp, Modifier.widthIn(min = 120.dp).weight(1f)) { tool(CrakaActivity.FILES) }
@@ -138,7 +136,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             DeskAction(R.string.craka_desk_docker, Modifier.fillMaxWidth()) { tool(CrakaActivity.INFRA) }
         }
         DeskCard {
-            CrakaText(stringResource(R.string.craka_ai), size = 15, bold = true)
+            CrakaText(stringResource(R.string.craka_ai), size = 14, bold = true, mono = true)
             CrakaText(stringResource(R.string.craka_desk_agent_hint), size = 12, color = Muted)
             DeskAction(R.string.craka_desk_open_console, Modifier.fillMaxWidth(), prominent = true) { tool(CrakaActivity.AI) }
         }
@@ -165,9 +163,9 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
 
 @Composable
 private fun DeskCard(content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(21.dp)
+    val shape = RoundedCornerShape(4.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Brush.verticalGradient(listOf(deskSurface, Color(0xF5101C23))))
+        Modifier.fillMaxWidth().clip(shape).background(deskSurface)
             .border(1.dp, deskEdge, shape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
@@ -176,14 +174,16 @@ private fun DeskCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun DeskAction(label: Int, modifier: Modifier, prominent: Boolean = false, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Box(
+    val shape = RoundedCornerShape(2.dp)
+    Row(
         modifier.heightIn(min = 48.dp).clip(shape)
-            .background(if (prominent) Brush.linearGradient(listOf(Color(0xFF654938), Color(0xFF44352F))) else Brush.linearGradient(listOf(Color(0xFF2A3D44), Color(0xFF22323A))))
-            .border(1.dp, if (prominent) Color(0x665A483D) else Color(0x334D6269), shape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+            .background(if (prominent) Color(0xFF192E29) else deskBackground)
+            .border(1.dp, if (prominent) Mint.copy(alpha = 0.55f) else deskEdge, shape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        CrakaText(stringResource(label), color = if (prominent) deskOrange else Ink, bold = true, size = 13)
+        CrakaText(stringResource(R.string.craka_desk_shell_mark), color = Mint, size = 14, mono = true)
+        CrakaText(stringResource(label), Modifier.weight(1f), color = if (prominent) Mint else Ink, size = 13, mono = true)
     }
 }

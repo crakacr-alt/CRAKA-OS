@@ -133,3 +133,8 @@ is an issue or PR. No body is needed. Stage files by name, not with
 - [docs/RELEASING.md](docs/RELEASING.md): Play releases (the maintainer's job)
 - [docs/plans/](docs/plans/): design plans for features that have landed.
   They are history: where a plan and the code disagree, the code is right
+
+
+## GitHub handoff
+
+For CRAKA work, use `develop` for Community and `develop-personal` for Personal; keep `main` stable. Read [HANDOFF.md](HANDOFF.md), [full specification index](docs/handoff/FULL_SPECIFICATION.md), and the edition status before editing. Never commit ignored personal properties, signing files, local server credentials, or machine-local paths. Stage named files, scan changed source and outgoing history for secrets, run targeted tests, record exact results, and push without force. See `docs/handoff/NEXT_AGENT.md`.

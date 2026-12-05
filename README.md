@@ -1,10 +1,18 @@
 # CRAKA OS
 
-CRAKA OS is a mobile engineering workspace for ARM64 Android, with Arch Linux ARM, AURA Glass for the terminal and Wayland windows, SSH/SFTP, Git, local AI and CRAKA Assistant.
+CRAKA OS / OmaLauncher is an ARM64 Android launcher and mobile engineering workspace, with Community and Personal editions. The active development branches are `develop` (Community) and `develop-personal` (Personal). `main` remains the stable upstream Community line and is not modified by this handoff.
 
-[Download the Community APK](https://github.com/crakacr-alt/CRAKA-OS/releases/latest) · [Borealis theme and QR](docs/CRAKA_BOREALIS.md) · [Install the Starter workspace by QR](docs/CRAKA_WORKSPACE_PACK.md) · [Community documentation in Russian](docs/CRAKA_COMMUNITY.md) · [AURA rendering](docs/CRAKA_AURA.md) · [Project and infrastructure automation](docs/CRAKA_AUTOMATION.md) · [CRAKA Assistant](docs/CRAKA_ASSISTANT.md) · [Test results](docs/CRAKA_TEST_RESULTS.md)
+- [Technical handoff and verified status](HANDOFF.md)
+- [Full technical specifications and privacy-redacted source copies](docs/handoff/FULL_SPECIFICATION.md)
+- [Architecture](docs/handoff/ARCHITECTURE.md)
+- [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
+- [Build guide](docs/handoff/BUILD_GUIDE.md) · [Test report](docs/handoff/TEST_REPORT.md)
+- [Design system](docs/handoff/DESIGN_SYSTEM.md) · [AI Core](docs/handoff/AI_CORE.md)
+- [Linux integration](docs/handoff/LINUX_INTEGRATION.md) · [Next agent](docs/handoff/NEXT_AGENT.md)
+- [Current project docs](docs/ARCHITECTURE.md), [Community](docs/CRAKA_COMMUNITY.md), [AURA](docs/CRAKA_AURA.md), [Assistant](docs/CRAKA_ASSISTANT.md), [test history](docs/CRAKA_TEST_RESULTS.md).
 
-The project retains Omalauncher's MIT license and its native Linux, Wayland and OWL implementation. The upstream README follows.
+The project retains Omalauncher's MIT license and native Linux, Wayland, and OWL implementation. Do not treat preview builds as stable releases.
+
 
 # Omalauncher
 

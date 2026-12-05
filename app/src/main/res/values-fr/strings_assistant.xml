@@ -19,6 +19,11 @@
     <string name="assistant_setup_voice_failed">Linux and Qwen are ready. Resume to retry the speech download.</string>
     <string name="assistant_setup_paused">Model preparation paused. Arch can finish its current step in the background.</string>
     <string name="assistant_setup_progress">Current stage · %1$d%%</string>
+    <string name="assistant_setup_components">Vérifications de la configuration · %1$d sur %2$d</string>
+    <string name="assistant_setup_pending">En attente</string>
+    <string name="assistant_setup_passed">Vérifié</string>
+    <string name="assistant_setup_transfer">%1$s sur %2$s · %3$s restants · %4$s/s</string>
+    <string name="assistant_setup_engine">Moteur llama.cpp</string>
     <string name="assistant_monitor">AI Monitor</string>
     <string name="assistant_monitor_loaded">Loaded on phone · %1$s</string>
     <string name="assistant_monitor_idle">none</string>

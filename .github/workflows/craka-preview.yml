@@ -1,0 +1,84 @@
+name: CRAKA preview CI
+on:
+  push:
+    branches: [develop, develop-personal]
+  pull_request:
+    branches: [develop, develop-personal]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: craka-preview-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        id: java17
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Configure safe Personal defaults
+        run: |
+          if [ -f craka-personal.properties.example ]; then
+            cp craka-personal.properties.example craka-personal.properties
+          fi
+      - name: Install native build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libarchive-tools
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "ndk;$ndk" "cmake;$cmake"
+      - uses: actions/cache@v6
+        id: native
+        with:
+          path: |
+            app/src/main/jniLibs
+            app/src/main/cpp/ghostty-vt
+            app/libs
+            build/zig
+            ~/.cache/zig
+          key: craka-native-${{ runner.os }}-${{ hashFiles('scripts/fetch-*.sh', 'patches/**') }}
+      - name: Build pinned native dependencies
+        if: steps.native.outputs.cache-hit != 'true'
+        env:
+          SHERPA_JAVA_HOME: ${{ steps.java17.outputs.path }}
+        run: |
+          scripts/fetch-proot.sh
+          scripts/fetch-ghostty-vt.sh
+          JAVA_HOME="$SHERPA_JAVA_HOME" scripts/fetch-sherpa.sh
+      - name: Test JVM and OWL
+        run: ./gradlew :owl:test :app:testFossDebugUnitTest :owl:owlJar
+      - name: Test native sanitizers
+        if: success() || failure()
+        run: scripts/sanitize-c.sh
+      - name: Build preview and lint both flavors
+        if: success() || failure()
+        run: ./gradlew :app:assembleFossDebug :app:lintFossDebug :app:lintPlayDebug
+      - name: Upload test and lint evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-reports-${{ github.sha }}
+          path: |
+            app/build/test-results/
+            owl/build/test-results/
+            app/build/reports/
+            owl/build/reports/
+          if-no-files-found: warn
+      - name: Upload debug preview APK (not compatible release signing)
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-preview-${{ github.sha }}
+          path: app/build/outputs/apk/foss/debug/*.apk
+          if-no-files-found: error

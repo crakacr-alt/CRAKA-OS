@@ -107,3 +107,8 @@
 - Подписанный UI Preview Debug находится в outputs текущего чата: CRAKA-OS-Community-0.6.1-ui-preview-debug-arm64.apk; SHA256 E027E9B9A32A730DAA3C84ECEC9D3ABC065A98DDA18C36D558CE0BBEA318B6E3. Не stable и не аппаратная приёмка S24 Ultra.
 - Изменения предыдущего агента сохранены в work/checkpoints/previous-agent-{0,1,2}.zip текущего чата. Остались незакоммиченными отдельно от UI. Personal AI Core интеграция продолжается в personal-candidate; пока не объявлять рабочим runtime по факту компиляции.
 
+
+
+## Terminal styling and publication handoff — 2026-12-05
+
+Flat terminal-style Linux action rows replace gradient/pill styling in both editions. Community targeted tests: 15/15 passed. Personal targeted tests: 20/20 passed after removing disallowed comment and lowering stale comment-baseline entries; no baseline count was raised. Both FOSS Debug and lint FOSS/Play tasks completed. Latest style not visually checked on device; physical S24 Ultra and current Personal runtime remain unverified. See docs/handoff/TEST_REPORT.md.

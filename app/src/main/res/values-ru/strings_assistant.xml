@@ -19,6 +19,11 @@
     <string name="assistant_setup_voice_failed">Linux и Qwen готовы. Продолжите установку, чтобы повторить загрузку речи.</string>
     <string name="assistant_setup_paused">Подготовка моделей приостановлена. Arch может закончить текущий этап в фоне.</string>
     <string name="assistant_setup_progress">Текущий этап · %1$d%%</string>
+    <string name="assistant_setup_components">Проверки установки · %1$d из %2$d</string>
+    <string name="assistant_setup_pending">Ожидает проверки</string>
+    <string name="assistant_setup_passed">Проверено</string>
+    <string name="assistant_setup_transfer">%1$s из %2$s · осталось %3$s · %4$s/с</string>
+    <string name="assistant_setup_engine">Движок llama.cpp</string>
     <string name="assistant_monitor">Монитор ИИ</string>
     <string name="assistant_monitor_loaded">На телефоне · %1$s</string>
     <string name="assistant_monitor_idle">модель выгружена</string>
