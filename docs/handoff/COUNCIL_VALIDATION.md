@@ -1,0 +1,9 @@
+# Personal AI Council candidate
+
+Related to Master §§33–36 and AI Core §§7–10, 14–15, 18.
+
+The console now opens an explicit local Council dialog with a task, role/model events, cancel and copy. Architect, Developer and Reviewer use the selected private model endpoint; for an on-device model, the user may opt into an installed second 0.8B/2B/4B model for planning and review. No experimental 9B model is automatically selected. No cloud API calls, shell execution, file changes or widget installation. Notes are used only on-device and only when opted in and the query has searchable terms. A revision gets a second model review; an ambiguous or negative verdict is not a pass. OWL preview compilation is not treated as project tests.
+
+Tests added: four JVM cases for deterministic routing, private PC separation, revision review, and passing review. CI not yet verified. Device acceptance: run with one and two installed models, verify actual roles/model IDs, cancel during inference, check memory/temperature and retry, verify notes opt-in, reject a review and verify no file/widget change. Project task execution and autonomous testing remain separate work; a model PASS is not a verified test result. The dialog does not store raw role logs automatically; copy is explicit.
+
+Verified earlier candidate CI: PR #2 [47547463454](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547463454), PR #3 [47547711011](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547711011), PR #4 [47547877181](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547877181). Their jobs report JVM/OWL, native sanitizers, preview assembly and both lints passed. Merged into their respective development branches; combined branch checks and hardware acceptance remain pending. A combined Personal run [47548747560](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47548747560) failed to resolve Kotlin Compose 2.5.0 before compilation; dependency versions were not changed.

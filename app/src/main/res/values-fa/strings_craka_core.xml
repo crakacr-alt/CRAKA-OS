@@ -18,4 +18,9 @@
     <string name="craka_core_note_body">متن یادداشت</string>
     <string name="craka_core_edit">ویرایش</string>
     <string name="craka_core_notes">یادداشت‌های هوش مصنوعی</string>
+    <string name="craka_core_council">شورای هوش مصنوعی</string>
+    <string name="craka_core_council_hint">با مدل‌های محلی برنامه‌ریزی، پیش‌نویس و بازبینی کن. فایل‌های پروژه یا سیستم تغییر نمی‌کنند.</string>
+    <string name="craka_core_council_partner">استفاده از مدل نصب‌شده دوم</string>
+    <string name="craka_core_council_unapproved">بازبینی موفق نبود؛ این پیش‌نویس تأیید نشده است.</string>
+    <string name="craka_core_council_approved">بازبینی مدل موفق بود؛ به معنی موفقیت آزمون‌های پروژه نیست.</string>
 </resources>

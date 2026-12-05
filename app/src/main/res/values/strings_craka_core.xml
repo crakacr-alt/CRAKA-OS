@@ -18,4 +18,9 @@
     <string name="craka_core_note_body">Note text</string>
     <string name="craka_core_edit">Edit</string>
     <string name="craka_core_notes">AI notes</string>
+    <string name="craka_core_council">AI Council</string>
+    <string name="craka_core_council_hint">Plan, draft and review with local models. No project or system files are changed.</string>
+    <string name="craka_core_council_partner">Use a second installed model</string>
+    <string name="craka_core_council_unapproved">Review did not pass; this is an unverified draft.</string>
+    <string name="craka_core_council_approved">Model review passed; this does not mean project tests passed.</string>
 </resources>
