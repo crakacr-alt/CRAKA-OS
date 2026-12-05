@@ -1,6 +1,7 @@
 package dev.omalauncher.voice
 
 import android.content.Context
+import android.os.Build
 import dev.omalauncher.voice.ModelFiles.Part
 import java.io.File
 
@@ -41,8 +42,12 @@ internal object SupertonicModel {
 
     fun speaks(language: String) = code(language) in LANGUAGES
 
+    fun supportsNativeAbi(abi: String?) = abi == "arm64-v8a"
+
+    val nativeSupported get() = supportsNativeAbi(Build.SUPPORTED_ABIS.firstOrNull())
+
     fun used(
         context: Context,
         language: String,
-    ) = speaks(language) && files.used(context)
+    ) = nativeSupported && speaks(language) && files.used(context)
 }

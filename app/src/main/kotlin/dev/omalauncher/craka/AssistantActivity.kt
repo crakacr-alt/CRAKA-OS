@@ -291,7 +291,7 @@ class AssistantActivity : ComponentActivity() {
         var autoVoiceLanguage by remember { mutableStateOf(preferences.getBoolean("voice_auto_language", true)) }
         var localVoice by remember(profile, language) { mutableIntStateOf(localVoiceId(profile, language)) }
         val ttsFiles = SupertonicModel.files
-        val installedTts = remember(ttsFiles.changes) { ttsFiles.downloaded(this) }
+        val installedTts = remember(ttsFiles.changes) { SupertonicModel.nativeSupported && ttsFiles.downloaded(this) }
         val speechFiles = ParakeetModel.files
         val installedSpeech = remember(speechFiles.changes) { speechFiles.downloaded(this) }
         val microphoneAvailable = offlineRecognition || installedSpeech && speechFiles.on(this)
@@ -620,11 +620,11 @@ class AssistantActivity : ComponentActivity() {
                             localVoice = (localVoice + 1) % SupertonicModel.VOICES
                             preferences.edit().putInt("local_voice_${profile.name}_$language", localVoice).apply()
                         }
-                    } else if (ttsFiles.downloading) {
+                    } else if (SupertonicModel.nativeSupported && ttsFiles.downloading) {
                         CrakaText(stringResource(R.string.assistant_voice_transfer,
                             ttsFiles.size(this@AssistantActivity, ttsFiles.done), ttsFiles.size(this@AssistantActivity, ttsFiles.size)))
                         Action(stringResource(android.R.string.cancel)) { ttsFiles.cancel() }
-                    } else {
+                    } else if (SupertonicModel.nativeSupported) {
                         Action(stringResource(R.string.voice_profile_download_tts, ttsFiles.size(this@AssistantActivity, ttsFiles.size))) {
                             ttsFiles.download(this@AssistantActivity)
                         }

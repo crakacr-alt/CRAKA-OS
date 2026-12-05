@@ -4,6 +4,8 @@ The assistant can select Senko-san, JARVIS, FRIDAY, Standard and Custom profiles
 
 The Voice Engine reuses the existing Sherpa-ONNX Supertonic runtime and hash-checked download manager. Voice generation runs on device. Android playback is available with installed offline voices if the local model is missing or the device budget disallows it. Preview and Stop use the assistant's normal playback path. The current preset sounds must be evaluated before selecting the final original character timbre.
 
+An x86-64 Android emulator reproduced a crash inside the ARM64 ONNX Runtime library under ABI translation. The assistant checks the device's primary ABI before selecting that library. The physical ARM64 synthesis check remains open.
+
 ## Engine evidence
 
 | Candidate | Verified upstream information |

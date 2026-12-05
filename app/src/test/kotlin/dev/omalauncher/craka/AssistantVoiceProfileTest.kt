@@ -16,4 +16,10 @@ class AssistantVoiceProfileTest {
         assertEquals(5, AssistantVoiceProfile.entries.size)
         assertTrue(AssistantVoiceProfile.entries.all { it.speaker in 0 until SupertonicModel.VOICES })
     }
+
+    @Test fun translatedArmLibrariesDoNotLoadTheNeuralEngine() {
+        assertTrue(SupertonicModel.supportsNativeAbi("arm64-v8a"))
+        assertFalse(SupertonicModel.supportsNativeAbi("x86_64"))
+        assertFalse(SupertonicModel.supportsNativeAbi(null))
+    }
 }
