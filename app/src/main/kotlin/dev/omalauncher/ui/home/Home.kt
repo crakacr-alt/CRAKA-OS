@@ -218,7 +218,7 @@ fun HomeScreen(
                         state.closePull()
                         state.closeScreens()
                         engine.openScreen = null
-                        state.requestedPage = it
+                        state.openWidgetPage(it)
                     }
             }
         }

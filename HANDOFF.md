@@ -54,3 +54,7 @@ Job status and artifact metadata were inspected; individual test XML counts and 
 ## Linux workspace refresh — candidate change
 
 Project shortcuts now refresh when the launcher resumes and clear when Linux is stopped or the launcher pauses, rather than retaining stale directory names. Device regression: create, rename and delete a project in Git/Files, return to Linux Home without changing the Linux mode, and verify that the first four shortcuts reflect the current directories. Stop Linux and verify that no stale project shortcut is actionable; restart Linux and verify that the list repopulates. Repeat with portrait/landscape and background/foreground transitions. This candidate has not yet been built or tested on a device.
+
+## Explicit widget navigation and compact Linux layout — candidate
+
+Explicit OWL page actions, workspace intents and Super+1–9 now switch out of Linux Workspace before requesting a widget page; the ordinary repeat-Home path still retains the selected desktop mode. On narrow screens Linux services and AI are placed before project shortcuts. The Linux scroll state survives drawer/panel composition changes, and its bottom inset uses the actual measured prompt-bar height and IME padding. The candidate includes navigation state regression tests. Not yet verified by a completed CI run or physical device. Manual checks: open a widget page via each explicit route, return to Linux via the header, scroll/open/close drawer, check the last row with the keyboard open, and verify portrait/landscape with large fonts.

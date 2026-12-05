@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -55,7 +55,7 @@ private val deskEdge = Color(0xFF36454B)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier) {
+internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Modifier, scrollState: ScrollState) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val phase = linuxPhase(runtime)
@@ -115,6 +115,9 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 DeskAction(R.string.craka_apps_short, Modifier.widthIn(min = 120.dp).weight(1f)) { state.open() }
             }
         }
+    }
+
+    val projectSection = @Composable {
         DeskCard {
             CrakaText(stringResource(R.string.craka_desk_projects), size = 14, bold = true, mono = true)
             if (running && resumed && projects.isNotEmpty()) for (project in projects) {
@@ -155,17 +158,21 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val wide = maxWidth >= 630.dp
         Column(
-            Modifier.widthIn(max = 1120.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.widthIn(max = 1120.dp).fillMaxWidth().verticalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) { workspace() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        workspace()
+                        projectSection()
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) { services() }
                 }
             } else {
                 workspace()
                 services()
+                projectSection()
             }
         }
     }

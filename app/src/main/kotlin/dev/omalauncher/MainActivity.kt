@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 val visiblePage = runtime.widgets.layout.screen.fromMain(page)
                 withTimeoutOrNull(8_000) {
                     snapshotFlow { visiblePage in runtime.widgets.pages }.first { it }
-                    state.requestedPage = visiblePage
+                    state.openWidgetPage(visiblePage)
                 }
             }
         }
@@ -333,7 +333,7 @@ class MainActivity : ComponentActivity() {
                 }
             KeyEvent.KEYCODE_F8 -> startActivity(Intent(this, dev.omalauncher.craka.AssistantActivity::class.java))
             KeyEvent.KEYCODE_A -> state.promptRequest = PromptRequest.Type
-            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> state.requestedPage = keyCode - KeyEvent.KEYCODE_0
+            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> state.openWidgetPage(keyCode - KeyEvent.KEYCODE_0)
             else -> return false
         }
         return true
