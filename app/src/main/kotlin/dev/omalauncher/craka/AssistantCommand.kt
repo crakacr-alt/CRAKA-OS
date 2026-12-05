@@ -3,13 +3,14 @@ package dev.omalauncher.craka
 import java.util.Locale
 
 internal sealed interface AssistantCommand {
-    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura, Browser, System, Workspace }
+    enum class Page : AssistantCommand { Settings, Wifi, Bluetooth, Mobile, Saver, Files, Terminal, Aura, Browser, System, Workspace, LinuxWorkspace, AndroidHome }
     enum class Info : AssistantCommand { Time, Date, Battery, Memory, Storage, Applications }
     enum class Media : AssistantCommand { Play, Pause, Next, Previous }
     data class Torch(val enabled: Boolean) : AssistantCommand
     data class Volume(val percent: Int) : AssistantCommand
     data class Brightness(val percent: Int) : AssistantCommand
     data class OpenApp(val name: String, val settings: Boolean = false) : AssistantCommand
+    data class VideoSearch(val query: String) : AssistantCommand
     data class Alarm(val hour: Int, val minute: Int) : AssistantCommand
     data class Timer(val seconds: Int) : AssistantCommand
     data class Note(val text: String) : AssistantCommand
@@ -23,7 +24,9 @@ private val phrases = mapOf(
     AssistantCommand.Page.Mobile to setOf("настройки мобильной сети", "open mobile network settings"),
     AssistantCommand.Page.Saver to setOf("открой энергосбережение", "open battery saver settings"),
     AssistantCommand.Page.Files to setOf("открой файлы", "открой файловый менеджер", "open files", "open file manager"),
-    AssistantCommand.Page.Terminal to setOf("открой терминал", "открой linux", "open terminal", "open linux"),
+    AssistantCommand.Page.Terminal to setOf("открой терминал", "open terminal"),
+    AssistantCommand.Page.LinuxWorkspace to setOf("открой linux", "открой линукс", "переключись на linux", "переключись на линукс", "открой рабочий стол linux", "open linux", "open linux workspace", "switch to linux"),
+    AssistantCommand.Page.AndroidHome to setOf("открой android", "открой андроид", "переключись на android", "переключись на андроид", "вернись в android", "open android", "switch to android"),
     AssistantCommand.Page.Aura to setOf("открой настройки стекла", "open glass settings", "open aura"),
     AssistantCommand.Page.Browser to setOf("открой браузер", "open browser"),
     AssistantCommand.Page.System to setOf("покажи состояние системы", "system status", "device status"),
@@ -54,6 +57,10 @@ internal fun normalizeAssistantText(text: String): String = text.trim().lowercas
 internal fun fastAssistantCommand(input: String): AssistantCommand? {
     val text = normalizeAssistantText(input)
     phrases[text]?.let { return it }
+    videoSearchCommand(input)?.let { return it }
+    if (text in setOf("открой youtube", "открой ютуб", "включи youtube", "включи ютуб", "open youtube")) {
+        return AssistantCommand.OpenApp("youtube")
+    }
     percentCommand.matchEntire(text)?.let {
         val (property, value) = it.destructured
         val percent = value.toInt().takeIf { number -> number in 0..100 } ?: return null
@@ -81,7 +88,29 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
         }
     Regex("^(?:запиши заметку|создай заметку|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
         .matchEntire(input.trim())?.let { return AssistantCommand.Note(it.groupValues[1].trim()) }
-    return null
+    return explicitAppRequest(input)
+}
+
+private val videoSearch = Regex(
+    "^(?:(?:открой|включи|запусти)\\s+(?:youtube|ютуб)\\s+и\\s+найди(?:\\s+видео)?|найди\\s+(?:на|в)\\s+(?:youtube|ютубе?)(?:\\s+видео)?|(?:open|launch)\\s+youtube\\s+and\\s+(?:search for|find)(?:\\s+videos? (?:about|on))?|search\\s+youtube\\s+for)[: ]+(.{1,200})$",
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun videoSearchCommand(input: String): AssistantCommand.VideoSearch? {
+    if (input.any(Char::isISOControl)) return null
+    val query = videoSearch.matchEntire(input.trim())?.groupValues?.get(1)?.trim()?.takeIf(String::isNotBlank)
+        ?: return null
+    return AssistantCommand.VideoSearch(query)
+}
+
+internal fun assistantAppAlias(name: String): String? = when (normalizeAssistantText(name)) {
+    "youtube", "ютуб" -> "com.google.android.youtube"
+    "chrome", "хром" -> "com.android.chrome"
+    "telegram", "телеграм", "телега" -> "org.telegram.messenger"
+    "whatsapp", "ватсап", "вотсап", "вацап" -> "com.whatsapp"
+    "chatgpt", "чат гпт", "чатгпт" -> "com.openai.chatgpt"
+    "vk", "вк", "вконтакте" -> "com.vkontakte.android"
+    else -> null
 }
 
 private val workspaceVerb = Regex("^(?:создай|сделай|добавь|подготовь|create|build|make|add) ")
@@ -90,4 +119,11 @@ private val workspaceObject = Regex("(?:виджет|рабоч(?:ий стол|
 internal fun assistantWorkspaceRequest(text: String): Boolean {
     val normalized = normalizeAssistantText(text)
     return workspaceVerb.containsMatchIn(normalized) && workspaceObject.containsMatchIn(normalized)
+}
+
+internal fun assistantPersona(name: String, russian: Boolean): String {
+    val character = if (name.equals("Senko-san", ignoreCase = true) || name.equals("Сенко-сан", ignoreCase = true)) {
+        "You are Senko-san, a warm, attentive fox-themed engineering assistant. Be friendly and informal, practical, and honest. Do not pretend to have acted or observed anything you have not."
+    } else "You are a practical engineering assistant. Be helpful, concise and honest."
+    return character + if (russian) " Reply in Russian using informal ты unless the user requests another language." else " Reply in English unless the user requests another language."
 }
