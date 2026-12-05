@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Chất lượng hiệu ứng</string>
+    <string name="aura_quality_minimal">Tối thiểu</string>
+    <string name="aura_quality_standard">Tiêu chuẩn</string>
+    <string name="aura_quality_enhanced">AURA tăng cường</string>
+    <string name="aura_aurora">Cực quang chuyển động</string>
+    <string name="aura_snow">Tuyết</string>
+    <string name="aura_particles">Hạt</string>
+    <string name="aura_glow">Quầng sáng</string>
+    <string name="aura_refraction">Khúc xạ kính · %1$d%%</string>
+    <string name="aura_motion_intensity">Cường độ chuyển động · %1$d%%</string>
+</resources>

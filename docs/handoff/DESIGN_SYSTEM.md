@@ -12,3 +12,13 @@ Linux controls must look like terminal commands/widgets: compact, utilitarian, c
 
 ## Acceptance still needed
 Review portrait and landscape on Galaxy S24 Ultra, text scaling, keyboard/IME, contrast, talkback, scroll versus horizontal swipes, and empty-page navigation. Ensure command rows remain legible and controls do not shrink below touch target. No screenshot/evidence of final restyle on device exists yet.
+
+## Live scenes and AURA optics
+
+Borealis uses slow northern lights, a gentle glow over the lake, soft reflections, drifting mist and wind. Winter scenes may add fine snow and sparse particles at different depths. Keep the sky and foreground quiet around text, widgets and terminal controls.
+
+Glass panels use the same scene coordinates and phase as the wallpaper. Bright regions color the rim and shape the highlights. Refraction and glow should stay legible through swipes, widget redraws and desktop resizing.
+
+AURA Studio must offer Off, Minimal, Standard and Enhanced AURA profiles. Give independent control of aurora motion, snow, particles, glow, glass refraction and motion intensity. Preserve the selected settings through restart and let device limits reduce the effective quality temporarily.
+
+This is a CRAKA OS 1.0 release criterion. Test sustained rendering and input responsiveness in portrait, landscape and DeX on Galaxy S24 Ultra, including battery saver, thermal pressure, app launches, Linux workloads, local AI and widgets. See [AURA rendering and acceptance](AURA_EFFECTS.md).

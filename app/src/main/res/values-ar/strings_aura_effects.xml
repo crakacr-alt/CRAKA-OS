@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">جودة المؤثرات</string>
+    <string name="aura_quality_minimal">بسيطة</string>
+    <string name="aura_quality_standard">قياسية</string>
+    <string name="aura_quality_enhanced">AURA محسّن</string>
+    <string name="aura_aurora">شفق متحرك</string>
+    <string name="aura_snow">ثلج</string>
+    <string name="aura_particles">جسيمات</string>
+    <string name="aura_glow">توهج</string>
+    <string name="aura_refraction">انكسار الزجاج · %1$d%%</string>
+    <string name="aura_motion_intensity">شدة الحركة · %1$d%%</string>
+</resources>

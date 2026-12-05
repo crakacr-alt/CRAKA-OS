@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">エフェクトの品質</string>
+    <string name="aura_quality_minimal">最小</string>
+    <string name="aura_quality_standard">標準</string>
+    <string name="aura_quality_enhanced">強化 AURA</string>
+    <string name="aura_aurora">動くオーロラ</string>
+    <string name="aura_snow">雪</string>
+    <string name="aura_particles">粒子</string>
+    <string name="aura_glow">発光</string>
+    <string name="aura_refraction">ガラスの屈折 · %1$d%%</string>
+    <string name="aura_motion_intensity">動きの強さ · %1$d%%</string>
+</resources>
