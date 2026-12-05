@@ -1,0 +1,100 @@
+name: CRAKA release validation
+on:
+  push:
+    branches: [develop, develop-personal]
+  pull_request:
+    branches: [develop, develop-personal]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: craka-release-validation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        id: java17
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Configure safe Personal defaults
+        run: |
+          if [ -f craka-personal.properties.example ]; then
+            cp craka-personal.properties.example craka-personal.properties
+          fi
+      - name: Install native build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libarchive-tools
+          ndk=$(sed -n 's/^NDK_VERSION=//p' scripts/fetch-proot.sh)
+          cmake=$(sed -n 's/^CMAKE_VERSION=//p' scripts/fetch-sherpa.sh)
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1" "ndk;$ndk" "cmake;$cmake"
+      - uses: actions/cache@v6
+        id: native
+        with:
+          path: |
+            app/src/main/jniLibs
+            app/src/main/cpp/ghostty-vt
+            app/libs
+            build/zig
+            ~/.cache/zig
+          key: craka-native-${{ runner.os }}-${{ hashFiles('scripts/fetch-*.sh', 'patches/**') }}
+      - name: Build pinned native dependencies
+        if: steps.native.outputs.cache-hit != 'true'
+        env:
+          SHERPA_JAVA_HOME: ${{ steps.java17.outputs.path }}
+        run: |
+          scripts/fetch-proot.sh
+          scripts/fetch-ghostty-vt.sh
+          JAVA_HOME="$SHERPA_JAVA_HOME" scripts/fetch-sherpa.sh
+      - name: Build minified unsigned FOSS release and lint both release flavors
+        run: ./gradlew :app:assembleFossRelease :app:lintFossRelease :app:lintPlayRelease -Pcraka.unsignedRelease=true
+      - name: Inspect release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/foss/release/*-unsigned.apk)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          unzip -tq "$apk"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$aapt"
+          mkdir -p release-validation
+          "$aapt" dump badging "$apk" > release-validation/badging.txt
+          grep -q '^package: name=' release-validation/badging.txt
+          grep -q "^native-code:.*'arm64-v8a'" release-validation/badging.txt
+          if grep -q '^application-debuggable' release-validation/badging.txt; then
+            echo "Release APK is debuggable." >&2
+            exit 1
+          fi
+          unzip -Z1 "$apk" > release-validation/entries.txt
+          grep -qx 'lib/arm64-v8a/libproot.so' release-validation/entries.txt
+          test -s app/build/outputs/mapping/fossRelease/mapping.txt
+          cp app/build/outputs/mapping/fossRelease/mapping.txt release-validation/mapping.txt
+          cp "$apk" release-validation/craka-release-UNSIGNED.apk
+          printf '%s\n' "$GITHUB_SHA" > release-validation/source-sha.txt
+          (cd release-validation && sha256sum craka-release-UNSIGNED.apk mapping.txt > SHA256SUMS)
+      - name: Upload unsigned release validation artifact (not installable)
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-release-UNSIGNED-validation-${{ github.sha }}
+          path: release-validation/
+          if-no-files-found: error
+      - name: Upload release lint reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-release-reports-${{ github.sha }}
+          path: app/build/reports/
+          if-no-files-found: warn

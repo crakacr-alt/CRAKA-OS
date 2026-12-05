@@ -12,6 +12,16 @@ plugins {
 
 val uploadKey = rootProject.file("keystore.properties").takeIf { it.exists() }
     ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+val unsignedRelease = providers.gradleProperty("craka.unsignedRelease").orNull == "true"
+val requireReleaseSigning = providers.gradleProperty("craka.requireReleaseSigning").orNull == "true"
+check(!unsignedRelease || !requireReleaseSigning) { "Unsigned validation and owner release signing are mutually exclusive." }
+if (requireReleaseSigning) {
+    check(uploadKey != null) { "A release requires the owner's ignored keystore.properties." }
+    check(listOf("storeFile", "storePassword", "keyAlias", "keyPassword").all { !uploadKey.getProperty(it).isNullOrBlank() }) {
+        "Owner release signing configuration is incomplete."
+    }
+    check(rootProject.file(uploadKey.getProperty("storeFile")).isFile) { "Owner release keystore is unavailable." }
+}
 
 // The NDK proot is built with (scripts/fetch-proot.sh); wlbridge uses the same one.
 val prootNdk = rootProject.file("scripts/fetch-proot.sh").readLines().first { it.startsWith("NDK_VERSION=") }.substringAfter('=')
@@ -88,7 +98,7 @@ extensions.configure<ApplicationExtension> {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-sherpa.pro", "proguard-reproducible.pro")
-            signingConfig = signingConfigs.getByName(if (uploadKey != null) "release" else "debug")
+            signingConfig = if (unsignedRelease) null else signingConfigs.getByName(if (uploadKey != null) "release" else "debug")
         }
     }
 }
