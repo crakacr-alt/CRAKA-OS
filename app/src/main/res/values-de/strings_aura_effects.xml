@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Effektqualität</string>
+    <string name="aura_quality_minimal">minimal</string>
+    <string name="aura_quality_standard">standard</string>
+    <string name="aura_quality_enhanced">AURA verstärkt</string>
+    <string name="aura_aurora">bewegtes Nordlicht</string>
+    <string name="aura_snow">Schnee</string>
+    <string name="aura_particles">Partikel</string>
+    <string name="aura_glow">Leuchten</string>
+    <string name="aura_refraction">Glasbrechung · %1$d%%</string>
+    <string name="aura_motion_intensity">Bewegungsintensität · %1$d%%</string>
+</resources>

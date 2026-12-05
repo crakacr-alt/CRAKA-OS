@@ -5,13 +5,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxScope
@@ -56,13 +55,10 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.AbsoluteAlignment
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -98,16 +94,12 @@ import dev.omalauncher.ui.keysRoot
 import dev.omalauncher.ui.settings.SetupScreen
 import dev.omalauncher.ui.store.ShareWidgetScreen
 import dev.omalauncher.ui.store.SharedWidgetScreen
-import dev.omalauncher.ui.wallpaperCrop
-import androidx.compose.ui.graphics.ImageBitmap
-
-import androidx.compose.ui.graphics.asImageBitmap
-
+import dev.omalauncher.craka.AuraBackdrop
 import dev.omalauncher.craka.LocalWorkspaceGlass
 import dev.omalauncher.craka.WorkspaceGlass
 import dev.omalauncher.craka.WorkspaceSkin
-import androidx.compose.runtime.FloatState
 import dev.omalauncher.craka.auraWallpaper
+import dev.omalauncher.craka.rememberAuraFrame
 import dev.omalauncher.craka.workspaceLens
 
 @Composable
@@ -138,19 +130,23 @@ private fun BoxScope.DesktopScreen(runtime: Runtime, state: LauncherState, onToo
     val hasCustom = remember(aura.revision, appearance.useCustomBackdrop) { aura.custom }
     val live = runtime.themes.liveWallpaperActive
     val bitmap = if (!live || hasCustom || borealis) auraWallpaper(runtime) else null
-    val image = remember(bitmap) { bitmap?.asImageBitmap() }
+    val scene = aura.isBorealisArtwork(bitmap)
     val offset = remember(state) { { state.wallpaperOffset } }
-    val ambient = rememberBorealisMotion(borealis && !appearance.reducedMotion && !state.homeCovered &&
-        !runtime.terminals.typing && runtime.widgets.openScreen == null)
-    val motion = remember(ambient) { { ambient.floatValue } }
-    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, motion) else null
+    val frame = rememberAuraFrame(
+        appearance.effects,
+        visible = bitmap != null && (scene || appearance.enabled) && !state.homeCovered &&
+            !runtime.terminals.typing && runtime.widgets.openScreen == null,
+        animate = scene && !appearance.reducedMotion,
+    )
+    if (bitmap != null) AuraBackdrop(bitmap, scene, appearance.effects, frame, offset, Modifier.fillMaxSize())
+    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, scene, frame) else null
     CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
-        DesktopContent(runtime, state, image, if (borealis) ambient else null, onTools)
+        DesktopContent(runtime, state, borealis, onTools)
     }
 }
 
 @Composable
-private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wallpaper: ImageBitmap?, borealis: FloatState?, onTools: () -> Unit) {
+private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, borealis: Boolean, onTools: () -> Unit) {
     val context = LocalContext.current
     val glass = LocalWorkspaceGlass.current
     BackHandler {
@@ -163,21 +159,8 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
         }
     }
 
-    if (wallpaper != null) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            val src = wallpaperCrop(wallpaper.width, wallpaper.height, size.width.toInt(), size.height.toInt(), state.wallpaperOffset)
-            drawImage(
-                wallpaper,
-                srcOffset = IntOffset(src.left, src.top),
-                srcSize = IntSize(src.width(), src.height()),
-                dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                filterQuality = FilterQuality.Medium,
-            )
-        }
-    }
-    if (borealis != null) BorealisAmbient(borealis)
     val panelShown by remember(state) { derivedStateOf { state.drawer.value > 0.01f } }
-    val workspace = borealis != null && state.showWorkspace
+    val workspace = borealis && state.showWorkspace
     val workspaceScroll = rememberScrollState()
     val workspaceBarRoom = with(LocalDensity.current) {
         state.barHeight.takeIf { it > 0 }?.toDp() ?: (PromptBarHeight + 20.dp)
@@ -277,7 +260,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
         )
     }
     val locked = runtime.terminals.locked
-    val side = if (borealis != null) null else homeSide()
+    val side = if (borealis) null else homeSide()
     if (side != null && !panelShown) {
         if (!runtime.terminals.typing) {
             CompositionLocalProvider(LocalBackdrop provides backdrop) {
@@ -334,16 +317,16 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, wall
                                 home = state.homeEntry,
                             )
                         }
-                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked), localWorkspace = borealis != null)
+                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked), localWorkspace = borealis)
                     }
                 }
             }
         }
     }
 
-    if (!panelShown && (borealis != null || !state.faceShowing) && !state.homeCovered && state.pulled == null &&
+    if (!panelShown && (borealis || !state.faceShowing) && !state.homeCovered && state.pulled == null &&
         !runtime.terminals.typing && runtime.widgets.openScreen == null) {
-        DesktopHeader(borealis != null, workspace, { state.showWorkspace = !state.showWorkspace }, onTools)
+        DesktopHeader(borealis, workspace, { state.showWorkspace = !state.showWorkspace }, onTools)
     }
     HomeMenu(runtime, state)
     PulledPanel(runtime, state)

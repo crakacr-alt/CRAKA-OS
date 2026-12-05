@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Qualità degli effetti</string>
+    <string name="aura_quality_minimal">Minima</string>
+    <string name="aura_quality_standard">Standard</string>
+    <string name="aura_quality_enhanced">AURA potenziato</string>
+    <string name="aura_aurora">Aurora animata</string>
+    <string name="aura_snow">Neve</string>
+    <string name="aura_particles">Particelle</string>
+    <string name="aura_glow">Bagliore</string>
+    <string name="aura_refraction">Rifrazione del vetro · %1$d%%</string>
+    <string name="aura_motion_intensity">Intensità del movimento · %1$d%%</string>
+</resources>

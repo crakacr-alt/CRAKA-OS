@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aura_quality">Kualitas efek</string>
+    <string name="aura_quality_minimal">Minimal</string>
+    <string name="aura_quality_standard">Standar</string>
+    <string name="aura_quality_enhanced">AURA ditingkatkan</string>
+    <string name="aura_aurora">Aurora bergerak</string>
+    <string name="aura_snow">Salju</string>
+    <string name="aura_particles">Partikel</string>
+    <string name="aura_glow">Pendar</string>
+    <string name="aura_refraction">Pembiasan kaca · %1$d%%</string>
+    <string name="aura_motion_intensity">Intensitas gerakan · %1$d%%</string>
+</resources>

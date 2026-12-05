@@ -1,5 +1,6 @@
 package dev.omalauncher.craka
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -36,6 +37,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,8 +74,9 @@ internal data class AuraAppearance(
     val skin: WorkspaceSkin = WorkspaceSkin.Classic,
     val useCustomBackdrop: Boolean = true,
     val borealisPanel: String? = null,
+    val effects: AuraEffects = AuraEffects(),
 ) {
-    val enabled get() = material != AuraMaterial.Off
+    val enabled get() = material != AuraMaterial.Off && effects.quality != AuraQuality.Off
     val terminalOpacity get() = if (enabled) .90f - strength * .004f else 1f
 }
 
@@ -94,6 +98,14 @@ internal class AuraStore(context: Context) {
             WorkspaceSkin.entries.firstOrNull { it.name == prefs.getString("workspace_skin", null) } ?: WorkspaceSkin.Classic,
             prefs.getBoolean("use_custom_backdrop", true),
             prefs.getString("borealis_panel", null),
+            AuraEffects(
+                quality = AuraQuality.entries.firstOrNull { it.name == prefs.getString("effect_quality", null) } ?: AuraQuality.Standard,
+                aurora = prefs.getBoolean("effect_aurora", true),
+                snow = prefs.getBoolean("effect_snow", true),
+                particles = prefs.getBoolean("effect_particles", true),
+                glow = prefs.getBoolean("effect_glow", true),
+                motion = prefs.getInt("effect_motion", 50).coerceIn(0, 100),
+            ),
         ),
     )
         private set
@@ -101,6 +113,9 @@ internal class AuraStore(context: Context) {
         private set
     val hasCustomPhoto get() = file.isFile
     val custom get() = appearance.useCustomBackdrop && hasCustomPhoto
+
+    fun isBorealisArtwork(bitmap: Bitmap?) =
+        appearance.skin == WorkspaceSkin.Borealis && bitmap != null && bitmap === borealisArtwork
 
     fun update(next: AuraAppearance) {
         appearance = next
@@ -111,6 +126,12 @@ internal class AuraStore(context: Context) {
             .putString("workspace_skin", next.skin.name)
             .putBoolean("use_custom_backdrop", next.useCustomBackdrop)
             .putString("borealis_panel", next.borealisPanel)
+            .putString("effect_quality", next.effects.quality.name)
+            .putBoolean("effect_aurora", next.effects.aurora)
+            .putBoolean("effect_snow", next.effects.snow)
+            .putBoolean("effect_particles", next.effects.particles)
+            .putBoolean("effect_glow", next.effects.glow)
+            .putInt("effect_motion", next.effects.motion)
             .apply()
     }
 
@@ -174,17 +195,21 @@ internal fun AuraSurface(
     tint: Color = Backdrop,
     shade: Float = .28f,
     interactive: Boolean = false,
+    borealis: Boolean = false,
+    frame: State<AuraFrame>? = null,
 ) {
     val photo = wallpaper ?: AuraSample.image
+    val effectiveFrame = frame ?: rememberAuraFrame(appearance.effects, visible = appearance.enabled, animate = false)
     val ripple = remember { Animatable(1f) }
     var center by remember { mutableStateOf(Offset.Zero) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    val canTouch = interactive && appearance.enabled && !appearance.reducedMotion
+    val canTouch = Build.VERSION.SDK_INT >= 33 && interactive && appearance.enabled && !appearance.reducedMotion
     val touch = if (canTouch) Modifier.pointerInput(power) {
         detectTapGestures { point ->
-            if (power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) return@detectTapGestures
+            if (effectiveFrame.value.quality == AuraQuality.Off || !ValueAnimator.areAnimatorsEnabled() ||
+                power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) return@detectTapGestures
             center = Offset(point.x / size.width, point.y / size.height)
             scope.launch {
                 ripple.snapTo(0f)
@@ -195,18 +220,31 @@ internal fun AuraSurface(
     Canvas(
         modifier.then(touch).drawWithCache {
             val bitmap = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-            val scale = max(size.width / photo.width, size.height / photo.height)
-            bitmap.setLocalMatrix(Matrix().apply {
-                setScale(scale, scale)
-                postTranslate((size.width - photo.width * scale) / 2f, (size.height - photo.height * scale) / 2f)
-            })
+            val crop = auraCrop(photo, size.width.toInt(), size.height.toInt(), .5f, borealis)
+            val sx = size.width / crop.width().coerceAtLeast(1)
+            val sy = size.height / crop.height().coerceAtLeast(1)
+            val map = Matrix().apply {
+                setScale(sx, sy)
+                postTranslate(-crop.left * sx, -crop.top * sy)
+            }
+            bitmap.setLocalMatrix(map)
             val original = ShaderBrush(bitmap)
             val lens = if (Build.VERSION.SDK_INT >= 33 && appearance.enabled) AuraLens.create(bitmap) else null
+            val scene = if (borealis && Build.VERSION.SDK_INT >= 33) BorealisScene.create(photo) else null
+            if (Build.VERSION.SDK_INT >= 33) scene?.shader?.setLocalMatrix(map)
             onDrawBehind {
                 if (size.width < 1f || size.height < 1f) return@onDrawBehind
-                if (lens != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                    lens.update(size.width, size.height, appearance, center, if (canTouch) ripple.value else 1f)
-                    drawRect(lens.brush)
+                val current = effectiveFrame.value
+                if (Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                    val live = scene?.takeIf { current.time > 0f }
+                    live?.update(appearance.effects, current)
+                    if (lens != null && current.quality != AuraQuality.Off) {
+                        lens.setWallpaper(live?.shader ?: bitmap)
+                        lens.update(size.width, size.height, appearance, center, if (canTouch) ripple.value else 1f, current)
+                        drawRect(lens.brush)
+                    } else {
+                        drawRect(live?.brush ?: original)
+                    }
                 } else {
                     drawRect(original)
                 }
@@ -220,17 +258,19 @@ internal fun AuraSurface(
 internal class AuraLens(private val shader: RuntimeShader) {
     val brush = ShaderBrush(shader)
 
-    fun setWallpaper(input: BitmapShader) {
+    fun setWallpaper(input: Shader) {
         shader.setInputShader("wallpaper", input)
     }
 
-    fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float, motion: Float = 0f) {
+    fun update(width: Float, height: Float, appearance: AuraAppearance, touch: Offset, phase: Float, frame: AuraFrame) {
         shader.setFloatUniform("extent", width, height)
-        shader.setFloatUniform("amount", appearance.strength / 100f)
+        shader.setFloatUniform("amount", appearance.strength / 100f * if (frame.quality == AuraQuality.Minimal) .55f else 1f)
         shader.setFloatUniform("material", appearance.material.ordinal.toFloat())
         shader.setFloatUniform("contact", touch.x, touch.y)
         shader.setFloatUniform("phase", phase)
-        shader.setFloatUniform("drift", motion)
+        shader.setFloatUniform("drift", frame.time)
+        shader.setFloatUniform("glow", if (appearance.effects.glow) frame.quality.light else 0f)
+        shader.setFloatUniform("dispersionEnabled", if (frame.quality == AuraQuality.Enhanced) 1f else 0f)
     }
 
     companion object {
@@ -276,6 +316,8 @@ uniform float material;
 uniform float2 contact;
 uniform float phase;
 uniform float drift;
+uniform float glow;
+uniform float dispersionEnabled;
 
 float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 half4 main(float2 p) {
@@ -287,11 +329,12 @@ half4 main(float2 p) {
     float2 inset = abs(center) - (extent * .5 - radius);
     float2 corner = max(inset, float2(0.0));
     float edgeDist = radius - length(corner) - min(0.0, max(inset.x, inset.y));
-    float edge = 1.0 - smoothstep(0.0, clamp(shortest * .18, 8.0, 32.0), edgeDist);
+    float edgeWidth = clamp(shortest * .18, 8.0, 32.0);
+    float edge = 1.0 - smoothstep(0.0, edgeWidth, edgeDist);
     float2 normal = length(corner) > .01 ? normalize(corner)
         : (inset.x > inset.y ? float2(1.0, 0.0) : float2(0.0, 1.0));
     normal *= sign(center);
-    float2 ray = n * 4.0 + normal * edge * (10.0 + edge * 24.0);
+    float2 ray = n * 2.0 + normal * edge * edgeWidth * .28;
     float frost = 0.0;
     if (material == 2.0) {
         float2 facets = float2(uv.x * 17.0 + uv.y * 6.0, uv.y * 19.0 - uv.x * 7.0);
@@ -315,16 +358,22 @@ half4 main(float2 p) {
     float2 fromTouch = (uv - contact) * float2(extent.x / max(extent.y, 1.0), 1.0);
     float dist = length(fromTouch);
     float wave = exp(-24.0 * abs(dist - phase * .78)) * (1.0 - phase);
-    ray += fromTouch / max(dist, .01) * wave * 30.0;
-    float2 refracted = p - ray * amount * clamp(min(extent.x, extent.y) / 180.0, .32, 2.0);
-    float2 dispersion = ray * amount * .065;
-    half3 color = half3(wallpaper.eval(refracted + dispersion).r,
-                       wallpaper.eval(refracted).g,
-                       wallpaper.eval(refracted - dispersion).b);
+    ray += fromTouch / max(dist, .01) * wave * 18.0;
+    float2 refracted = p - ray * amount * clamp(shortest / 180.0, .32, 1.35);
+    half3 color = wallpaper.eval(refracted).rgb;
+    if (dispersionEnabled > 0.0 && amount > 0.0) {
+        float2 spread = ray * amount * .065;
+        color.r = wallpaper.eval(refracted + spread).r;
+        color.b = wallpaper.eval(refracted - spread).b;
+    }
     float facing = .35 + .65 * max(0.0, dot(normal, float2(-.45, -.89)));
-    half shine = half(amount * (pow(edge, 4.0) * .44 * facing + frost * .25 + wave * .19));
-    float glint = drift > 0.0 ? amount * pow(edge, 2.0) * (.045 + .04 * sin(drift * .85 + uv.x * 5.0 + uv.y * 3.0)) : 0.0;
-    return half4(color + half3(.53,.73,.92) * shine + half3(.28,.92,.73) * half(glint), 1.0);
+    half shine = half(amount * (frost * .25 + wave * .19));
+    float luminance = dot(float3(color), float3(.21, .72, .07));
+    float bright = smoothstep(.10, .45, luminance);
+    float glint = drift > 0.0 ? .045 + .04 * sin(drift * .85 + uv.x * 5.0 + uv.y * 3.0) : 0.0;
+    float rim = glow * (pow(edge, 4.0) * facing * (.08 + bright * .28) + edge * edge * glint * (.25 + bright));
+    half3 light = mix(half3(.52, .68, .84), color, half(.54));
+    return half4(clamp(color + half3(.53, .73, .92) * shine + light * half(rim), half3(0.0), half3(1.0)), 1.0);
 }
 """
 
@@ -333,6 +382,9 @@ internal fun AuraStudio(runtime: Runtime) {
     val store = runtime.aura
     val appearance = store.appearance
     val picture = auraWallpaper(runtime)
+    val effects = appearance.effects
+    val borealis = store.isBorealisArtwork(picture)
+    val previewFrame = rememberAuraFrame(effects, visible = true, animate = borealis && !appearance.reducedMotion)
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -364,7 +416,8 @@ internal fun AuraStudio(runtime: Runtime) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.fillMaxWidth().height(192.dp).clip(RoundedCornerShape(18.dp))) {
-            AuraSurface(appearance, picture, Modifier.fillMaxSize(), shade = .42f, interactive = true)
+            AuraSurface(appearance, picture, Modifier.fillMaxSize(), shade = .30f, interactive = true,
+                borealis = borealis, frame = previewFrame)
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 CrakaText(stringResource(R.string.craka_aura_preview), bold = true, size = 17)
                 CrakaText("craka@arch ~ $", color = Mint, mono = true)
@@ -393,7 +446,7 @@ internal fun AuraStudio(runtime: Runtime) {
             }
         }
         if (Build.VERSION.SDK_INT < 33) CrakaText(stringResource(R.string.craka_aura_fallback), color = Muted)
-        CrakaText(stringResource(R.string.craka_aura_strength, appearance.strength), bold = true)
+        CrakaText(stringResource(R.string.aura_refraction, appearance.strength), bold = true)
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Action(stringResource(R.string.craka_aura_less), Modifier.weight(1f), enabled = appearance.strength > 0) {
                 store.update(appearance.copy(strength = (appearance.strength - 10).coerceAtLeast(0)))
@@ -406,6 +459,43 @@ internal fun AuraStudio(runtime: Runtime) {
             stringResource(if (appearance.reducedMotion) R.string.craka_aura_motion_off else R.string.craka_aura_motion_on),
             Modifier.fillMaxWidth(), highlight = appearance.reducedMotion,
         ) { store.update(appearance.copy(reducedMotion = !appearance.reducedMotion)) }
+
+        CrakaText(stringResource(R.string.aura_quality), bold = true)
+        for (row in AuraQuality.entries.chunked(2)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                for (quality in row) {
+                    Action(stringResource(quality.label), Modifier.weight(1f).semantics { selected = effects.quality == quality },
+                        highlight = effects.quality == quality) {
+                        store.update(appearance.copy(effects = effects.copy(quality = quality)))
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Action(stringResource(R.string.aura_aurora), Modifier.weight(1f).semantics { selected = effects.aurora }, highlight = effects.aurora) {
+                store.update(appearance.copy(effects = effects.copy(aurora = !effects.aurora)))
+            }
+            Action(stringResource(R.string.aura_snow), Modifier.weight(1f).semantics { selected = effects.snow }, highlight = effects.snow) {
+                store.update(appearance.copy(effects = effects.copy(snow = !effects.snow)))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Action(stringResource(R.string.aura_particles), Modifier.weight(1f).semantics { selected = effects.particles }, highlight = effects.particles) {
+                store.update(appearance.copy(effects = effects.copy(particles = !effects.particles)))
+            }
+            Action(stringResource(R.string.aura_glow), Modifier.weight(1f).semantics { selected = effects.glow }, highlight = effects.glow) {
+                store.update(appearance.copy(effects = effects.copy(glow = !effects.glow)))
+            }
+        }
+        CrakaText(stringResource(R.string.aura_motion_intensity, effects.motion), bold = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Action(stringResource(R.string.craka_aura_less), Modifier.weight(1f), enabled = effects.motion > 0) {
+                store.update(appearance.copy(effects = effects.copy(motion = (effects.motion - 10).coerceAtLeast(0))))
+            }
+            Action(stringResource(R.string.craka_aura_more), Modifier.weight(1f), enabled = effects.motion < 100) {
+                store.update(appearance.copy(effects = effects.copy(motion = (effects.motion + 10).coerceAtMost(100))))
+            }
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Action(stringResource(R.string.craka_aura_pick_photo), Modifier.weight(1f), enabled = !busy) { photo.launch("image/*") }
