@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">Importa pacchetto personaggio</string>
+    <string name="character_pack_remove">Disattiva pacchetto personaggio</string>
+</resources>

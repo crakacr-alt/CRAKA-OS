@@ -17,4 +17,4 @@ Never extract browser credentials/tokens. Cloud/API access is optional and needs
 
 ## Senko-san
 
-The handoff request explicitly names Senko-san as part of AI/persona requirements. Preserve this requirement; the three attached specification sources do not contain that name, and no current implementation/runtime evidence was found. Treat persona integration as outstanding and confirm intended behavior from the user before claiming completion.
+The [Companion acceptance criteria](CHARACTER_SYSTEM.md) are mandatory for 1.0. Community already has bilingual command routing and optional local recognition. The assistant still needs to integrate the existing Sherpa-ONNX playback path, persist voice profiles and verify continuous dialogue and model/voice licensing on S24 Ultra.

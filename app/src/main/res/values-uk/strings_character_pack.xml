@@ -1,0 +1,4 @@
+<resources>
+    <string name="character_pack_import">Імпортувати пакет персонажа</string>
+    <string name="character_pack_remove">Вимкнути пакет персонажа</string>
+</resources>
