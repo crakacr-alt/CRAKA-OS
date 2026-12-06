@@ -309,6 +309,10 @@ internal fun ProjectAgentDialog(
                     checkTask?.start()
                 }
             }
+            if (checkTask != null) {
+                CrakaText(stringResource(R.string.craka_wait), color = Muted)
+                Action(stringResource(android.R.string.cancel)) { checkTask?.cancel() }
+            }
             CrakaText(stringResource(R.string.project_queue_title), bold = true)
             if (queueError) CrakaText(stringResource(R.string.project_queue_unavailable), color = Pink)
             queue?.let { current ->
@@ -362,10 +366,6 @@ internal fun ProjectAgentDialog(
                 checkChoice?.let { check ->
                     CrakaText(check.command, mono = true)
                     Action(stringResource(R.string.project_check_run), enabled = !locked) { startCheck(check) }
-                }
-                if (checkTask != null) {
-                    CrakaText(stringResource(R.string.craka_wait), color = Muted)
-                    Action(stringResource(android.R.string.cancel)) { checkTask?.cancel() }
                 }
                 if (checkError) CrakaText(stringResource(R.string.files_failed), color = Pink)
                 report?.let { result ->
