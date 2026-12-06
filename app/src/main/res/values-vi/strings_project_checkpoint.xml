@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Tác vụ gần nhất và mã thoát được lưu cục bộ, không lưu đầu ra lệnh.</string>
+    <string name="project_checkpoint_saved">Tác vụ đã lưu · %1$s</string>
+    <string name="project_checkpoint_previous">Mã thoát trước đó · %1$d</string>
+    <string name="project_checkpoint_recheck">Khôi phục tác vụ và chạy kiểm tra mới.</string>
+    <string name="project_checkpoint_restore">Khôi phục tác vụ</string>
+    <string name="project_checkpoint_clear">Quên tác vụ đã lưu</string>
+    <string name="project_checkpoint_unavailable">Không thể lưu hoặc xóa điểm khôi phục.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">آخرین کار و کد خروج به صورت محلی و بدون خروجی فرمان ذخیره می‌شوند.</string>
+    <string name="project_checkpoint_saved">کار ذخیره‌شده · %1$s</string>
+    <string name="project_checkpoint_previous">کد خروج قبلی · %1$d</string>
+    <string name="project_checkpoint_recheck">کار را بازیابی و دوباره بررسی کنید.</string>
+    <string name="project_checkpoint_restore">بازیابی کار</string>
+    <string name="project_checkpoint_clear">حذف کار ذخیره‌شده</string>
+    <string name="project_checkpoint_unavailable">ذخیره یا حذف نقطه بازیابی ممکن نبود.</string>
+</resources>

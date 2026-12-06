@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">تُحفظ المهمة الأخيرة ورمز الخروج محليًا دون مخرجات الأمر.</string>
+    <string name="project_checkpoint_saved">المهمة المحفوظة · %1$s</string>
+    <string name="project_checkpoint_previous">رمز الخروج السابق · %1$d</string>
+    <string name="project_checkpoint_recheck">استعد المهمة وشغّل فحصًا جديدًا.</string>
+    <string name="project_checkpoint_restore">استعادة المهمة</string>
+    <string name="project_checkpoint_clear">نسيان المهمة المحفوظة</string>
+    <string name="project_checkpoint_unavailable">تعذر حفظ نقطة الاستعادة أو حذفها.</string>
+</resources>

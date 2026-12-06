@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">A última tarefa e o código de saída ficam guardados localmente, sem a saída do comando.</string>
+    <string name="project_checkpoint_saved">Tarefa guardada · %1$s</string>
+    <string name="project_checkpoint_previous">Código de saída anterior · %1$d</string>
+    <string name="project_checkpoint_recheck">Restaure a tarefa e execute uma nova verificação.</string>
+    <string name="project_checkpoint_restore">Restaurar tarefa</string>
+    <string name="project_checkpoint_clear">Esquecer tarefa guardada</string>
+    <string name="project_checkpoint_unavailable">Não foi possível guardar ou limpar o ponto de recuperação.</string>
+</resources>

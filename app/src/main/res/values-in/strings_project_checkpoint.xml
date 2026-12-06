@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Tugas terakhir dan kode keluar disimpan lokal, tanpa keluaran perintah.</string>
+    <string name="project_checkpoint_saved">Tugas tersimpan · %1$s</string>
+    <string name="project_checkpoint_previous">Kode keluar sebelumnya · %1$d</string>
+    <string name="project_checkpoint_recheck">Pulihkan tugas dan jalankan pemeriksaan baru.</string>
+    <string name="project_checkpoint_restore">Pulihkan tugas</string>
+    <string name="project_checkpoint_clear">Lupakan tugas tersimpan</string>
+    <string name="project_checkpoint_unavailable">Titik pemulihan tidak dapat disimpan atau dihapus.</string>
+</resources>

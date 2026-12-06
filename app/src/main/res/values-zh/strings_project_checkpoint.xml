@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">最近的任务和退出码保存在本机，不保存命令输出。</string>
+    <string name="project_checkpoint_saved">已保存任务 · %1$s</string>
+    <string name="project_checkpoint_previous">上次退出码 · %1$d</string>
+    <string name="project_checkpoint_recheck">恢复任务并重新检查。</string>
+    <string name="project_checkpoint_restore">恢复任务</string>
+    <string name="project_checkpoint_clear">忘记已保存任务</string>
+    <string name="project_checkpoint_unavailable">无法保存或清除检查点。</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">The latest project task and exit code are saved locally; command output is not saved.</string>
+    <string name="project_checkpoint_saved">Saved task · %1$s</string>
+    <string name="project_checkpoint_previous">Previous exit code · %1$d</string>
+    <string name="project_checkpoint_recheck">Restore and run a fresh check.</string>
+    <string name="project_checkpoint_restore">Restore saved task</string>
+    <string name="project_checkpoint_clear">Forget saved task</string>
+    <string name="project_checkpoint_unavailable">Task checkpoint could not be saved or cleared.</string>
+</resources>
