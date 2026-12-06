@@ -28,6 +28,17 @@ val prootNdk = rootProject.file("scripts/fetch-proot.sh").readLines().first { it
 
 val sherpaAar = file("libs/sherpa-onnx.aar")
 val bundledNative = providers.gradleProperty("craka.prebuiltNative").orNull == "true"
+val sherpaFilteredJniLibs = layout.buildDirectory.dir("generated/sherpa-aar-jniLibs")
+val prepareSherpaFilteredJniLibs = tasks.register<org.gradle.api.tasks.Sync>("prepareSherpaFilteredJniLibs") {
+    from("src/main/jniLibs") {
+        exclude("**/libonnxruntime.so", "**/libsherpa-onnx-jni.so")
+    }
+    into(sherpaFilteredJniLibs)
+}
+
+tasks.configureEach {
+    if (name.matches(Regex("merge\\w+(NativeLibs|JniLibFolders)")) && !bundledNative) dependsOn(prepareSherpaFilteredJniLibs)
+}
 
 extensions.configure<ApplicationExtension> {
     namespace = "dev.omalauncher"
@@ -62,7 +73,14 @@ extensions.configure<ApplicationExtension> {
         create("play") { dimension = "store" }
     }
 
-    if (bundledNative) sourceSets.getByName("main").kotlin.directories.add("libs/sherpa-source")
+    if (bundledNative) {
+        sourceSets.getByName("main").kotlin.directories.add("libs/sherpa-source")
+    } else {
+        sourceSets.getByName("main").jniLibs.apply {
+            directories.clear()
+            directories.add(sherpaFilteredJniLibs.get().asFile.absolutePath)
+        }
+    }
     if (!bundledNative) externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }

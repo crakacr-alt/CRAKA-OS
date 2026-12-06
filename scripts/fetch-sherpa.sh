@@ -39,6 +39,16 @@ git -C "$SRC" fetch -q --depth 1 https://github.com/k2-fsa/sherpa-onnx.git "$SHE
 git -C "$SRC" checkout -q FETCH_HEAD
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$SHERPA_COMMIT" ] || { echo "sherpa-onnx: not commit $SHERPA_COMMIT" >&2; exit 1; }
 
+while IFS= read -r path; do
+  link="$SRC/$path"
+  if [ ! -L "$link" ]; then
+    target="$(git -C "$SRC" show "HEAD:$path")"
+    source="$(dirname "$link")/$target"
+    [ -f "$source" ] || { echo "sherpa-onnx: unresolved symlink $path -> $target" >&2; exit 1; }
+    cp "$source" "$link"
+  fi
+done < <(git -C "$SRC" ls-tree -rl HEAD -- android/SherpaOnnxAar | awk '$1 == "120000" { sub(/^.*\t/, ""); print }')
+
 echo "fetching onnxruntime $ORT_VERSION"
 curl -fsSL "https://github.com/csukuangfj/onnxruntime-libs/releases/download/v$ORT_VERSION/onnxruntime-android-$ORT_VERSION.zip" \
   -o "$WORK/onnxruntime.zip"
