@@ -45,7 +45,7 @@ internal enum class CharacterPose(val label: Int) {
         Speak -> listOf("speak", "talk")
         Write -> listOf("work", "write", "type")
         Walk -> listOf("walk", "walk_right", "interact")
-        Laugh, Cry, Error -> listOf(packState, "emotion")
+        Laugh -> listOf(packState, "emotion")
         Jump, Sit, Play -> listOf(packState, "interact")
         else -> listOf(packState)
     }
@@ -91,6 +91,19 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
     }.getOrNull()
 }
 
+@Composable
+internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
+    val context = LocalContext.current
+    val revision by characterRevision.collectAsState()
+    val available by produceState(emptySet<CharacterPose>(), context, revision) {
+        value = withContext(Dispatchers.IO) {
+            if (characterPack(context).installed) CharacterPose.entries.toSet()
+            else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
+        }
+    }
+    return pose in available || CharacterPose.Idle in available
+}
+
 private data class CharacterSource(
     val hasPack: Boolean,
     val layered: LayeredCharacter?,
@@ -129,7 +142,7 @@ internal fun CharacterArt(
     if (art.layered != null && pose !in art.overrides) {
         key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
     } else {
-        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier, installedOnly)
+        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier)
     }
 }
 
@@ -152,13 +165,11 @@ internal fun CompanionIndicator(runtime: Runtime, pose: CharacterPose) {
 }
 
 @Composable
-private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, modifier: Modifier, installedOnly: Boolean) {
+private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, modifier: Modifier) {
     val context = LocalContext.current
-    var loaded by remember(pose, revision, animate) { mutableStateOf(false) }
     val image by key(pose, revision, animate) {
         produceState<android.graphics.drawable.Drawable?>(null, context) {
             value = withContext(Dispatchers.IO) { assistantCharacterDrawable(context, pose, animate) }
-            loaded = true
         }
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -174,10 +185,7 @@ private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Bool
             animation?.stop()
         }
     }
-    if (image == null) {
-        if (loaded && !installedOnly) BuiltInCharacter(pose, animate, modifier)
-        return
-    }
+    if (image == null) return
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         update = { it.setImageDrawable(image) }, modifier = modifier,

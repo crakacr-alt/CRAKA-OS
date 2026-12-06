@@ -23,7 +23,9 @@ class LayeredCharacterTest {
         assertEquals(setOf(CharacterZone.Body), character.tracks(CharacterPose.Listen.layeredStates).keys)
         assertEquals(setOf(CharacterZone.Body), character.tracks(CharacterPose.Idle.layeredStates).keys)
         assertEquals(listOf("work", "write", "type"), CharacterPose.Write.layeredStates)
-        assertEquals(listOf("error", "emotion"), CharacterPose.Error.layeredStates)
+        assertEquals(listOf("error"), CharacterPose.Error.layeredStates)
+        assertEquals(listOf("laugh", "emotion"), CharacterPose.Laugh.layeredStates)
+        assertEquals(listOf("walk", "walk_right", "interact"), CharacterPose.Walk.layeredStates)
         assertEquals(listOf("play", "interact"), CharacterPose.Play.layeredStates)
     }
 

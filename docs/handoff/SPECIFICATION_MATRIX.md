@@ -113,5 +113,5 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | Requirement | Implemented in Community | Remaining evidence |
 | --- | --- | --- |
 | Installable character and transparent layers | Local v1 ZIP and v2 PNG/WebP tracks with validated atomic replacement | Verify replacement and licensed production art on S24 Ultra |
-| Assistant, AI Core, Linux and UI states | Event priority, timed reactions, compact system indicators and playback-gated mouth track | Verify full animation inventory, behavior and real RU/EN speech on ARM64 |
+| Assistant, AI Core, Linux and UI states | Event priority, timed reactions, compact system indicators, playback-gated preview clips and optional RU/EN viseme atlas | Verify full animation inventory, behavior and real RU/EN speech on ARM64 |
 | Performance | Bounded frame cache, static and reduced profiles, hidden lifecycle suspension | Measure frame pacing and power under inference and Linux workloads in portrait, landscape and DeX |

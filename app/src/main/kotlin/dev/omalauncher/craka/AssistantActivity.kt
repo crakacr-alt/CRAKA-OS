@@ -35,9 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.App
@@ -334,9 +332,8 @@ class AssistantActivity : ComponentActivity() {
         var posePreview by remember { mutableStateOf<CharacterPose?>(null) }
         var reaction by remember { mutableStateOf<CharacterPose?>(null) }
         var reactionTick by remember { mutableIntStateOf(0) }
-        var characterOffset by remember { mutableStateOf(Offset.Zero) }
         var dragging by remember { mutableStateOf(false) }
-        val maxDrag = with(LocalDensity.current) { 48.dp.toPx() }
+        val gestureThreshold = with(LocalDensity.current) { 48.dp.toPx() }
         fun react(pose: CharacterPose) {
             posePreview = null
             reaction = pose
@@ -628,10 +625,9 @@ class AssistantActivity : ComponentActivity() {
                 }
             }
             val pose = (if (configure) posePreview else null) ?: if (sleeping) CharacterPose.Sleep else livePose
-            if (characterVisible || configure && posePreview != null) Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {
+            if ((characterVisible || configure && posePreview != null) && characterArtworkAvailable(pose)) Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {
                 Box(
-                    Modifier.offset { IntOffset(characterOffset.x.roundToInt(), characterOffset.y.roundToInt()) }
-                        .size(if (compactRequest && !configure) 112.dp else 144.dp).clip(RoundedCornerShape(12.dp)).background(ConsoleSurface),
+                    Modifier.size(if (compactRequest && !configure) 112.dp else 144.dp).clip(RoundedCornerShape(12.dp)).background(ConsoleSurface),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (appearance.enabled) AuraSurface(appearance, wallpaper, Modifier.matchParentSize(), tint = if (microphoneListening) Blue else Violet,
@@ -639,22 +635,21 @@ class AssistantActivity : ComponentActivity() {
                     CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(),
                         mouth = if (speaking) if (localReply) runtime.speaker.localMouth else systemMouth else null)
                     Box(
-                        Modifier.matchParentSize().pointerInput(maxDrag) {
+                        Modifier.matchParentSize().pointerInput(gestureThreshold) {
                             var travelled = 0f
-                            var start = Offset.Zero
+                            var displacement = Offset.Zero
                             detectDragGestures(
-                                onDragStart = { start = characterOffset; travelled = 0f; dragging = true },
+                                onDragStart = { displacement = Offset.Zero; travelled = 0f; dragging = true },
                                 onDragCancel = { dragging = false },
                                 onDragEnd = {
                                     dragging = false
-                                    val displacement = (characterOffset - start).getDistance()
-                                    react(if (travelled > displacement * 1.65f && travelled > maxDrag) CharacterPose.Laugh else CharacterPose.Sit)
+                                    react(if (travelled > displacement.getDistance() * 1.65f && travelled > gestureThreshold)
+                                        CharacterPose.Laugh else CharacterPose.Sit)
                                 },
                             ) { change, delta ->
                                 change.consume()
                                 travelled += delta.getDistance()
-                                val next = characterOffset + delta
-                                characterOffset = Offset(next.x.coerceIn(-maxDrag, maxDrag), next.y.coerceIn(-maxDrag / 2, maxDrag / 2))
+                                displacement += delta
                             }
                         }.pointerInput(Unit) {
                             detectTapGestures(
