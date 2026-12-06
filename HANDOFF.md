@@ -1,6 +1,6 @@
 # CRAKA OS / OmaLauncher — передача разработки
 
-Срез: 5 декабря 2026. GitHub — единый источник актуальных публичных исходников: https://github.com/crakacr-alt/CRAKA-OS.
+Срез: 7 декабря 2026. GitHub — единый источник актуальных публичных исходников: https://github.com/crakacr-alt/CRAKA-OS.
 
 - `develop`: Community 0.6.1-community, versionCode 10, `io.craka.os.community`.
 - `develop-personal`: Personal 0.5.0-personal, versionCode 9, `io.craka.os` (через безопасный шаблон свойств).
@@ -16,6 +16,8 @@
 - [Архитектура](docs/handoff/ARCHITECTURE.md), [сборка](docs/handoff/BUILD_GUIDE.md), [проверки](docs/handoff/TEST_REPORT.md), [следующему агенту](docs/handoff/NEXT_AGENT.md).
 
 ## Последние изменения
+
+- Системные планы Assistant теперь показывают отдельный локализованный статус каждого шага: выполнен, ошибка, отменён или пропущен. Восемь целевых JVM-тестов и сборка FOSS Debug с lint FOSS/Play прошли на Windows. Полный JVM-набор завершился с 15 сбоями и OWL — с одним сбоем перевода; подробности и ограничения приведены в [отчёте проверок](docs/handoff/TEST_REPORT.md). CI для этого изменения и физическая проверка ещё не подтверждены.
 
 - [Текущая точка продолжения](docs/handoff/CONTINUATION_RU.md) описывает ветки проверок проекта и голосового диалога, доступные сценарии, проверки и открытые задачи релиза.
 

@@ -4,4 +4,8 @@
     <string name="assistant_plan_dim">Riduci la luminosità di circa 10 punti percentuali</string>
     <string name="assistant_plan_brighten">Aumenta la luminosità di circa 10 punti percentuali</string>
     <string name="assistant_plan_halve">Dimezza il valore della luminosità</string>
+    <string name="assistant_plan_status_completed">Completato</string>
+    <string name="assistant_plan_status_failed">Non riuscito</string>
+    <string name="assistant_plan_status_cancelled">Annullato</string>
+    <string name="assistant_plan_status_skipped">Saltato</string>
 </resources>

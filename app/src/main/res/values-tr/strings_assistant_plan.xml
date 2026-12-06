@@ -4,4 +4,8 @@
     <string name="assistant_plan_dim">Parlaklığı yaklaşık 10 yüzde puan azalt</string>
     <string name="assistant_plan_brighten">Parlaklığı yaklaşık 10 yüzde puan artır</string>
     <string name="assistant_plan_halve">Parlaklık ayarını yarıya indir</string>
+    <string name="assistant_plan_status_completed">Tamamlandı</string>
+    <string name="assistant_plan_status_failed">Başarısız</string>
+    <string name="assistant_plan_status_cancelled">İptal edildi</string>
+    <string name="assistant_plan_status_skipped">Atlandı</string>
 </resources>

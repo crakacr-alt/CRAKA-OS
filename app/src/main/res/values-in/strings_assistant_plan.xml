@@ -4,4 +4,8 @@
     <string name="assistant_plan_dim">Kurangi kecerahan sekitar 10 poin persentase</string>
     <string name="assistant_plan_brighten">Tambah kecerahan sekitar 10 poin persentase</string>
     <string name="assistant_plan_halve">Kurangi setelan kecerahan menjadi separuh</string>
+    <string name="assistant_plan_status_completed">Selesai</string>
+    <string name="assistant_plan_status_failed">Gagal</string>
+    <string name="assistant_plan_status_cancelled">Dibatalkan</string>
+    <string name="assistant_plan_status_skipped">Dilewati</string>
 </resources>

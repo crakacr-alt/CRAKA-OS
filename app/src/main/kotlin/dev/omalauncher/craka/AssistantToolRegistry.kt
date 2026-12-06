@@ -1,6 +1,7 @@
 package dev.omalauncher.craka
 
 import dev.omalauncher.R
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.json.JSONArray
@@ -74,18 +75,58 @@ internal fun parseSystemPlan(text: String): List<SystemProposal>? {
 
 internal data class AssistantActionResult(val message: String, val completed: Boolean)
 
+internal enum class SystemPlanStepStatus(val label: Int) {
+    Completed(R.string.assistant_plan_status_completed),
+    Failed(R.string.assistant_plan_status_failed),
+    Cancelled(R.string.assistant_plan_status_cancelled),
+    Skipped(R.string.assistant_plan_status_skipped),
+}
+
+internal data class SystemPlanStepReport(
+    val step: SystemProposal,
+    val status: SystemPlanStepStatus,
+    val message: String? = null,
+)
+
 internal suspend fun runSystemPlan(
     steps: List<SystemProposal>,
     execute: suspend (AssistantCommand) -> AssistantActionResult,
-    observe: (SystemProposal, AssistantActionResult) -> Unit,
-) {
+    observe: (List<SystemPlanStepReport>) -> Unit,
+): List<SystemPlanStepReport> {
     require(steps.size in 1..MAX_SYSTEM_STEPS && steps.distinct() == steps)
-    for (step in steps) {
-        currentCoroutineContext().ensureActive()
-        val result = execute(step.command())
-        observe(step, result)
-        if (!result.completed) break
+    val report = mutableListOf<SystemPlanStepReport>()
+    var currentIndex = 0
+    try {
+        for ((index, step) in steps.withIndex()) {
+            currentIndex = index
+            currentCoroutineContext().ensureActive()
+            val result = execute(step.command())
+            report += SystemPlanStepReport(
+                step,
+                if (result.completed) SystemPlanStepStatus.Completed else SystemPlanStepStatus.Failed,
+                result.message,
+            )
+            if (!result.completed) {
+                report += steps.drop(index + 1).map { SystemPlanStepReport(it, SystemPlanStepStatus.Skipped) }
+                break
+            }
+        }
+    } catch (cancelled: CancellationException) {
+        if (report.size == currentIndex) {
+            report += SystemPlanStepReport(steps[currentIndex], SystemPlanStepStatus.Cancelled)
+        }
+        report += steps.drop(report.size).map { SystemPlanStepReport(it, SystemPlanStepStatus.Skipped) }
+        observe(report.toList())
+        throw cancelled
+    } catch (failure: Exception) {
+        if (report.size == currentIndex) {
+            report += SystemPlanStepReport(steps[currentIndex], SystemPlanStepStatus.Failed, failure.message)
+        }
+        report += steps.drop(report.size).map { SystemPlanStepReport(it, SystemPlanStepStatus.Skipped) }
+        observe(report.toList())
+        throw failure
     }
+    return report.toList().also(observe)
 }
 
 private val planVerb = Regex("^(?:открой|покажи|включи|переключись|сделай|убавь|снизь|уменьши|увеличь|прибавь|open|show|switch|make|dim|brighten|lower|raise|halve)(?![\\p{L}\\p{N}_])")

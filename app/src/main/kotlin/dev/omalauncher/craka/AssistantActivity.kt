@@ -606,14 +606,18 @@ class AssistantActivity : ComponentActivity() {
                         proposal = null
                         generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                             try {
-                                val reports = mutableListOf<String>()
                                 runSystemPlan(plan, { command ->
                                     if (command == AssistantCommand.Page.Terminal && !runtime.linuxRunning)
                                         AssistantActionResult(getString(R.string.craka_linux_off), false)
                                     else executeAssistantAction(this@AssistantActivity, runtime, command)
-                                }) { step, result ->
-                                    reports.add(getString(step.label) + " · " + result.message)
-                                    answer = reports.joinToString("\n")
+                                }) { report ->
+                                    answer = report.joinToString("\n") { item ->
+                                        listOfNotNull(
+                                            getString(item.step.label),
+                                            getString(item.status.label),
+                                            item.message?.takeIf(String::isNotBlank),
+                                        ).joinToString(" · ")
+                                    }
                                 }
                                 if (spoken || dialogue) speak(answer, language)
                             } finally {

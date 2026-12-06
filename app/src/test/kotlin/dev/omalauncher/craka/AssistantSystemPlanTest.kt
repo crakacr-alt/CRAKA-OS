@@ -17,26 +17,76 @@ class AssistantSystemPlanTest {
         assertNull(parseSystemPlan("""{"actions":["open_linux"]} trailing"""))
     }
 
-    @Test fun failedStepStopsTheRestAndReportsOnlyObservedOutcomes() = runBlocking {
+    @Test fun failedStepReportsEveryStepAndSkipsTheRest() = runBlocking {
         val executed = mutableListOf<AssistantCommand>()
-        val reports = mutableListOf<Pair<SystemProposal, AssistantActionResult>>()
+        var report: List<SystemPlanStepReport>? = null
         val failure = AssistantActionResult("permission required", false)
         val success = AssistantActionResult("opened", true)
         runSystemPlan(listOf(SystemProposal.Linux, SystemProposal.Dim, SystemProposal.Device), {
             executed.add(it)
             if (it == AssistantCommand.AdjustBrightness.Dim) failure else success
-        }) { step, result -> reports.add(step to result) }
+        }) { report = it }
         assertEquals(listOf(AssistantCommand.Page.LinuxWorkspace, AssistantCommand.AdjustBrightness.Dim), executed)
-        assertEquals(listOf(SystemProposal.Linux to success, SystemProposal.Dim to failure), reports)
+        assertEquals(
+            listOf(
+                SystemPlanStepReport(SystemProposal.Linux, SystemPlanStepStatus.Completed, "opened"),
+                SystemPlanStepReport(SystemProposal.Dim, SystemPlanStepStatus.Failed, "permission required"),
+                SystemPlanStepReport(SystemProposal.Device, SystemPlanStepStatus.Skipped),
+            ),
+            report,
+        )
     }
 
-    @Test fun cancellationCannotBecomeASuccessfulToolResult() = runBlocking {
-        var reported = false
+    @Test fun cancellationReportsCompletedInterruptedAndSkippedStepsThenPropagates() = runBlocking {
+        var report: List<SystemPlanStepReport>? = null
         try {
-            runSystemPlan(listOf(SystemProposal.Dim), { throw CancellationException() }) { _, _ -> reported = true }
+            runSystemPlan(listOf(SystemProposal.Linux, SystemProposal.Dim, SystemProposal.Device), {
+                if (it == AssistantCommand.AdjustBrightness.Dim) throw CancellationException()
+                AssistantActionResult("opened", true)
+            }) { report = it }
             fail("Cancellation must propagate")
         } catch (_: CancellationException) {
-            assertFalse(reported)
+            assertEquals(
+                listOf(
+                    SystemPlanStepReport(SystemProposal.Linux, SystemPlanStepStatus.Completed, "opened"),
+                    SystemPlanStepReport(SystemProposal.Dim, SystemPlanStepStatus.Cancelled),
+                    SystemPlanStepReport(SystemProposal.Device, SystemPlanStepStatus.Skipped),
+                ),
+                report,
+            )
+        }
+    }
+
+    @Test fun successfulPlanReportsEveryStepAsCompleted() = runBlocking {
+        var report: List<SystemPlanStepReport>? = null
+        runSystemPlan(listOf(SystemProposal.Linux, SystemProposal.Device), {
+            AssistantActionResult("done", true)
+        }) { report = it }
+        assertEquals(
+            listOf(
+                SystemPlanStepReport(SystemProposal.Linux, SystemPlanStepStatus.Completed, "done"),
+                SystemPlanStepReport(SystemProposal.Device, SystemPlanStepStatus.Completed, "done"),
+            ),
+            report,
+        )
+    }
+
+    @Test fun thrownActionFailureReportsTheFailedAndSkippedStepsThenPropagates() = runBlocking {
+        var report: List<SystemPlanStepReport>? = null
+        try {
+            runSystemPlan(listOf(SystemProposal.Linux, SystemProposal.Device), {
+                throw IllegalStateException("executor unavailable")
+            }) { report = it }
+            fail("Executor failure must propagate")
+        } catch (failure: IllegalStateException) {
+            assertEquals("executor unavailable", failure.message)
+            assertEquals(
+                listOf(
+                    SystemPlanStepReport(SystemProposal.Linux, SystemPlanStepStatus.Failed, "executor unavailable"),
+                    SystemPlanStepReport(SystemProposal.Device, SystemPlanStepStatus.Skipped),
+                ),
+                report,
+            )
         }
     }
 

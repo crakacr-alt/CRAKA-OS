@@ -4,4 +4,8 @@
     <string name="assistant_plan_dim">Reduzir o brilho em cerca de 10 pontos percentuais</string>
     <string name="assistant_plan_brighten">Aumentar o brilho em cerca de 10 pontos percentuais</string>
     <string name="assistant_plan_halve">Reduzir o ajuste de brilho pela metade</string>
+    <string name="assistant_plan_status_completed">Concluído</string>
+    <string name="assistant_plan_status_failed">Falhou</string>
+    <string name="assistant_plan_status_cancelled">Cancelado</string>
+    <string name="assistant_plan_status_skipped">Ignorado</string>
 </resources>
