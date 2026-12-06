@@ -98,7 +98,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | AI-12 · Model manager | Download/resume and device-safety tests | Verify hash checks, disk pressure and model lifecycle on ARM64. |
 | AI-13 · One-button install | Community setup and probe stages | Verify all selectable prerequisites and real readiness after restart. |
 | AI-14 · AI interface | Assistant and model/monitor surfaces | Verify usability, localization and error handling on device. |
-| AI-15 · Home integration | Senko-san routing and Home shortcuts | Verify voice continuation, invocation, ambiguity and overlay behavior. |
+| AI-15 · Home integration | Senko-san routing, Home shortcuts and app suggestions for RU/EN keyboard mismatches | Verify voice continuation, invocation, ambiguity and overlay behavior. |
 | AI-16 · Performance and battery | Memory, battery and heat inference guards | Measure latency, sustained load, battery and thermal recovery. |
 | AI-17 · AI Monitor | Local queue, saved project plan and inference samples | Verify diagnostics, latency data and privacy. |
 | AI-18 · Security and permissions | Local-data and endpoint safeguards | Verify approval, revocation, redaction and local-only enforcement. |

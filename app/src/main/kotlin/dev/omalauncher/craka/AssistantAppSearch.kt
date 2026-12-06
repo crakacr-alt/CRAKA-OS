@@ -51,6 +51,26 @@ private fun variants(input: String): Set<String> {
         .filter(String::isNotEmpty).toSet()
 }
 
+private const val englishKeyboard = "qwertyuiop[]asdfghjkl;'zxcvbnm,."
+private const val russianKeyboard = "йцукенгшщзхъфывапролджэячсмитьбю"
+
+private fun alternateKeyboard(input: String): String? {
+    val text = normalizeAssistantText(input)
+    val letters = text.filter(Char::isLetter)
+    if (letters.length < 3) return null
+    val (from, to) = when {
+        letters.all { it in englishKeyboard } -> englishKeyboard to russianKeyboard
+        letters.all { it in russianKeyboard } -> russianKeyboard to englishKeyboard
+        else -> return null
+    }
+    return buildString {
+        for (char in text) {
+            val index = from.indexOf(char)
+            append(if (index < 0) char else to[index])
+        }
+    }
+}
+
 private fun editDistance(a: String, b: String): Int {
     var previous = IntArray(b.length + 1) { it }
     for (i in a.indices) {
@@ -67,6 +87,7 @@ private fun editDistance(a: String, b: String): Int {
 internal fun rankAssistantApps(query: String, apps: List<AssistantApp>): List<AssistantAppMatch> {
     val keys = variants(query)
     if (keys.isEmpty()) return emptyList()
+    val keyboardNames = alternateKeyboard(query)?.let(::variants).orEmpty()
     val alias = assistantAppAlias(query)
     val ranked = apps.distinctBy { it.packageName to it.activityName }.mapNotNull { app ->
         var score = if (alias == app.packageName || normalizeAssistantText(query) == app.packageName.lowercase(Locale.ROOT)) 100 else 0
@@ -82,6 +103,7 @@ internal fun rankAssistantApps(query: String, apps: List<AssistantApp>): List<As
             }
             score = maxOf(score, value)
         }
+        if (names.any { it in keyboardNames }) score = maxOf(score, 80)
         if (score == 0) null else AssistantAppMatch(app, score)
     }.sortedWith(compareByDescending<AssistantAppMatch> { it.score }
         .thenBy { normalizeAssistantText(it.app.label) }.thenBy { it.app.packageName }.thenBy { it.app.activityName })
