@@ -39,16 +39,24 @@ class Speaker(
     var speaking by mutableStateOf(false)
         private set
 
+    internal var localPlayback by mutableStateOf(false)
+        private set
+
     var problem by mutableStateOf<String?>(null)
         private set
 
-    private val supertonic =
+    private val supertonic: SherpaVoice =
         SherpaVoice(
             context,
             chunk = { main.post { if (speaking) words++ } },
+            playback = { id, active -> main.post { updateLocalPlayback(id, active) } },
             done = { main.post(::finished) },
             failed = { main.post { problem = CANT_READ } },
         )
+
+    private fun updateLocalPlayback(id: Int, active: Boolean) {
+        if (supertonic.isCurrent(id)) localPlayback = active
+    }
 
     private fun supertonicLanguage(locale: Locale = this.locale) = AppLanguage.short(locale.language).takeIf { SupertonicModel.used(context, it) }
 
@@ -109,6 +117,7 @@ class Speaker(
 
     fun stop() {
         waiting.clear()
+        localPlayback = false
         queued = 0
         speaking = false
         tts?.stop()

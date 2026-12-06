@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -106,6 +107,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         if (persist) console.save(sessions, active)
     }
     var busy by remember { mutableStateOf(false) }
+    var openingProject by remember { mutableStateOf(false) }
     var adjust by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableStateOf<Job?>(null) }
@@ -175,6 +177,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         }
         error = null
         busy = true
+        openingProject = true
         scope.launch {
             try {
                 val cmd = withContext(Dispatchers.IO) {
@@ -197,6 +200,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             } catch (e: Exception) {
                 error = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
+                openingProject = false
                 busy = false
             }
         }
@@ -208,6 +212,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         Row(
             Modifier.fillMaxWidth().background(ConsoleSurface).padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val status = when {
                 !settings.onPhone -> R.string.craka_console_lan
@@ -216,6 +221,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             }
             CrakaText(stringResource(status), Modifier.weight(1f), color = Mint, mono = true, size = 11)
             CrakaText(settings.model, Modifier.weight(.9f), color = Violet, mono = true, size = 11, maxLines = 1)
+            CompanionIndicator(runtime, companionPose(thinking = busy, working = openingProject, failed = error != null))
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             for ((index, session) in sessions.withIndex()) key(session.id) {

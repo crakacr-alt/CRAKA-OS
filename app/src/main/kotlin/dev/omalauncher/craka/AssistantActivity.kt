@@ -25,7 +25,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -65,9 +65,11 @@ class AssistantActivity : ComponentActivity() {
     private var parakeet by mutableStateOf<Speech?>(null)
     private val hasMicrophoneSession get() = recognizer != null || parakeet != null
     private var recognitionError by mutableStateOf(false)
+    private var systemSpeechQueued by mutableStateOf(false)
     private var systemSpeaking by mutableStateOf(false)
     private var localReply by mutableStateOf(false)
-    private val speaking get() = systemSpeaking || localReply && runtime.speaker.speaking
+    private val speaking get() = systemSpeaking || localReply && runtime.speaker.localPlayback
+    private val voiceBusy get() = systemSpeechQueued || localReply && runtime.speaker.speaking
     private var dialogue by mutableStateOf(false)
     private var dialogueJob: Job? = null
     private var speechId = 0L
@@ -198,7 +200,10 @@ class AssistantActivity : ComponentActivity() {
                 voiceIssue = !speechReady
                 if (speechReady) speech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     private fun update(id: String?, active: Boolean) = runOnUiThread {
-                        if (id == speechId.toString()) systemSpeaking = active
+                        if (id == speechId.toString()) {
+                            systemSpeaking = active
+                            if (!active) systemSpeechQueued = false
+                        }
                     }
                     override fun onStart(utteranceId: String?) = update(utteranceId, true)
                     override fun onDone(utteranceId: String?) = update(utteranceId, false)
@@ -206,6 +211,7 @@ class AssistantActivity : ComponentActivity() {
                     override fun onError(utteranceId: String?) = runOnUiThread {
                         if (utteranceId == speechId.toString()) {
                             systemSpeaking = false
+                            systemSpeechQueued = false
                             voiceIssue = true
                         }
                     }
@@ -230,6 +236,7 @@ class AssistantActivity : ComponentActivity() {
         pendingSpeech = null
         speechId++
         systemSpeaking = false
+        systemSpeechQueued = false
         if (localReply) runtime.speaker.stop()
         localReply = false
         speech?.stop()
@@ -266,16 +273,15 @@ class AssistantActivity : ComponentActivity() {
         val tone = preferences.getString("tone_$language", "clear")
         engine.setPitch(if (tone == "soft") 1.22f else 1.0f)
         engine.setSpeechRate(profile.speed * if (tone == "soft") .92f else 1f)
-        systemSpeaking = true
+        systemSpeechQueued = true
         voiceIssue = engine.speak(text.take(2500), TextToSpeech.QUEUE_FLUSH, null, (++speechId).toString()) != TextToSpeech.SUCCESS
-        if (voiceIssue) systemSpeaking = false
+        if (voiceIssue) systemSpeechQueued = false
     }
 
     @Composable
     private fun Assistant() {
         val scope = rememberCoroutineScope()
         var generation by remember { mutableStateOf<Job?>(null) }
-        var characterRevision by remember { mutableIntStateOf(0) }
         var posePreview by remember { mutableStateOf<CharacterPose?>(null) }
         var reaction by remember { mutableStateOf<CharacterPose?>(null) }
         var reactionTick by remember { mutableIntStateOf(0) }
@@ -301,6 +307,7 @@ class AssistantActivity : ComponentActivity() {
         var council by rememberSaveable { mutableStateOf(false) }
         var memory by rememberSaveable { mutableStateOf(false) }
         var workspace by rememberSaveable { mutableStateOf(false) }
+        var characterVisible by remember { mutableStateOf(preferences.getBoolean("character_visible", true)) }
         var configure by rememberSaveable { mutableStateOf(false) }
         var assistantName by rememberSaveable { mutableStateOf(preferences.getString("name", "Senko-san").orEmpty()) }
         var russian by rememberSaveable { mutableStateOf(preferences.getBoolean("russian", Locale.getDefault().language == "ru")) }
@@ -478,7 +485,7 @@ class AssistantActivity : ComponentActivity() {
 
         val dialogueFailure = recognitionError || voiceIssue || localReply && runtime.speaker.problem != null
         val canContinue = dialogue && !dialogueFailure && !configure && !workspace && !memory && !council &&
-            proposal == null && generation == null && !speaking && pendingSpeech == null && !hasMicrophoneSession &&
+            proposal == null && generation == null && !voiceBusy && pendingSpeech == null && !hasMicrophoneSession &&
             microphoneGranted && microphoneAvailable
         LaunchedEffect(dialogueFailure) {
             if (dialogueFailure && dialogue) endDialogue()
@@ -555,24 +562,32 @@ class AssistantActivity : ComponentActivity() {
                     configure = !configure
                 }
             }
-            val pose = when {
-                configure && posePreview != null -> checkNotNull(posePreview)
-                microphoneListening -> CharacterPose.Listen
-                hasMicrophoneSession || generation != null -> CharacterPose.Think
-                speaking -> CharacterPose.Speak
-                recognitionError -> CharacterPose.Error
-                dragging -> CharacterPose.Walk
-                else -> reaction ?: CharacterPose.Idle
+            val livePose = companionPose(
+                speaking = speaking,
+                listening = microphoneListening,
+                thinking = hasMicrophoneSession || generation != null || voiceBusy || pendingSpeech != null,
+                failed = recognitionError || voiceIssue,
+                interaction = if (dragging) CharacterPose.Walk else reaction,
+            )
+            var sleeping by remember { mutableStateOf(false) }
+            val resumed = companionResumed()
+            LaunchedEffect(livePose, reactionTick, resumed, configure) {
+                sleeping = false
+                if (livePose == CharacterPose.Idle && resumed && !configure) {
+                    delay(60_000)
+                    sleeping = true
+                }
             }
-            Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {
+            val pose = (if (configure) posePreview else null) ?: if (sleeping) CharacterPose.Sleep else livePose
+            if (characterVisible || configure && posePreview != null) Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {
                 Box(
                     Modifier.offset { IntOffset(characterOffset.x.roundToInt(), characterOffset.y.roundToInt()) }
-                        .size(126.dp).clip(CircleShape).background(ConsoleSurface),
+                        .size(if (compactRequest && !configure) 112.dp else 144.dp).clip(RoundedCornerShape(12.dp)).background(ConsoleSurface),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (appearance.enabled) AuraSurface(appearance, wallpaper, Modifier.matchParentSize(), tint = if (microphoneListening) Blue else Violet,
                         shade = if (microphoneListening) .12f else .26f, interactive = true)
-                    CharacterArt(pose, characterRevision, !appearance.reducedMotion, Modifier.matchParentSize())
+                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize())
                     Box(
                         Modifier.matchParentSize().pointerInput(maxDrag) {
                             var travelled = 0f
@@ -625,7 +640,7 @@ class AssistantActivity : ComponentActivity() {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val speechPending = speaking || pendingSpeech != null
+                val speechPending = voiceBusy || pendingSpeech != null
                 val microphoneAction = when {
                     hasMicrophoneSession -> R.string.assistant_stop
                     dialogue && speechPending -> R.string.assistant_voice_mute
@@ -673,7 +688,12 @@ class AssistantActivity : ComponentActivity() {
             }
             if (!compactRequest || configure) Action(stringResource(R.string.assistant_tool_resolve), enabled = generation == null && prompt.isNotBlank(), onClick = ::resolveTool)
             if (configure) {
-                CharacterSettings(characterRevision, { characterRevision++ }, { posePreview = it })
+                CharacterSettings(characterVisible, {
+                    characterVisible = !characterVisible
+                    preferences.edit().putBoolean("character_visible", characterVisible).apply()
+                    posePreview = null
+                    characterRevision.value++
+                }) { posePreview = it }
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     Field(assistantName, {
                         assistantName = it.filterNot(Char::isISOControl).take(40)

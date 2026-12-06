@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -113,7 +114,13 @@ internal fun ProjectAgentDialog(
 
     Dialog(onDismissRequest = { if (!locked) close() }) {
         SurfaceCard(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            CrakaText(stringResource(R.string.craka_auto_title), color = Mint, size = 19, bold = true)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CrakaText(stringResource(R.string.craka_auto_title), Modifier.weight(1f), color = Mint, size = 19, bold = true)
+                CompanionIndicator(runtime, companionPose(
+                    working = locked,
+                    failed = checkError || error != null || report?.let { it.exitCode != 0 } == true,
+                ))
+            }
             Field(task, { if (!locked) edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
                 Modifier.fillMaxWidth().heightIn(max = 150.dp), lines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

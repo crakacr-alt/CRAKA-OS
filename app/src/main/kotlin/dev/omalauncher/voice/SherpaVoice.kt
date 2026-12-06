@@ -25,6 +25,7 @@ import kotlin.math.abs
 internal class SherpaVoice(
     private val context: Context,
     private val chunk: () -> Unit,
+    private val playback: (Int, Boolean) -> Unit,
     private val done: () -> Unit,
     private val failed: () -> Unit,
 ) {
@@ -68,6 +69,8 @@ internal class SherpaVoice(
         parts.forEachIndexed { i, part -> queue += Job(part, language, rate, voice, now, last = i == parts.lastIndex) }
         ensure()
     }
+
+    fun isCurrent(id: Int) = id == generation
 
     fun stop() {
         generation++
@@ -205,7 +208,10 @@ internal class SherpaVoice(
                     Log.w(TAG, "playing failed", e)
                     close()
                 } finally {
-                    if (piece.generation == generation) done()
+                    if (isCurrent(piece.generation)) {
+                        playback(piece.generation, false)
+                        done()
+                    }
                 }
                 continue
             }
@@ -214,6 +220,7 @@ internal class SherpaVoice(
                 write(samples, piece)
             } catch (e: Exception) {
                 Log.w(TAG, "playing failed", e)
+                playback(piece.generation, false)
                 failed()
                 close()
             }
@@ -226,7 +233,8 @@ internal class SherpaVoice(
     ) {
         val out = track(piece.rate)
         playing = piece.generation
-        if (out.playState != AudioTrack.PLAYSTATE_PLAYING) {
+        val starting = out.playState != AudioTrack.PLAYSTATE_PLAYING
+        if (starting) {
             out.play()
             written = 0
             runCatching { out.playbackParams = PlaybackParams().setSpeed(piece.speed).setPitch(1f) }.onFailure { Log.w(TAG, "can't play at ${piece.speed}x", it) }
@@ -242,6 +250,15 @@ internal class SherpaVoice(
             if (n <= 0) break
             at += n
             written += n
+            if (at == n) {
+                if (starting) {
+                    val until = SystemClock.elapsedRealtime() + LEAD_MS * 2
+                    val lead = piece.rate * LEAD_MS / 1000
+                    while (isCurrent(piece.generation) && SystemClock.elapsedRealtime() < until &&
+                        (out.playbackHeadPosition.toLong() and 0xffffffffL) < lead) SystemClock.sleep(10)
+                }
+                if (isCurrent(piece.generation)) playback(piece.generation, true)
+            }
             chunk()
         }
     }
