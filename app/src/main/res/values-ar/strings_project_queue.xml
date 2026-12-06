@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">قائمة الفحوص المحلية</string>
+    <string name="project_queue_add">إضافة الفحص المحدد</string>
+    <string name="project_queue_run">تشغيل الفحص التالي</string>
+    <string name="project_queue_retry">إعادة إلى القائمة</string>
+    <string name="project_queue_remove">إزالة</string>
+    <string name="project_queue_queued">في القائمة</string>
+    <string name="project_queue_running">قيد التشغيل</string>
+    <string name="project_queue_passed">نجح (الفحص السابق)</string>
+    <string name="project_queue_failed">فشل أو انتهت المهلة</string>
+    <string name="project_queue_interrupted">متوقف</string>
+    <string name="project_queue_status">%1$s · المحاولات %2$d/%3$d</string>
+    <string name="project_queue_unavailable">تعذر تحديث القائمة. تحقق من التخزين والمهمة.</string>
+</resources>

@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Локальна черга перевірок</string>
+    <string name="project_queue_add">Додати вибрану перевірку</string>
+    <string name="project_queue_run">Запустити наступну</string>
+    <string name="project_queue_retry">Повторно в чергу</string>
+    <string name="project_queue_remove">Видалити</string>
+    <string name="project_queue_queued">У черзі</string>
+    <string name="project_queue_running">Виконується</string>
+    <string name="project_queue_passed">Пройдено (попередня перевірка)</string>
+    <string name="project_queue_failed">Помилка або тайм-аут</string>
+    <string name="project_queue_interrupted">Перервано</string>
+    <string name="project_queue_status">%1$s · Спроби %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Не вдалося оновити чергу. Перевірте сховище та завдання.</string>
+</resources>

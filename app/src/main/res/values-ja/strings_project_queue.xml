@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">ローカル検証キュー</string>
+    <string name="project_queue_add">選択した検証を追加</string>
+    <string name="project_queue_run">次の検証を実行</string>
+    <string name="project_queue_retry">再登録</string>
+    <string name="project_queue_remove">削除</string>
+    <string name="project_queue_queued">待機中</string>
+    <string name="project_queue_running">実行中</string>
+    <string name="project_queue_passed">成功（前回の検証）</string>
+    <string name="project_queue_failed">失敗またはタイムアウト</string>
+    <string name="project_queue_interrupted">中断</string>
+    <string name="project_queue_status">%1$s · 試行 %2$d/%3$d</string>
+    <string name="project_queue_unavailable">キューを更新できません。ストレージとタスクを確認してください。</string>
+</resources>

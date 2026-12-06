@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">صف بررسی‌های محلی</string>
+    <string name="project_queue_add">افزودن بررسی انتخاب‌شده</string>
+    <string name="project_queue_run">اجرای بررسی بعدی</string>
+    <string name="project_queue_retry">بازگشت به صف</string>
+    <string name="project_queue_remove">حذف</string>
+    <string name="project_queue_queued">در صف</string>
+    <string name="project_queue_running">در حال اجرا</string>
+    <string name="project_queue_passed">موفق (بررسی قبلی)</string>
+    <string name="project_queue_failed">خطا یا پایان مهلت</string>
+    <string name="project_queue_interrupted">متوقف</string>
+    <string name="project_queue_status">%1$s · تلاش‌ها %2$d/%3$d</string>
+    <string name="project_queue_unavailable">به‌روزرسانی صف ممکن نبود. حافظه و وظیفه را بررسی کنید.</string>
+</resources>

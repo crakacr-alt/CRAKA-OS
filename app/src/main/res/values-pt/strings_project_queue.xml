@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Fila de verificações locais</string>
+    <string name="project_queue_add">Adicionar verificação selecionada</string>
+    <string name="project_queue_run">Executar próxima verificação</string>
+    <string name="project_queue_retry">Recolocar na fila</string>
+    <string name="project_queue_remove">Remover</string>
+    <string name="project_queue_queued">Na fila</string>
+    <string name="project_queue_running">Em execução</string>
+    <string name="project_queue_passed">Aprovada (verificação anterior)</string>
+    <string name="project_queue_failed">Falha ou tempo esgotado</string>
+    <string name="project_queue_interrupted">Interrompida</string>
+    <string name="project_queue_status">%1$s · Tentativas %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Não foi possível atualizar a fila. Verifique o armazenamento e a tarefa.</string>
+</resources>

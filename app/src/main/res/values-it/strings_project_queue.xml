@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Coda verifiche locali</string>
+    <string name="project_queue_add">Aggiungi verifica selezionata</string>
+    <string name="project_queue_run">Avvia verifica successiva</string>
+    <string name="project_queue_retry">Rimetti in coda</string>
+    <string name="project_queue_remove">Rimuovi</string>
+    <string name="project_queue_queued">In coda</string>
+    <string name="project_queue_running">In corso</string>
+    <string name="project_queue_passed">Superata (verifica precedente)</string>
+    <string name="project_queue_failed">Errore o timeout</string>
+    <string name="project_queue_interrupted">Interrotta</string>
+    <string name="project_queue_status">%1$s · Tentativi %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Impossibile aggiornare la coda. Controlla memoria e attività.</string>
+</resources>

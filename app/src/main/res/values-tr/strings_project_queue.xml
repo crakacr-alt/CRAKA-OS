@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Yerel kontrol kuyruğu</string>
+    <string name="project_queue_add">Seçili kontrolü ekle</string>
+    <string name="project_queue_run">Sonraki kontrolü çalıştır</string>
+    <string name="project_queue_retry">Yeniden kuyruğa al</string>
+    <string name="project_queue_remove">Kaldır</string>
+    <string name="project_queue_queued">Kuyrukta</string>
+    <string name="project_queue_running">Çalışıyor</string>
+    <string name="project_queue_passed">Başarılı (önceki kontrol)</string>
+    <string name="project_queue_failed">Hata veya zaman aşımı</string>
+    <string name="project_queue_interrupted">Kesildi</string>
+    <string name="project_queue_status">%1$s · Deneme %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Kuyruk güncellenemedi. Depolamayı ve görevi kontrol et.</string>
+</resources>

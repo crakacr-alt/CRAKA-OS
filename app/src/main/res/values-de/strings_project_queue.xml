@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Lokale Prüfwarteschlange</string>
+    <string name="project_queue_add">Gewählte Prüfung hinzufügen</string>
+    <string name="project_queue_run">Nächste Prüfung starten</string>
+    <string name="project_queue_retry">Erneut einreihen</string>
+    <string name="project_queue_remove">Entfernen</string>
+    <string name="project_queue_queued">Wartet</string>
+    <string name="project_queue_running">Läuft</string>
+    <string name="project_queue_passed">Bestanden (vorherige Prüfung)</string>
+    <string name="project_queue_failed">Fehler oder Zeitlimit</string>
+    <string name="project_queue_interrupted">Unterbrochen</string>
+    <string name="project_queue_status">%1$s · Versuche %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Warteschlange konnte nicht aktualisiert werden. Speicher und Aufgabe prüfen.</string>
+</resources>
