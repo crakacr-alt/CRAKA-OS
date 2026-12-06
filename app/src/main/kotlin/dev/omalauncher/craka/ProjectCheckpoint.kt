@@ -45,7 +45,7 @@ internal class ProjectCheckpointStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("craka-project-checkpoint", Context.MODE_PRIVATE)
 
     fun read(): ProjectCheckpoint? = runCatching {
-        prefs.getString("latest", null)?.let(ProjectCheckpoint::decode)
+        prefs.getString("latest", null)?.let { ProjectCheckpoint.decode(it) }
     }.getOrNull()
 
     fun write(value: ProjectCheckpoint): Boolean = runCatching {
