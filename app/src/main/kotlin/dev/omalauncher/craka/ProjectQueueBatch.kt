@@ -43,8 +43,9 @@ internal suspend fun runProjectQueueBatch(
             val item = claimed ?: return ProjectQueueBatchResult.Unavailable
             currentCoroutineContext().ensureActive()
             if (!ready(item)) return ProjectQueueBatchResult.Unavailable
-            result = execute(item)
-            check(result.check == item.check)
+            val completed = execute(item)
+            check(completed.check == item.check)
+            result = completed
             interrupted = false
         } catch (e: CancellationException) {
             throw e
