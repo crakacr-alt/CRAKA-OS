@@ -17,6 +17,16 @@ class ProjectChecksTest {
         assertEquals(-1, input.read())
     }
 
+    @Test fun keepsExitEvidenceWhenTheReportMayContainCredentials() {
+        val secret = "sample-value-for-test"
+        val output = "failed during configuration\npassword=$secret\nadditional output"
+        val prompt = ProjectCheckResult(ProjectCheck.Python, 3, output).repairPrompt("Fix configuration")
+        assertTrue(prompt.contains("\"exit_code\":3"))
+        assertTrue(prompt.contains("\"output_omitted\":true"))
+        assertFalse(prompt.contains(secret))
+        assertFalse(prompt.contains("additional output"))
+    }
+
     @Test fun repairIncludesTheActualExitCodeAndTreatsOutputAsData() {
         val result = ProjectCheckResult(ProjectCheck.Python, 1, "line 1\nline \"2\"")
         val prompt = result.repairPrompt("Fix arithmetic")
