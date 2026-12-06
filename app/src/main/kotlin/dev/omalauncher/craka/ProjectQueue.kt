@@ -56,6 +56,14 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         return copy(items = items + item)
     }
 
+    fun batchPlan(): List<ProjectQueueItem> =
+        if (items.any { it.stage in setOf(ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) emptyList()
+        else items.filter { it.stage == ProjectQueueStage.Queued }
+
+    fun claimExpected(expected: ProjectQueueItem, owner: String): ProjectQueue? =
+        if (items.firstOrNull { it.stage == ProjectQueueStage.Queued } == expected) claim(expected.id, owner)
+        else null
+
     fun claim(id: String, owner: String): ProjectQueue? {
         if (items.any { it.stage == ProjectQueueStage.Running }) return null
         val next = items.firstOrNull { it.stage == ProjectQueueStage.Queued } ?: return null
@@ -160,7 +168,7 @@ internal class ProjectQueueStore(context: Context) {
         }.getOrNull()
     }
 
-    fun claim(id: String): ProjectQueue? = change { it.claim(id, processOwner) }
+    fun claim(expected: ProjectQueueItem): ProjectQueue? = change { it.claimExpected(expected, processOwner) }
     fun finish(item: ProjectQueueItem, exitCode: Int?, interrupted: Boolean): ProjectQueue? =
         change { it.finish(item.id, processOwner, item.attempts, exitCode, interrupted) }
 

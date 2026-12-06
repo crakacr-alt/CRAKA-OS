@@ -171,47 +171,31 @@ internal fun ProjectAgentDialog(
         checkTask?.start()
     }
 
-    fun runQueued(next: ProjectQueueItem) {
-        if (locked || checkTask != null || !ready || next.project !in projects) return
+    fun runQueued(planned: List<ProjectQueueItem>) {
+        if (locked || checkTask != null || !ready || planned.isEmpty() ||
+            planned.any { it.project !in projects }) return
         queueReport = null
         report = null
         checkError = false
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
-            var claimed: ProjectQueueItem? = null
-            var interrupted = true
-            var exitCode: Int? = null
             try {
-                val updated = withContext(NonCancellable + Dispatchers.IO) {
-                    queueStore.claim(next.id)?.also { state ->
-                        claimed = state.items.single { it.id == next.id }
-                    }
-                }
-                queueError = updated == null
-                if (updated != null) {
-                    queue = updated
-                    val result = runProjectCheck(runtime.proot, next.project, next.check)
-                    exitCode = result.exitCode
-                    val attempt = claimed
-                    if (attempt != null) queueReport = attempt to result
-                    interrupted = false
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                interrupted = false
-                queueError = true
+                val outcome = runProjectQueueBatch(
+                    planned = planned,
+                    ready = { item -> runtime.linuxRunning && item.project in projects },
+                    claim = { item -> withContext(Dispatchers.IO) { queueStore.claim(item) } },
+                    finish = { item, code, interrupted ->
+                        withContext(Dispatchers.IO) { queueStore.finish(item, code, interrupted) }
+                    },
+                    execute = { item -> runProjectCheck(runtime.proot, item.project, item.check) },
+                    onState = { queue = it },
+                    onReport = { item, result -> queueReport = item to result },
+                )
+                queueError = outcome == ProjectQueueBatchResult.Unavailable
             } finally {
                 try {
-                    val item = claimed
-                    if (item != null) {
-                        val updated = withContext(NonCancellable + Dispatchers.IO) {
-                            queueStore.finish(item, exitCode, interrupted)
-                        }
-                        if (updated == null) queueError = true
-                        else queue = updated
-                    } else {
-                        queue = withContext(NonCancellable + Dispatchers.IO) { queueStore.read() }
-                    }
+                    val latest = withContext(NonCancellable + Dispatchers.IO) { queueStore.read() }
+                    queue = latest
+                    if (latest == null) queueError = true
                 } finally {
                     checkTask = null
                 }
@@ -357,7 +341,14 @@ internal fun ProjectAgentDialog(
                 if (next != null) {
                     Action(stringResource(R.string.project_queue_run), enabled = !locked && ready &&
                         next.project in projects && current.items.none { it.stage == ProjectQueueStage.Running }) {
-                        runQueued(next)
+                        runQueued(listOf(next))
+                    }
+                }
+                val batch = current.batchPlan()
+                if (batch.size > 1) {
+                    Action(stringResource(R.string.project_queue_run_batch, batch.size), Modifier.fillMaxWidth(),
+                        enabled = !locked && ready && batch.all { it.project in projects }) {
+                        runQueued(batch)
                     }
                 }
                 for (item in current.items) {
