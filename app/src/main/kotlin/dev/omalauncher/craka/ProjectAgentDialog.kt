@@ -71,7 +71,8 @@ internal fun ProjectAgentDialog(
     var queue by remember(queueStore) { mutableStateOf<ProjectQueue?>(null) }
     var queueError by remember { mutableStateOf(false) }
     var queueReport by remember { mutableStateOf<Pair<ProjectQueueItem, ProjectCheckResult>?>(null) }
-    val locked = busy || checkTask != null || creating || runtime.queuedRepairChecking ||
+    val dialogBusy = busy || checkTask != null || creating
+    val locked = dialogBusy || runtime.queuedRepairChecking ||
         queue?.items?.any { it.stage.ownsQueue } == true
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
@@ -236,7 +237,7 @@ internal fun ProjectAgentDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!locked) close() }) {
+    Dialog(onDismissRequest = { if (!dialogBusy) close() }) {
         SurfaceCard(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 CrakaText(stringResource(R.string.craka_auto_title), Modifier.weight(1f), color = Mint, size = 19, bold = true)
@@ -244,6 +245,7 @@ internal fun ProjectAgentDialog(
                     working = locked,
                     failed = checkError || error != null || report?.let { it.exitCode != 0 } == true,
                 ))
+                Action(stringResource(R.string.craka_close), enabled = !dialogBusy, onClick = close)
             }
             Field(task, { if (!locked) edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
                 Modifier.fillMaxWidth().heightIn(max = 150.dp), lines = 3)
