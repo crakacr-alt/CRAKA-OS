@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Git の変更を確認</string>
+    <string name="project_check_python">Python ユニットテスト</string>
+    <string name="project_check_run">表示したコマンドを実行</string>
+    <string name="project_check_exit">終了コード · %1$d</string>
+    <string name="project_check_repair">ローカル OpenCode で失敗を確認</string>
+</resources>

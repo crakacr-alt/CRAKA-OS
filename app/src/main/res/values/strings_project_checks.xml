@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Check Git changes</string>
+    <string name="project_check_python">Python unit tests</string>
+    <string name="project_check_run">Run shown command</string>
+    <string name="project_check_exit">Exit code · %1$d</string>
+    <string name="project_check_repair">Review failure in local OpenCode</string>
+</resources>

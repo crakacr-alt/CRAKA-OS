@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Kiểm tra thay đổi Git</string>
+    <string name="project_check_python">Kiểm thử đơn vị Python</string>
+    <string name="project_check_run">Chạy lệnh hiển thị</string>
+    <string name="project_check_exit">Mã thoát · %1$d</string>
+    <string name="project_check_repair">Xem lỗi trong OpenCode cục bộ</string>
+</resources>

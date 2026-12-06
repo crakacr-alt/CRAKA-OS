@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">Comprobar cambios de Git</string>
+    <string name="project_check_python">Pruebas unitarias de Python</string>
+    <string name="project_check_run">Ejecutar el comando mostrado</string>
+    <string name="project_check_exit">Código de salida · %1$d</string>
+    <string name="project_check_repair">Revisar el fallo en OpenCode local</string>
+</resources>

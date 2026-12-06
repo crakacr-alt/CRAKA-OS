@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">بررسی تغییرات Git</string>
+    <string name="project_check_python">آزمون‌های واحد Python</string>
+    <string name="project_check_run">اجرای فرمان نمایش‌داده‌شده</string>
+    <string name="project_check_exit">کد خروج · %1$d</string>
+    <string name="project_check_repair">بررسی خطا در OpenCode محلی</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">检查 Git 更改</string>
+    <string name="project_check_python">Python 单元测试</string>
+    <string name="project_check_run">运行显示的命令</string>
+    <string name="project_check_exit">退出代码 · %1$d</string>
+    <string name="project_check_repair">在本地 OpenCode 中检查失败</string>
+</resources>

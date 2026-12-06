@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_check_git">فحص تغييرات Git</string>
+    <string name="project_check_python">اختبارات وحدات Python</string>
+    <string name="project_check_run">تشغيل الأمر المعروض</string>
+    <string name="project_check_exit">رمز الخروج · %1$d</string>
+    <string name="project_check_repair">مراجعة الفشل في OpenCode المحلي</string>
+</resources>
