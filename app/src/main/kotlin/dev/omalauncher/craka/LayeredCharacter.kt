@@ -30,6 +30,44 @@ internal data class CharacterTrack(val frames: List<String>, val fps: Int, val l
 
 internal data class CharacterRegion(val x: Int, val y: Int, val width: Int, val height: Int)
 
+internal data class CharacterPoint(val x: Float, val y: Float)
+
+internal data class CharacterTransform(
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val rotation: Float = 0f,
+    val scaleX: Float = 1f,
+    val scaleY: Float = 1f,
+) {
+    fun interpolate(other: CharacterTransform, progress: Float): CharacterTransform {
+        val eased = progress * progress * (3f - 2f * progress)
+        fun mix(from: Float, to: Float) = from + (to - from) * eased
+        return CharacterTransform(
+            mix(x, other.x), mix(y, other.y), mix(rotation, other.rotation),
+            mix(scaleX, other.scaleX), mix(scaleY, other.scaleY),
+        )
+    }
+}
+
+internal data class CharacterMotionKeyframe(val atMs: Long, val transform: CharacterTransform)
+
+internal data class CharacterMotion(val loopMs: Long, val keyframes: List<CharacterMotionKeyframe>) {
+    fun sample(elapsedMs: Long): CharacterTransform {
+        val time = elapsedMs.coerceAtLeast(0) % loopMs
+        val index = keyframes.indexOfLast { it.atMs <= time }.coerceAtLeast(0)
+        val from = keyframes[index]
+        val to = keyframes.getOrNull(index + 1)
+            ?: CharacterMotionKeyframe(loopMs, keyframes.first().transform)
+        return from.transform.interpolate(to.transform, (time - from.atMs).toFloat() / (to.atMs - from.atMs))
+    }
+}
+
+internal data class CharacterRigZone(
+    val anchor: CharacterPoint,
+    val pivot: CharacterPoint,
+    val motions: Map<String, CharacterMotion>,
+)
+
 internal data class LayeredCharacter(
     val width: Int,
     val height: Int,
@@ -40,12 +78,20 @@ internal data class LayeredCharacter(
     val regions: Map<String, CharacterRegion> = emptyMap(),
     val visemes: Map<String, String> = emptyMap(),
     val blendMs: Map<CharacterZone, Int> = emptyMap(),
+    val rig: Map<CharacterZone, CharacterRigZone> = emptyMap(),
 ) {
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
         (statesToTry + if (statesToTry == listOf("idle")) defaultState else fallback)
             .firstNotNullOf { states[it] }
+
+    fun motion(statesToTry: List<String>, zone: CharacterZone): Pair<CharacterRigZone, CharacterMotion>? {
+        val layer = rig[zone] ?: return null
+        val state = (statesToTry + if (statesToTry == listOf("idle")) defaultState else fallback)
+            .firstOrNull { it in layer.motions } ?: return null
+        return layer to layer.motions.getValue(state)
+    }
 }
 
 internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
@@ -126,7 +172,61 @@ internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
             requireNotNull(zones[zone]) to duration
         }
     }.orEmpty()
-    return LayeredCharacter(width, height, defaultState, fallback, states, assets, regions, visemes, blendMs)
+    val rig = manifest.optJSONObject("rig")?.let { definitionsByZone ->
+        require(definitionsByZone.length() <= CharacterZone.entries.size)
+        definitionsByZone.keys().asSequence().associate { zoneName ->
+            val zone = requireNotNull(zones[zoneName])
+            val definition = definitionsByZone.getJSONObject(zoneName)
+            fun point(name: String): CharacterPoint {
+                val values = definition.getJSONArray(name)
+                require(values.length() == 2)
+                val x = values.getDouble(0).toFloat()
+                val y = values.getDouble(1).toFloat()
+                require(x.isFinite() && y.isFinite() && x in 0f..width.toFloat() && y in 0f..height.toFloat())
+                return CharacterPoint(x, y)
+            }
+            val motions = definition.getJSONObject("motions").let { byState ->
+                require(byState.length() in 1..128)
+                byState.keys().asSequence().associate { state ->
+                    require(stateName.matches(state) && state in states)
+                    val motion = byState.getJSONObject(state)
+                    val loopMs = motion.getLong("loop_ms")
+                    require(loopMs in 250..120_000)
+                    val frames = motion.getJSONArray("keyframes")
+                    require(frames.length() in 2..64)
+                    var previousAt = -1L
+                    val keyframes = List(frames.length()) { index ->
+                        val frame = frames.getJSONObject(index)
+                        val atMs = frame.getLong("at_ms")
+                        require(atMs in 0 until loopMs && atMs > previousAt)
+                        previousAt = atMs
+                        fun value(name: String, default: Double): Float = frame.optDouble(name, default).toFloat()
+                            .also { require(it.isFinite()) }
+                        val transform = CharacterTransform(
+                            value("x", 0.0), value("y", 0.0), value("rotation", 0.0),
+                            value("scale_x", 1.0), value("scale_y", 1.0),
+                        )
+                        require(transform.x in -width.toFloat()..width.toFloat())
+                        require(transform.y in -height.toFloat()..height.toFloat())
+                        require(transform.rotation in -90f..90f)
+                        require(transform.scaleX in 0.8f..1.2f && transform.scaleY in 0.8f..1.2f)
+                        CharacterMotionKeyframe(atMs, transform)
+                    }
+                    require(keyframes.first().atMs == 0L)
+                    state to CharacterMotion(loopMs, keyframes)
+                }
+            }
+            zone to CharacterRigZone(point("anchor"), point("pivot"), motions)
+        }
+    }.orEmpty()
+    for ((zone, definition) in rig) {
+        val paths = states.values.asSequence().mapNotNull { it[zone] }.flatMap { it.frames.asSequence() }
+        require(paths.all { path ->
+            val region = regions[path] ?: CharacterRegion(0, 0, width, height)
+            definition.pivot.x <= region.width && definition.pivot.y <= region.height
+        })
+    }
+    return LayeredCharacter(width, height, defaultState, fallback, states, assets, regions, visemes, blendMs, rig)
 }
 
 internal fun validateLayeredCharacter(
