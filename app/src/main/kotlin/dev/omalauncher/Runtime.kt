@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.omalauncher.craka.ProjectQueueItem
 import dev.omalauncher.craka.ProjectQueueStore
 import dev.omalauncher.craka.runProjectCheck
+import dev.omalauncher.craka.runProjectQueueBatch
 import dev.omalauncher.craka.runRepairRecheck
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.linux.Agent
@@ -652,6 +653,19 @@ class Runtime(
                     execute = { attempt -> runProjectCheck(proot, attempt.project, attempt.check) },
                     finish = { attempt, code, interrupted ->
                         withContext(Dispatchers.IO) { store.finish(attempt, code, interrupted) }
+                    },
+                    continueApprovedChecks = { remaining ->
+                        runProjectQueueBatch(
+                            planned = remaining,
+                            ready = { linuxRunning },
+                            claim = { withContext(Dispatchers.IO) { store.claim(it) } },
+                            finish = { attempt, code, interrupted ->
+                                withContext(Dispatchers.IO) { store.finish(attempt, code, interrupted) }
+                            },
+                            execute = { runProjectCheck(proot, it.project, it.check) },
+                            onState = {},
+                            onReport = { _, _ -> },
+                        )
                     },
                 )
                 if (!saved) Log.w(TAG, "Queued repair outcome could not be applied")

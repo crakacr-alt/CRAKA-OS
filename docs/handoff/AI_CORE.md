@@ -17,6 +17,8 @@ In the project dialog, select a Linux project and describe the task. **Prepare p
 
 The dialog displays the fixed Git diff and Python unittest checks it detected. **Approve and run checks** saves the batch as one queue update and runs the checks sequentially. Proposed steps are kept with the first queue item for review after restart. An interrupted or failed check requires intervention through the existing queue controls. The model's steps are advisory. OpenCode continues to use the existing approval and tracked recheck flow.
 
+A tracked repair that passes the original check can resume the remaining checks from the same approved batch. A failed, cancelled or interrupted recheck leaves the remaining checks queued. Any unrelated items remain queued. This behavior applies to new batch approvals that record a shared batch identifier.
+
 A full edit cycle still needs scoped file mutation and a recoverable change set. Physical acceptance must verify genuine offline Qwen generation, OpenCode approval, cancellation, recovery and tool results on ARM64.
 
 ## Not verified / remaining

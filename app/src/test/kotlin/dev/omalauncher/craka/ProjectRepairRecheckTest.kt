@@ -10,9 +10,16 @@ class ProjectRepairRecheckTest {
     private val owner = "11111111-1111-1111-1111-111111111111"
     private val other = "22222222-2222-2222-2222-222222222222"
 
-    private inner class Fixture {
-        var queue = requireNotNull(ProjectQueue().enqueue("demo", "Fix", ProjectCheck.Python))
-            .enqueue("demo", "Other", ProjectCheck.GitDiff)!!
+    private inner class Fixture(approvedPlan: Boolean = false) {
+        var queue = if (approvedPlan) {
+            val plan = LocalProjectPlan("demo", "Fix",
+                ProjectInventory(emptyList(), listOf(ProjectCheck.Python, ProjectCheck.GitDiff)), emptyList())
+            requireNotNull(ProjectQueue().enqueueApprovedPlan(plan))
+                .enqueue("unrelated", "Other", ProjectCheck.GitDiff)!!
+        } else {
+            requireNotNull(ProjectQueue().enqueue("demo", "Fix", ProjectCheck.Python))
+                .enqueue("demo", "Other", ProjectCheck.GitDiff)!!
+        }
         val id = queue.items.first().id
         val expected: ProjectQueueItem
         var checks = 0
@@ -27,6 +34,7 @@ class ProjectRepairRecheckTest {
         suspend fun run(
             outcome: TerminalCompletion,
             ready: () -> Boolean = { true },
+            continueApprovedChecks: suspend (List<ProjectQueueItem>) -> Unit = {},
             result: (ProjectQueueItem) -> Int? = { 0 },
         ): Boolean = runRepairRecheck(
             expected, outcome, ready,
@@ -40,7 +48,28 @@ class ProjectRepairRecheckTest {
             finish = { item, code, interrupted ->
                 queue.finish(item.id, owner, item.attempts, code, interrupted)?.also { queue = it }
             },
+            continueApprovedChecks = continueApprovedChecks,
         )
+    }
+
+    @Test fun passedRecheckContinuesOnlyThePersistedApprovedChecks() = runBlocking {
+        val f = Fixture(approvedPlan = true)
+        f.queue = requireNotNull(ProjectQueue.decode(requireNotNull(f.queue.encode())))
+        val continued = mutableListOf<ProjectQueueItem>()
+        assertTrue(f.run(TerminalCompletion.Exited(0), continueApprovedChecks = {
+            assertEquals(ProjectQueueStage.Passed, f.queue.items.first().stage)
+            continued.addAll(it)
+        }))
+        assertEquals(listOf(f.queue.items[1]), continued)
+        assertEquals("unrelated", f.queue.items.last().project)
+        assertFalse(f.run(TerminalCompletion.Exited(0), continueApprovedChecks = { continued.addAll(it) }))
+        assertEquals(1, continued.size)
+    }
+
+    @Test fun manualAndFailedRechecksDoNotStartAnotherCheck() = runBlocking {
+        assertTrue(Fixture().run(TerminalCompletion.Exited(0), continueApprovedChecks = { fail("Unexpected check") }))
+        assertTrue(Fixture(approvedPlan = true).run(TerminalCompletion.Exited(0),
+            continueApprovedChecks = { fail("Unexpected check") }, result = { 2 }))
     }
 
     @Test fun zeroExitRunsOriginalCheckExactlyOnce() = runBlocking {
