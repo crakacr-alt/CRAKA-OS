@@ -1,4 +1,6 @@
 <resources>
     <string name="character_pack_import">وارد کردن بستهٔ شخصیت</string>
     <string name="character_pack_remove">غیرفعال کردن بستهٔ شخصیت</string>
+    <string name="character_pack_hide">پنهان کردن تصویر همراه</string>
+    <string name="character_pack_show">نمایش تصویر همراه</string>
 </resources>

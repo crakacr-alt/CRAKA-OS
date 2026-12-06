@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.craka.CompanionIndicator
+import dev.omalauncher.craka.companionPose
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
 import dev.omalauncher.craka.Ink
@@ -101,6 +103,10 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                     }
                     CrakaText(stringResource(status), color = if (running) Mint else Muted, size = 13, mono = true)
                 }
+                CompanionIndicator(runtime, companionPose(
+                    working = phase == LinuxPhase.Installing || phase == LinuxPhase.Checking,
+                    sleeping = phase == LinuxPhase.Stopped,
+                ))
             }
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val terminalLabel = if (running) R.string.craka_terminal_short else if (phase == LinuxPhase.Stopped) R.string.home_start_linux else R.string.craka_linux_setup

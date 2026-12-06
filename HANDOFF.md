@@ -77,3 +77,16 @@ CI run [47545626802](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/475456
 ## Native test portability candidate and verified speech recovery
 
 Run [47547159163](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547159163) built the preview and passed both lint tasks, but both ordinary and sanitizer JVM test executions crashed in host-vt.so (SIGILL at compiler_rt.memcpy.memcpyFast). A host library compiled with native CPU features and restored on a different runner is a plausible cause, not yet proven. The host-only Ghostty build now specifies a baseline CPU; the Android ARM64 target and all tests remain unchanged. The script hash invalidates the existing native dependency cache. A fresh CI run must confirm the fix. PR #2 speech recovery passed all CI steps in [47547463454](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547463454) and merged into develop at `77a3b5b87909f449f61ee836e5f322ff634394a8`. Physical device testing remains pending.
+
+## Движок Companion и слои
+
+[Формат v2](docs/handoff/CHARACTER_PACK_FORMAT.md) поддерживает прозрачные PNG/WebP и
+отдельные дорожки тела, глаз, рта, ушей и хвоста. Состояния берутся из событий
+Assistant, AI Core и Linux Workspace. Импорт v1 остаётся доступен. Тестовый пакет
+собирается скриптом `scripts/make-companion-test-pack.py`. Производственные кадры,
+физический ARM64-прогон и DeX остаются частью приёмки. PR #24 с отменой фонового
+диалога влит после Preview и Release CI.
+
+Привязки слоёв, виземы и правила передачи описаны в [спецификации ассетов](docs/handoff/COMPANION_ASSET_SPEC_RU.md). Полный разбор 26 сбоев Windows находится в [отчёте PR #25](docs/handoff/COMPANION_PR25_TEST_AUDIT.md).
+
+Локальная передача Senko-san v2 содержит 81 цельный кадр RGBA в девяти состояниях. Внешний архив содержит исходники и документацию. Через Android импортируется вложенный ZIP. При отсутствии пакета или отдельно импортированного изображения Assistant сохраняет компактную компоновку без портрета.

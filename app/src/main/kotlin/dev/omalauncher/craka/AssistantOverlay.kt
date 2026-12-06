@@ -20,6 +20,12 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
 import dev.omalauncher.R
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -28,6 +34,7 @@ class AssistantOverlay : Service() {
     private val keyguard get() = getSystemService(KeyguardManager::class.java)
     private val prefs by lazy { getSharedPreferences("craka-assistant", Context.MODE_PRIVATE) }
     private var button: ImageButton? = null
+    private val scope = CoroutineScope(Dispatchers.Main)
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             button?.visibility = if (intent.action == Intent.ACTION_SCREEN_OFF || keyguard.isKeyguardLocked) View.INVISIBLE else View.VISIBLE
@@ -86,8 +93,7 @@ class AssistantOverlay : Service() {
                 colors = intArrayOf(0xff52709c.toInt(), 0xff172739.toInt())
                 setStroke((scale * 1.6f).roundToInt(), 0xffadd8ef.toInt())
             }
-            val art = assistantCharacterDrawable(this@AssistantOverlay, CharacterPose.Idle, false)
-            if (art == null) setImageResource(R.drawable.ic_craka_tile) else setImageDrawable(art)
+            setImageResource(R.drawable.ic_craka_tile)
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             setPadding(size / 8, size / 8, size / 8, size / 8)
             visibility = if (keyguard.isKeyguardLocked) View.INVISIBLE else View.VISIBLE
@@ -130,9 +136,20 @@ class AssistantOverlay : Service() {
         }
         manager.addView(bubble, frame)
         button = bubble
+        scope.launch {
+            characterRevision.collectLatest {
+                val art = withContext(Dispatchers.IO) {
+                    if (prefs.getBoolean("character_visible", true))
+                        assistantCharacterDrawable(this@AssistantOverlay, CharacterPose.Idle, false)
+                    else null
+                }
+                if (art == null) bubble.setImageResource(R.drawable.ic_craka_tile) else bubble.setImageDrawable(art)
+            }
+        }
     }
 
     override fun onDestroy() {
+        scope.cancel()
         button?.let { runCatching { manager.removeView(it) } }
         unregisterReceiver(screen)
         super.onDestroy()

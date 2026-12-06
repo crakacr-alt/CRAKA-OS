@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.PlaybackParams
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import com.k2fsa.sherpa.onnx.GenerationConfig
@@ -13,6 +15,7 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -25,6 +28,8 @@ import kotlin.math.abs
 internal class SherpaVoice(
     private val context: Context,
     private val chunk: () -> Unit,
+    private val playback: (Int, Boolean) -> Unit,
+    private val mouth: (Int, MouthShape) -> Unit,
     private val done: () -> Unit,
     private val failed: () -> Unit,
 ) {
@@ -35,6 +40,7 @@ internal class SherpaVoice(
         val voice: Int,
         val generation: Int,
         val last: Boolean,
+        val trackMouth: Boolean = false,
     )
 
     private val queue = LinkedBlockingQueue<Job>()
@@ -59,21 +65,26 @@ internal class SherpaVoice(
         language: String,
         rate: Float,
         voice: Int,
+        trackMouth: Boolean,
     ) {
         val now = generation
         val starts = queue.none { it.text.isNotEmpty() } && pieces.none { it.generation == now } && playing != now
         val parts = parts(text, starts)
         // Nothing to say: done at once, or Voice waits for it.
         if (parts.isEmpty()) return done()
-        parts.forEachIndexed { i, part -> queue += Job(part, language, rate, voice, now, last = i == parts.lastIndex) }
+        parts.forEachIndexed { i, part -> queue += Job(part, language, rate, voice, now, last = i == parts.lastIndex, trackMouth = trackMouth) }
         ensure()
     }
+
+    fun isCurrent(id: Int) = id == generation
 
     fun stop() {
         generation++
         queue.clear()
+        mouthSegments.clear()
         track?.let {
             runCatching {
+                it.positionNotificationPeriod = 0
                 it.pause()
                 it.flush()
             }
@@ -156,7 +167,10 @@ internal class SherpaVoice(
                     },
             )
         val samples = trim(audio.samples, rate, ends(job.text))
-        if (job.generation == generation && samples.isNotEmpty()) pieces += Piece(samples, rate, job.generation, job.rate)
+        if (job.generation == generation && samples.isNotEmpty()) {
+            val shape = if (job.trackMouth) AudioMouth(job.text, job.language, samples, rate) else null
+            pieces += Piece(samples, rate, job.generation, job.rate, shape)
+        }
         Log.i(TAG, "${job.text.length} characters: ${samples.size * 1000L / rate} ms of speech in ${SystemClock.elapsedRealtime() - began} ms")
         return rate
     }
@@ -180,11 +194,39 @@ internal class SherpaVoice(
         val rate: Int,
         val generation: Int,
         val speed: Float = 1f,
+        val mouth: AudioMouth? = null,
     )
 
     private val pieces = LinkedBlockingQueue<Piece>()
 
     private var written = 0L
+
+    private class MouthSegment(val start: Long, val end: Long, val id: Int, val shapes: AudioMouth)
+
+    private val mouthSegments = ConcurrentLinkedQueue<MouthSegment>()
+    private val mouthListener = object : AudioTrack.OnPlaybackPositionUpdateListener {
+        private var previous: Pair<Int, MouthShape>? = null
+
+        override fun onMarkerReached(track: AudioTrack) = Unit
+
+        override fun onPeriodicNotification(track: AudioTrack) {
+            if (track !== this@SherpaVoice.track) return
+            val frame = track.playbackHeadPosition.toLong() and 0xffffffffL
+            val id = generation
+            val segment = mouthSegments.firstOrNull { it.id == id && frame < it.end }
+            while (true) {
+                val earliest = mouthSegments.peek() ?: break
+                if (earliest.id == id && frame < earliest.end) break
+                mouthSegments.remove(earliest)
+            }
+            val shape = segment?.shapes?.at(frame - segment.start) ?: MouthShape.Rest
+            val current = id to shape
+            if (previous != current && isCurrent(id)) {
+                previous = current
+                mouth(id, shape)
+            }
+        }
+    }
 
     /**
      * A reply gets a stream of its own, the way Android's engine does it, and starts with a little silence while the
@@ -205,7 +247,10 @@ internal class SherpaVoice(
                     Log.w(TAG, "playing failed", e)
                     close()
                 } finally {
-                    if (piece.generation == generation) done()
+                    if (isCurrent(piece.generation)) {
+                        playback(piece.generation, false)
+                        done()
+                    }
                 }
                 continue
             }
@@ -214,6 +259,7 @@ internal class SherpaVoice(
                 write(samples, piece)
             } catch (e: Exception) {
                 Log.w(TAG, "playing failed", e)
+                playback(piece.generation, false)
                 failed()
                 close()
             }
@@ -226,13 +272,21 @@ internal class SherpaVoice(
     ) {
         val out = track(piece.rate)
         playing = piece.generation
-        if (out.playState != AudioTrack.PLAYSTATE_PLAYING) {
+        val starting = out.playState != AudioTrack.PLAYSTATE_PLAYING
+        if (starting) {
             out.play()
             written = 0
             runCatching { out.playbackParams = PlaybackParams().setSpeed(piece.speed).setPitch(1f) }.onFailure { Log.w(TAG, "can't play at ${piece.speed}x", it) }
             val lead = FloatArray(piece.rate * LEAD_MS / 1000)
             out.write(lead, 0, lead.size, AudioTrack.WRITE_BLOCKING)
             written += lead.size
+        }
+        piece.mouth?.let { shapes ->
+            mouthSegments.add(MouthSegment(written, written + samples.size, piece.generation, shapes))
+            if (out.positionNotificationPeriod == 0) {
+                out.setPlaybackPositionUpdateListener(mouthListener, Handler(Looper.getMainLooper()))
+                out.positionNotificationPeriod = piece.rate / 50
+            }
         }
         val step = piece.rate / 4
         var at = 0
@@ -242,6 +296,15 @@ internal class SherpaVoice(
             if (n <= 0) break
             at += n
             written += n
+            if (at == n) {
+                if (starting) {
+                    val until = SystemClock.elapsedRealtime() + LEAD_MS * 2
+                    val lead = piece.rate * LEAD_MS / 1000
+                    while (isCurrent(piece.generation) && SystemClock.elapsedRealtime() < until &&
+                        (out.playbackHeadPosition.toLong() and 0xffffffffL) < lead) SystemClock.sleep(10)
+                }
+                if (isCurrent(piece.generation)) playback(piece.generation, true)
+            }
             chunk()
         }
     }
@@ -257,6 +320,7 @@ internal class SherpaVoice(
     private fun close() {
         val out = track ?: return
         track = null
+        mouthSegments.clear()
         playing = -1
         runCatching { out.stop() }
         runCatching { out.release() }

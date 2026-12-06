@@ -1,4 +1,6 @@
 <resources>
     <string name="character_pack_import">Impor paket karakter</string>
     <string name="character_pack_remove">Nonaktifkan paket karakter</string>
+    <string name="character_pack_hide">Sembunyikan gambar pendamping</string>
+    <string name="character_pack_show">Tampilkan gambar pendamping</string>
 </resources>

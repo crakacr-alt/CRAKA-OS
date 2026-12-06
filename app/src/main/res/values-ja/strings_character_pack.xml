@@ -1,4 +1,6 @@
 <resources>
     <string name="character_pack_import">キャラクターパックを読み込む</string>
     <string name="character_pack_remove">キャラクターパックを無効にする</string>
+    <string name="character_pack_hide">コンパニオンの画像を隠す</string>
+    <string name="character_pack_show">コンパニオンの画像を表示</string>
 </resources>

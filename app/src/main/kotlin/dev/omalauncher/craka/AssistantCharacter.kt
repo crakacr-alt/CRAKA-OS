@@ -1,23 +1,32 @@
 package dev.omalauncher.craka
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.omalauncher.R
+import dev.omalauncher.Runtime
+import dev.omalauncher.voice.MouthShape
 import dev.omalauncher.upgrade.writeAtomically
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -32,6 +41,15 @@ internal enum class CharacterPose(val label: Int) {
     Laugh(R.string.assistant_pose_laugh), Cry(R.string.assistant_pose_cry),
     ;
 
+    val layeredStates get() = when (this) {
+        Speak -> listOf("speak", "talk")
+        Write -> listOf("work", "write", "type")
+        Walk -> listOf("walk", "walk_right", "interact")
+        Laugh -> listOf(packState, "emotion")
+        Jump, Sit, Play -> listOf(packState, "interact")
+        else -> listOf(packState)
+    }
+
     val packState get() = when (this) {
         Speak -> "talk"
         Walk -> "walk_right"
@@ -39,6 +57,8 @@ internal enum class CharacterPose(val label: Int) {
         else -> name.lowercase()
     }
 }
+
+internal val characterRevision = MutableStateFlow(0)
 
 private fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
 
@@ -54,6 +74,9 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
 internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
     return runCatching {
         val exact = characterFile(context, pose)
+        if (!exact.isFile && !animate) {
+            layeredCharacterPoster(context, pose)?.let { return android.graphics.drawable.BitmapDrawable(context.resources, it) }
+        }
         val clip = if (exact.isFile) null else characterPack(context).clip(pose.packState)
         val fallback = if (exact.isFile) exact else characterFile(context, CharacterPose.Idle)
         val bytes = clip?.bytes ?: fallback.inputStream().use { it.readBoundedBytes(CharacterAssetLimit + 1) }
@@ -69,10 +92,85 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
 }
 
 @Composable
-internal fun CharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, modifier: Modifier) {
+internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
     val context = LocalContext.current
-    val image by produceState<android.graphics.drawable.Drawable?>(null, pose, revision, animate) {
-        value = withContext(Dispatchers.IO) { assistantCharacterDrawable(context, pose, animate) }
+    val revision by characterRevision.collectAsState()
+    val available by produceState(emptySet<CharacterPose>(), context, revision) {
+        value = withContext(Dispatchers.IO) {
+            if (characterPack(context).installed) CharacterPose.entries.toSet()
+            else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
+        }
+    }
+    return pose in available || CharacterPose.Idle in available
+}
+
+private data class CharacterSource(
+    val hasPack: Boolean,
+    val layered: LayeredCharacter?,
+    val overrides: Set<CharacterPose>,
+)
+
+@Composable
+internal fun CharacterArt(
+    pose: CharacterPose,
+    animate: Boolean,
+    modifier: Modifier,
+    compact: Boolean = false,
+    installedOnly: Boolean = false,
+    mouth: MouthShape? = null,
+) {
+    if (!companionResumed()) return
+    val context = LocalContext.current
+    val revision by characterRevision.collectAsState()
+    val source by key(revision) {
+        produceState<CharacterSource?>(null, context) {
+            value = withContext(Dispatchers.IO) {
+                val pack = characterPack(context)
+                val layered = runCatching {
+                    pack.open()?.use { zip ->
+                        val manifest = zip.manifest()
+                        if (manifest.getInt("schema_version") == 2) parseLayeredCharacter(manifest) else null
+                    }
+                }.getOrNull()
+                CharacterSource(pack.installed, layered, CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet())
+            }
+        }
+    }
+    val art = source ?: return
+    if (installedOnly && !art.hasPack) return
+    val quality = companionQuality(animate, compact)
+    if (art.layered != null && pose !in art.overrides) {
+        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
+    } else {
+        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier)
+    }
+}
+
+@Composable
+internal fun CompanionIndicator(runtime: Runtime, pose: CharacterPose) {
+    val context = LocalContext.current
+    val revision by characterRevision.collectAsState()
+    val installed by produceState(false, context, revision) {
+        value = withContext(Dispatchers.IO) {
+            characterPack(context).installed && context.getSharedPreferences("craka-assistant", Context.MODE_PRIVATE)
+                .getBoolean("character_visible", true)
+        }
+    }
+    if (!installed) return
+    val label = stringResource(R.string.assistant_title)
+    CharacterArt(pose, !runtime.aura.appearance.reducedMotion,
+        Modifier.size(36.dp).semantics { contentDescription = label }.clickable {
+            context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true))
+        }, compact = true, installedOnly = true)
+}
+
+@Composable
+private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, modifier: Modifier) {
+    val context = LocalContext.current
+    val image by key(pose, revision, animate) {
+        produceState<android.graphics.drawable.Drawable?>(null, context) {
+            value = withContext(Dispatchers.IO) { assistantCharacterDrawable(context, pose, animate) }
+        }
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(image, lifecycle, animate) {
@@ -87,14 +185,17 @@ internal fun CharacterArt(pose: CharacterPose, revision: Int, animate: Boolean, 
             animation?.stop()
         }
     }
-    if (image == null) BuiltInCharacter(pose, animate, modifier) else AndroidView(
+    if (image == null) return
+    AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
         update = { it.setImageDrawable(image) }, modifier = modifier,
     )
 }
 
 @Composable
-internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (CharacterPose?) -> Unit) {
+internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, preview: (CharacterPose?) -> Unit) {
+    val revision by characterRevision.collectAsState()
+    fun changed() { characterRevision.value++ }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pose by remember { mutableStateOf(CharacterPose.Idle) }
@@ -111,7 +212,8 @@ internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (Cha
                 try {
                     withContext(Dispatchers.IO) {
                         requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
-                            pack.install(input) { readCharacter(it) }
+                            val job = currentCoroutineContext()
+                            pack.install(input, ::validateCharacterFrame, job::ensureActive) { readCharacter(it) }
                         }
                     }
                     error = false
@@ -155,6 +257,7 @@ internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (Cha
     }
     SurfaceCard(Modifier.fillMaxWidth()) {
         CrakaText(stringResource(R.string.assistant_character), size = 17, bold = true)
+        Action(stringResource(if (visible) R.string.character_pack_hide else R.string.character_pack_show), onClick = toggleVisible)
         Action(stringResource(R.string.assistant_character_pose, stringResource(pose.label)), enabled = !busy) {
             pose = CharacterPose.entries[(pose.ordinal + 1) % CharacterPose.entries.size]
             preview(pose)
@@ -164,7 +267,7 @@ internal fun CharacterSettings(revision: Int, changed: () -> Unit, preview: (Cha
             picker.launch(arrayOf("image/png", "image/jpeg", "image/gif", "image/webp"))
         }
         Action(stringResource(R.string.character_pack_import), enabled = !busy) {
-            packPicker.launch(arrayOf("application/zip", "application/octet-stream"))
+            packPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
         }
         if (hasPack) Action(stringResource(R.string.character_pack_remove), enabled = !busy) {
             error = !pack.remove()

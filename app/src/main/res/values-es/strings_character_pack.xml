@@ -1,4 +1,6 @@
 <resources>
     <string name="character_pack_import">Importar paquete de personaje</string>
     <string name="character_pack_remove">Desactivar paquete de personaje</string>
+    <string name="character_pack_hide">Ocultar imagen del compañero</string>
+    <string name="character_pack_show">Mostrar imagen del compañero</string>
 </resources>

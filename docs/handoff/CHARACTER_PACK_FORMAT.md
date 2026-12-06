@@ -1,9 +1,64 @@
 # Character Pack format
 
-The Community assistant accepts a local ZIP through Android's document picker. The package uses the transfer's version 1 JSON manifest and relative PNG or WebP assets under `animations/`. Declare the starting state, fallback, frame count, frame rate, loop flag and SHA-256 for each asset. The transfer's minimal custom example uses a one-frame PNG with zero FPS.
+In Assistant settings, open the character section and choose **Import character pack** and select a local ZIP. A successful import replaces the active pack in private app storage, and the Assistant previews its idle state. Remove the pack to return to the existing artwork. Per-pose custom images take precedence over a pack. Use **Hide companion art** for a text-and-voice session.
 
-The importer reads the archive in private staging, checks names, duplicates, entry and bundle limits, declared animations, checksums and Android image decoding. It replaces the active pack only after validation. The renderer reads the requested clip and falls back to the manifest's fallback clip. Existing per-pose images take priority. Deactivating the pack returns to the images and built-in renderer already present.
+## Version 2
 
-The current UI supports one active local pack. Behavior metadata is parsed as data. HTTPS import, multiple saved packs, export, the state editor and the final character artwork remain release work. Developer scripts and HTML previews stay outside installable packages.
+A layered ZIP contains a root `manifest.json` and static PNG or WebP frames under `frames/`. Place each transparent layer on the same canvas and align it to the same origin. The engine clips to the view and fits the full canvas while preserving its aspect ratio. Export an idle first frame that reads well at the smallest size and a resting first mouth frame for static mode. Changing state selects a complete stack, so omit any zone that should disappear. Reuse track IDs across states for zones with the same artwork.
 
-Local Windows validation passed FOSS Debug assembly, three package tests for fallback, replacement rollback and malformed entries, and six UI/comment policy checks. Android document-picker and real-device rendering acceptance are open.
+```json
+{
+  "schema_version": 2,
+  "id": "my_companion",
+  "name": "My companion",
+  "canvas": {"width": 1024, "height": 1024},
+  "default_state": "idle",
+  "fallback": "idle",
+  "assets": {
+    "frames/body/000.png": "<SHA-256 of body image>",
+    "frames/mouth/000.png": "<SHA-256 of resting mouth image>",
+    "frames/mouth/001.png": "<SHA-256 of open mouth image>"
+  },
+  "tracks": {
+    "body_still": {"frames": ["frames/body/000.png"], "fps": 0, "loop": false},
+    "mouth_speech": {
+      "frames": ["frames/mouth/000.png", "frames/mouth/001.png"],
+      "fps": 12,
+      "loop": true
+    }
+  },
+  "states": {
+    "idle": {"body": "body_still"},
+    "speak": {"body": "body_still", "mouth": "mouth_speech"}
+  }
+}
+```
+
+- `canvas` accepts 1–2048 pixels per side. Export 1024×1024 for the concept's standard-sized artwork. Each raster frame uses the declared canvas dimensions.
+- The layer order from back to front is `tail`, `body`, `clothes`, `hair`, `ears`, `face`, `eyes`, `mouth`, `effects`. Every state declares a `body`. Zones use independent frame lists, rates and loop settings.
+- Omit optional states to use the declared fallback. Idle selects `default_state` when `idle` is absent. The runtime first tries the event-specific state, then its aliases, then the fallback. See [event routing](COMPANION_RUNTIME.md).
+- State and track IDs have up to 48 characters and use lowercase letters, digits and underscores, beginning with a letter. The pack ID also accepts hyphens. Track frame order follows the array. Static tracks can use 0 FPS, sequences use 1–60 FPS, and a one-shot holds its last frame until the state changes. Duplicate a reference in the frame array to extend a hold.
+- State limit 128, track limit 2048, frame count per track 400, unique frame files 12,000. The manifest and each frame are limited to 4 MiB. The ZIP is limited to 512 MiB on disk and 768 MiB total expanded. Frame paths allow up to four folders below `frames/` and use letters, digits, hyphens and underscores before the extension. ZIP tools must omit directory records.
+- Declare lowercase SHA-256 for every frame. Include each frame in at least one track and reference every track from a state. The installer checks the archive entry set, hashes, format, dimensions and decode before atomically switching to the pack. ZIPs contain JSON and frame data. Keep behavior code, previews, voice models and HTML outside the ZIP.
+- Export GIF/APNG sources as per-frame PNGs or static WebPs for layer control. The existing per-pose image picker also accepts Android-decodable GIFs. Motion samples should include lossless frames with alpha; frames imported as PNG/WebP may also be opaque.
+
+### Anchored layers and speech shapes
+
+Optionally add `regions` mapping an asset path to `[x, y, width, height]` in canvas pixels. The image must match this rectangle. Frames without entries fill the canvas. Add `visemes` mapping supported mouth IDs to assets, with a required `rest` shape. A missing live shape uses `neutral` or `rest`. Add `blend_ms` to configure the transition duration per zone from 0 to 250 ms. The mouth switches immediately to keep time with speech. Shared tracks preserve their phase across pose changes.
+
+See the [Russian production asset specification](COMPANION_ASSET_SPEC_RU.md) for anchors, filenames, example manifest and handoff checks.
+
+## Version 1
+
+Existing installations remain compatible with the version 1 transfer ZIP. Its root manifest has `animations` entries with `file`, `frame_count`, `fps`, `loop` and `sha256`. Use a PNG (single frame) or WebP (single frame or animation) under `animations/`, with optional `behavior.json` metadata. The ZIP limit is 96 MiB and the original frame and entry limits apply. Android uses the timing embedded in animated WebP. The prototype asset archive remains a developer format example.
+
+## Generate a test pack
+
+From the repository root with Python 3.9 or later:
+
+```sh
+python scripts/make-companion-test-pack.py companion-layer-test.zip
+python scripts/make-companion-test-pack.py portrait-test.zip --portrait /path/to/portrait.png
+```
+
+The timing fixture has transparent colored markers across all eight state categories. The portrait variant copies the supplied PNG as the single body frame for a local decode and composition check. The repository fixture generator uses only the standard library.

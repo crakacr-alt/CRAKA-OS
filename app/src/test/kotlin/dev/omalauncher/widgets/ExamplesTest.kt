@@ -39,7 +39,7 @@ class ExamplesTest {
     }
 
     @Test fun phoneKeypadPastesANumber() {
-        val src = File("src/main/assets/widgets/examples/phone.owl").readText()
+        val src = File("src/main/assets/widgets/examples/phone.owl").lfText()
         val start = src.indexOf("onLongPress: {\n          clip = paste()")
         assertTrue("phone.owl's keypad has no paste", start >= 0)
         val handler = src.substring(start + "onLongPress: ".length, src.indexOf("\n        }\n", start) + "\n        }".length)
@@ -97,6 +97,8 @@ class ExamplesTest {
         }
     }
 
+    private fun File.lfText() = readText().replace("\r\n", "\n")
+
     private val readme = File("src/main/assets/widgets/README.md")
     private val docs = File("src/main/assets/widgets/docs").listFiles { f -> f.extension == "md" }.orEmpty().sortedBy { it.name }
 
@@ -107,7 +109,7 @@ class ExamplesTest {
     @Test fun readmeSamplesCompile() {
         var count = 0
         for (f in listOf(readme) + docs) {
-            for (m in Regex("```owl\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).findAll(f.readText())) {
+            for (m in Regex("```owl\\n(.*?)```", RegexOption.DOT_MATCHES_ALL).findAll(f.lfText())) {
                 val b = m.groupValues[1]
                 val src = if (OwlKind.entries.any { b.trimStart().startsWith(it.word + " ") }) b else "widget {\n  state load = 42\n  state cpu = 1\n  state mem = 2\n$b\n}"
                 compile("sample in ${f.name}", src)
@@ -127,16 +129,16 @@ class ExamplesTest {
 
     @Test fun docsAreIndexed() {
         assertTrue(docs.size >= 10)
-        val index = readme.readText().substringAfter("## The docs\n").substringBefore("\n## ")
+        val index = readme.lfText().substringAfter("## The docs\n").substringBefore("\n## ")
         val unlisted = docs.map { "docs/${it.name}" }.filter { "| $it |" !in index }
         assertTrue("not in the README's docs table: $unlisted", unlisted.isEmpty())
-        val named = (listOf(readme) + docs).flatMap { f -> Regex("""docs/[\w-]+\.md""").findAll(f.readText()).map { f.name to it.value } }
+        val named = (listOf(readme) + docs).flatMap { f -> Regex("""docs/[\w-]+\.md""").findAll(f.lfText()).map { f.name to it.value } }
         val missing = named.filter { (_, path) -> !File("src/main/assets/widgets/$path").exists() }
         assertTrue("named but not there: $missing", missing.isEmpty())
     }
 
     @Test fun readmeExamplesExist() {
-        val section = readme.readText().substringAfter("## Examples\n").substringBefore("\n## ")
+        val section = readme.lfText().substringAfter("## Examples\n").substringBefore("\n## ")
         val named = Regex("`((?:examples/)?[\\w-]+?)(?:\\.owl)?`").findAll(section).map { it.groupValues[1] }.filter { it.first().isDigit() || "/" in it || it.startsWith("drawer") || it.startsWith("keybar") }.toList()
         assertTrue(named.size >= 20)
         val missing = named.filter { !File("src/main/assets/widgets/$it.owl").exists() }

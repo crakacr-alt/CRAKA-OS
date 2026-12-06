@@ -24,7 +24,7 @@ class EditorTextTest {
     }
 
     @Test fun binaryAndBigFilesAreLeftToMicro() {
-        assertEquals(EditorFile.Binary, readEditorFile(tmp.newFile("nul").apply { writeBytes(byteArrayOf(65, 0, 66)) }))
+        assertEquals(EditorFile.Binary, readEditorFile(tmp.newFile("embedded-nul.bin").apply { writeBytes(byteArrayOf(65, 0, 66)) }))
         assertEquals(EditorFile.Binary, readEditorFile(tmp.newFile("latin1").apply { writeBytes(byteArrayOf(0x63, 0xe9.toByte())) }))
         assertEquals(EditorFile.TooBig, readEditorFile(tmp.newFile("big").apply { writeBytes(ByteArray(EDITOR_MAX_BYTES.toInt() + 1) { 65 }) }))
     }
