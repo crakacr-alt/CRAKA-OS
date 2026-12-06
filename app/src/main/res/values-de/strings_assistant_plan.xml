@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Gerätestatus anzeigen</string>
+    <string name="assistant_plan_wifi">WLAN-Einstellungen öffnen</string>
+    <string name="assistant_plan_dim">Helligkeit um etwa 10 Prozentpunkte senken</string>
+    <string name="assistant_plan_brighten">Helligkeit um etwa 10 Prozentpunkte erhöhen</string>
+    <string name="assistant_plan_halve">Helligkeitswert halbieren</string>
+</resources>

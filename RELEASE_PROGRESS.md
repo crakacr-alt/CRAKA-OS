@@ -10,4 +10,6 @@
 | Функции ТЗ | Фокус текущей итерации — мастер установки и совместимость редакций | Локальный и гибридный AI, совместная задача агентов, память, System API и остальные критерии дорожной карты |
 | Проверки и релиз | Есть Android JVM, OWL и AVD-прогоны Preview. Подготовлена [приёмка Galaxy S24 Ultra](docs/S24_ULTRA_ACCEPTANCE.md) | Штатная Linux-сборка, полный прогон нативных тестов, приёмка ARM64 и One UI, итоговые сборки и подписи |
 
+Для Community на коммите `299063f` завершились [Preview CI](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47662203326) и [Release Validation](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47662203218). Прогон ARM64 на физическом устройстве остаётся открытым.
+
 Personal развивается отдельно. Рабочие правки AI Core в исходном checkout сохранены. Физический Galaxy S24 Ultra отсутствует среди устройств ADB.

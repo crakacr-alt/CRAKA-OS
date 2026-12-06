@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Read device status</string>
+    <string name="assistant_plan_wifi">Open Wi-Fi settings</string>
+    <string name="assistant_plan_dim">Lower brightness by about 10 percentage points</string>
+    <string name="assistant_plan_brighten">Raise brightness by about 10 percentage points</string>
+    <string name="assistant_plan_halve">Halve the brightness setting</string>
+</resources>

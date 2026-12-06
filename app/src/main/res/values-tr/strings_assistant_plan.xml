@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Cihaz durumunu göster</string>
+    <string name="assistant_plan_wifi">Wi-Fi ayarlarını aç</string>
+    <string name="assistant_plan_dim">Parlaklığı yaklaşık 10 yüzde puan azalt</string>
+    <string name="assistant_plan_brighten">Parlaklığı yaklaşık 10 yüzde puan artır</string>
+    <string name="assistant_plan_halve">Parlaklık ayarını yarıya indir</string>
+</resources>

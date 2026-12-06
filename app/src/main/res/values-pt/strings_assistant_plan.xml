@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Consultar estado do dispositivo</string>
+    <string name="assistant_plan_wifi">Abrir configurações de Wi-Fi</string>
+    <string name="assistant_plan_dim">Reduzir o brilho em cerca de 10 pontos percentuais</string>
+    <string name="assistant_plan_brighten">Aumentar o brilho em cerca de 10 pontos percentuais</string>
+    <string name="assistant_plan_halve">Reduzir o ajuste de brilho pela metade</string>
+</resources>

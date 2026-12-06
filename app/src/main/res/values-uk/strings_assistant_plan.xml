@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Показати стан пристрою</string>
+    <string name="assistant_plan_wifi">Відкрити налаштування Wi-Fi</string>
+    <string name="assistant_plan_dim">Зменшити яскравість приблизно на 10 відсоткових пунктів</string>
+    <string name="assistant_plan_brighten">Збільшити яскравість приблизно на 10 відсоткових пунктів</string>
+    <string name="assistant_plan_halve">Зменшити значення яскравості вдвічі</string>
+</resources>

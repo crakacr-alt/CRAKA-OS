@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">عرض حالة الجهاز</string>
+    <string name="assistant_plan_wifi">فتح إعدادات Wi-Fi</string>
+    <string name="assistant_plan_dim">خفض السطوع بنحو 10 نقاط مئوية</string>
+    <string name="assistant_plan_brighten">رفع السطوع بنحو 10 نقاط مئوية</string>
+    <string name="assistant_plan_halve">خفض إعداد السطوع إلى النصف</string>
+</resources>

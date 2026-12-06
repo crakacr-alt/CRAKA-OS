@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Lihat status perangkat</string>
+    <string name="assistant_plan_wifi">Buka setelan Wi-Fi</string>
+    <string name="assistant_plan_dim">Kurangi kecerahan sekitar 10 poin persentase</string>
+    <string name="assistant_plan_brighten">Tambah kecerahan sekitar 10 poin persentase</string>
+    <string name="assistant_plan_halve">Kurangi setelan kecerahan menjadi separuh</string>
+</resources>

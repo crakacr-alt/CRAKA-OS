@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Показать состояние устройства</string>
+    <string name="assistant_plan_wifi">Открыть настройки Wi-Fi</string>
+    <string name="assistant_plan_dim">Уменьшить яркость примерно на 10 процентных пунктов</string>
+    <string name="assistant_plan_brighten">Увеличить яркость примерно на 10 процентных пунктов</string>
+    <string name="assistant_plan_halve">Уменьшить значение яркости вдвое</string>
+</resources>

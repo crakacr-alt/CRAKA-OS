@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">Afficher l’état de l’appareil</string>
+    <string name="assistant_plan_wifi">Ouvrir les réglages Wi-Fi</string>
+    <string name="assistant_plan_dim">Réduire la luminosité d’environ 10 points</string>
+    <string name="assistant_plan_brighten">Augmenter la luminosité d’environ 10 points</string>
+    <string name="assistant_plan_halve">Diviser le réglage de luminosité par deux</string>
+</resources>

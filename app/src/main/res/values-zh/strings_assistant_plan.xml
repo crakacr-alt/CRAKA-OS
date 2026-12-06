@@ -1,0 +1,7 @@
+<resources>
+    <string name="assistant_plan_device">查看设备状态</string>
+    <string name="assistant_plan_wifi">打开 Wi-Fi 设置</string>
+    <string name="assistant_plan_dim">将亮度降低约 10 个百分点</string>
+    <string name="assistant_plan_brighten">将亮度提高约 10 个百分点</string>
+    <string name="assistant_plan_halve">将亮度设置减半</string>
+</resources>
