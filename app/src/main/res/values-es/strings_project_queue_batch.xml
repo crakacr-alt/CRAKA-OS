@@ -1,0 +1,3 @@
+<resources>
+    <string name="project_queue_run_batch">Ejecutar %1$d comprobaciones (parar si fallan)</string>
+</resources>
