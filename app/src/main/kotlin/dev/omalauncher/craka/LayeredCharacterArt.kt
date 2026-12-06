@@ -11,7 +11,12 @@ import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -119,7 +124,7 @@ internal fun layeredCharacterPoster(context: Context, pose: CharacterPose): Bitm
 private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?)
 private data class PaintedLayer(val asset: String, val image: ImageBitmap)
 private data class LayerBlend(val previous: PaintedLayer?, val began: Long, val duration: Int)
-private data class DrawLayer(val layer: PaintedLayer, val alpha: Float)
+private data class DrawLayer(val current: PaintedLayer?, val previous: PaintedLayer?, val alpha: Float)
 private data class TrackClock(val track: CharacterTrack, val began: Long)
 
 @Composable
@@ -188,10 +193,10 @@ internal fun LayeredCharacterArt(
                                         val fade = fades[zone]
                                         val alpha = if (fade == null) 1f else ((paintedAt - fade.began).toFloat() / fade.duration).coerceIn(0f, 1f)
                                         if (alpha >= 1f) fades.remove(zone)
-                                        fade?.previous?.takeIf { alpha < 1f && it.asset != shown[zone]?.asset }?.let {
-                                            add(DrawLayer(it, 1f - alpha))
-                                        }
-                                        shown[zone]?.let { add(DrawLayer(it, if (fade?.previous?.asset == it.asset) 1f else alpha)) }
+                                        val active = shown[zone]
+                                        val previous = fade?.previous?.takeIf { alpha < 1f && it.asset != active?.asset }
+                                        if (active != null || previous != null)
+                                            add(DrawLayer(active, previous, if (fade?.previous?.asset == active?.asset && active != null) 1f else alpha))
                                     }
                                 }
                                 value = drawing
@@ -229,14 +234,49 @@ internal fun LayeredCharacterArt(
         val scale = minOf(size.width / character.width, size.height / character.height)
         val left = (size.width - character.width * scale) / 2
         val top = (size.height - character.height * scale) / 2
-        for ((layer, alpha) in frames.value) {
-            val region = character.region(layer.asset)
-            val x = (left + region.x * scale).roundToInt()
-            val y = (top + region.y * scale).roundToInt()
-            val right = (left + (region.x + region.width) * scale).roundToInt()
-            val bottom = (top + (region.y + region.height) * scale).roundToInt()
-            if (right > x && bottom > y) drawImage(layer.image, dstOffset = IntOffset(x, y),
-                dstSize = IntSize(right - x, bottom - y), alpha = alpha)
+        for ((layer, previous, alpha) in frames.value) {
+            when {
+                layer != null && previous != null -> {
+                    val old = character.region(previous.asset)
+                    val currentRegion = character.region(layer.asset)
+                    val bounds = Rect(
+                        left + minOf(old.x, currentRegion.x) * scale,
+                        top + minOf(old.y, currentRegion.y) * scale,
+                        left + maxOf(old.x + old.width, currentRegion.x + currentRegion.width) * scale,
+                        top + maxOf(old.y + old.height, currentRegion.y + currentRegion.height) * scale,
+                    )
+                    drawIntoCanvas { canvas ->
+                        canvas.saveLayer(bounds, Paint())
+                        try {
+                            drawCharacterLayer(previous, old, left, top, scale, 1f - alpha)
+                            drawCharacterLayer(layer, currentRegion, left, top, scale, alpha, BlendMode.Plus)
+                        } finally {
+                            canvas.restore()
+                        }
+                    }
+                }
+                layer != null -> drawCharacterLayer(layer, character.region(layer.asset), left, top, scale, alpha)
+                previous != null -> drawCharacterLayer(previous, character.region(previous.asset), left, top, scale, 1f - alpha)
+            }
         }
     }
+}
+
+private fun DrawScope.drawCharacterLayer(
+    layer: PaintedLayer,
+    region: CharacterRegion,
+    left: Float,
+    top: Float,
+    scale: Float,
+    alpha: Float,
+    blend: BlendMode = BlendMode.SrcOver,
+) {
+    val x = (left + region.x * scale).roundToInt()
+    val y = (top + region.y * scale).roundToInt()
+    val right = (left + (region.x + region.width) * scale).roundToInt()
+    val bottom = (top + (region.y + region.height) * scale).roundToInt()
+    if (right > x && bottom > y && alpha > 0f) drawImage(
+        layer.image, dstOffset = IntOffset(x, y), dstSize = IntSize(right - x, bottom - y),
+        alpha = alpha, blendMode = blend,
+    )
 }

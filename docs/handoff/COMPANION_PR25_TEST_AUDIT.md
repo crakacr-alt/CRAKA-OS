@@ -11,3 +11,5 @@ The original Windows app JVM run at `78445b5` ran 605 tests with 26 failures and
 | 4 | `ExamplesTest`: `phoneKeypadPastesANumber`, `readmeSamplesCompile`, `readmeExamplesExist`, `docsAreIndexed`. | Literal LF matching on a CRLF checkout missed the phone handler, code fences and section headings. The test reader normalizes line endings before applying the same assertions. |
 
 [Original Preview](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47624560815) · [Original release validation](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47624560830)
+
+The Windows rerun after the writer and fixture fixes ran 609 tests with 15 failures and 34 skips. All remaining failures are the shell and symlink cases in the table. The focused run of the affected suites passed all 57 tests.
