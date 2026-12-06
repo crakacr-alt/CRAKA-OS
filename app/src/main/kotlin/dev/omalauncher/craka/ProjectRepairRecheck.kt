@@ -14,12 +14,13 @@ internal suspend fun runRepairRecheck(
     transition: suspend (ProjectQueueItem, TerminalCompletion) -> ProjectQueue?,
     execute: suspend (ProjectQueueItem) -> ProjectCheckResult,
     finish: suspend (ProjectQueueItem, Int?, Boolean) -> ProjectQueue?,
+    continueApprovedChecks: suspend (List<ProjectQueueItem>) -> Unit = {},
 ): Boolean {
     var running: ProjectQueueItem? = null
     var transitioned = false
     var interrupted = true
     var exitCode: Int? = null
-    var persisted = false
+    var persisted: ProjectQueue? = null
     try {
         withContext(NonCancellable) {
             val state = transition(expected, if (ready()) completion else TerminalCompletion.Unavailable)
@@ -43,9 +44,15 @@ internal suspend fun runRepairRecheck(
     } finally {
         running?.let { item ->
             withContext(NonCancellable) {
-                persisted = finish(item, exitCode, interrupted) != null
+                persisted = finish(item, exitCode, interrupted)
             }
         }
     }
-    return persisted
+    val saved = persisted ?: return false
+    val item = running ?: return false
+    if (exitCode == 0) {
+        val remaining = saved.approvedChecksAfterRepair(item)
+        if (remaining.isNotEmpty()) continueApprovedChecks(remaining)
+    }
+    return true
 }

@@ -88,7 +88,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | AI-02 · Target hardware | S24 physical procedure | Measure release behavior on Galaxy S24 Ultra. |
 | AI-03 · Local models | Qwen catalog and GGUF provisioning | Verify recommended, optional and custom model handling on device. |
 | AI-04 · llama.cpp | Local guest engine and real setup inference probe | Verify native ARM64 generation, cancellation and switching. |
-| AI-05 · OpenCode | Guest launch with edit approval, fixed project checks, persistent queue and tracked repair recheck | Verify the full approved edit and repair flow on S24 Ultra. Add session continuation and change review. |
+| AI-05 · OpenCode | Guest launch with edit approval, fixed project checks, persistent queue, tracked repair recheck and approved batch continuation | Verify the full approved edit and repair flow on S24 Ultra. Add session continuation and change review. |
 | AI-06 · ChatGPT integration | Integration and consent requirements documented | Verify supported authentication and transfer policies. |
 | AI-07 · Agent roles | Community Council and Personal role surfaces | Verify routing and executable role behavior under explicit permissions. |
 | AI-08 · Model cooperation | Optional second sequential Community Council model | Verify exchanges, review/test/fix and recovery on device. |

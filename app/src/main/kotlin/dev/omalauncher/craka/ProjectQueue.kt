@@ -25,10 +25,12 @@ internal data class ProjectQueueItem(
     val exitCode: Int? = null,
     val owner: String? = null,
     val planSteps: List<String> = emptyList(),
+    val planBatchId: String? = null,
 ) {
     fun valid(): Boolean = id.matches(queueId) && validProjectName(project) &&
         task.isNotBlank() && task.length <= MAX_AGENT_TASK &&
         !looksLikeSecret(project) && !looksLikeSecret(task) && validProjectPlanSteps(planSteps) &&
+        (planBatchId == null || planBatchId.matches(queueId)) &&
         attempts in 0..PROJECT_QUEUE_ATTEMPTS &&
         (stage != ProjectQueueStage.Queued || attempts < PROJECT_QUEUE_ATTEMPTS) &&
         (stage == ProjectQueueStage.Queued || attempts > 0) &&
@@ -70,14 +72,26 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
             items.any { it.stage.ownsQueue || it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.RepairRequested) }) return null
         var state = this
         for (check in checks) state = state.enqueue(plan.project, plan.task, check) ?: return null
-        if (plan.steps.isEmpty()) return state
-        val first = state.items[items.size]
-        return state.replace(first.copy(planSteps = plan.steps))
+        val batch = state.items.drop(items.size)
+        val batchId = batch.first().id
+        return copy(items = items + batch.map { item ->
+            item.copy(planBatchId = batchId, planSteps = if (item.id == batchId) plan.steps else emptyList())
+        })
     }
 
     fun batchPlan(): List<ProjectQueueItem> =
         if (items.any { it.stage.ownsQueue || it.stage == ProjectQueueStage.RepairRequested }) emptyList()
         else items.filter { it.stage == ProjectQueueStage.Queued }
+
+    fun approvedChecksAfterRepair(attempt: ProjectQueueItem): List<ProjectQueueItem> {
+        val batchId = attempt.planBatchId ?: return emptyList()
+        val repaired = items.firstOrNull { it.id == attempt.id } ?: return emptyList()
+        if (repaired.stage != ProjectQueueStage.Passed || repaired.attempts != attempt.attempts ||
+            repaired.planBatchId != batchId || repaired.project != attempt.project || repaired.task != attempt.task) return emptyList()
+        val ready = batchPlan()
+        val remaining = ready.filter { it.planBatchId == batchId && it.project == attempt.project && it.task == attempt.task }
+        return remaining.takeIf { ready.take(it.size) == it }.orEmpty()
+    }
 
     fun claimExpected(expected: ProjectQueueItem, owner: String): ProjectQueue? =
         if (items.firstOrNull { it.stage == ProjectQueueStage.Queued } == expected) claim(expected.id, owner)
@@ -161,7 +175,10 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
             array.put(JSONObject().put("id", item.id).put("project", item.project).put("task", item.task)
                 .put("check", item.check.name).put("stage", item.stage.name).put("attempts", item.attempts)
                 .put("exit", item.exitCode ?: JSONObject.NULL).put("owner", item.owner ?: JSONObject.NULL)
-                .apply { if (item.planSteps.isNotEmpty()) put("plan_steps", JSONArray(item.planSteps)) })
+                .apply {
+                    if (item.planSteps.isNotEmpty()) put("plan_steps", JSONArray(item.planSteps))
+                    item.planBatchId?.let { put("plan_batch_id", it) }
+                })
         }
         return JSONObject().put("version", 1).put("items", array).toString()
     }
@@ -184,6 +201,7 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
                         require(steps.length() <= MAX_PLAN_STEPS)
                         List(steps.length()) { steps.get(it) as String }
                     } else emptyList(),
+                    if (item.has("plan_batch_id")) item.getString("plan_batch_id") else null,
                 )
             })
             require(queue.encode() != null)
