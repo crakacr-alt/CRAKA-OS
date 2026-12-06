@@ -19,6 +19,8 @@ The dialog displays the fixed Git diff and Python unittest checks it detected. *
 
 A tracked repair that passes the original check can resume the remaining checks from the same approved batch. A failed, cancelled or interrupted recheck leaves the remaining checks queued. Any unrelated items remain queued. This behavior applies to new batch approvals that record a shared batch identifier.
 
+The project queue retains up to three check attempts per item, including observed exit codes and interruptions. The dialog displays previous attempts after reopening. Terminal output is kept out of this history.
+
 A full edit cycle still needs scoped file mutation and a recoverable change set. Physical acceptance must verify genuine offline Qwen generation, OpenCode approval, cancellation, recovery and tool results on ARM64.
 
 ## Not verified / remaining
