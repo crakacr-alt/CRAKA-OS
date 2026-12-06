@@ -48,6 +48,37 @@ Optionally add `regions` mapping an asset path to `[x, y, width, height]` in can
 
 See the [Russian production asset specification](COMPANION_ASSET_SPEC_RU.md) for anchors, filenames, example manifest and handoff checks.
 
+### Optional skeletal-style layer rig
+
+Version 2 packs may include a `rig` object for layer-level rigid transforms. It animates each existing raster layer as a whole; it does not deform artwork or provide parent/child bones. Packs without `rig` keep the existing frame placement and blending behavior.
+
+```json
+{
+  "rig": {
+    "tail": {
+      "anchor": [512, 860],
+      "pivot": [120, 170],
+      "motions": {
+        "idle": {
+          "loop_ms": 1200,
+          "keyframes": [
+            {"at_ms": 0, "rotation": -3},
+            {"at_ms": 600, "rotation": 3}
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+- Rig keys are layer zones (`tail`, `body`, `clothes`, `hair`, `ears`, `face`, `eyes`, `mouth`, `effects`). A zone has one `anchor`, one local `pivot` and motions keyed by existing state IDs. Motions use the same state selection and fallback rules as the raster tracks.
+- `anchor` is `[x, y]` in canvas pixels. `pivot` is `[x, y]` in the layer image's local pixels (after applying its optional `regions` crop). The renderer positions the pivot at the canvas anchor. The pivot must fit every raster region used by that layer. Coordinates must be finite and inside the canvas.
+- A motion has `loop_ms` from 250 to 120000 and 2–64 keyframes. The first keyframe is at 0; times must strictly increase and stay below `loop_ms`. Omitted transform properties default to `x=0`, `y=0`, `rotation=0`, `scale_x=1`, `scale_y=1`.
+- `x` and `y` are canvas-pixel offsets bounded by the canvas width and height respectively. Rotation is in degrees from -90 to 90; each scale is from 0.8 to 1.2. Rotation and scale pivot around the layer anchor. Each keyframe segment uses smoothstep interpolation. The final segment returns to the first keyframe at the loop boundary.
+- Each zone can define at most 128 state motions; the pack can rig at most the nine known zones. Animation is sampled on the selected quality profile's frame cadence. Rig motion changes placement only; it does not add frames, alter alpha, or change event priorities.
+- When a state has no rig motion for a zone, the layer is drawn with the identity transform. When a pack has no `rig`, layer placement remains the v2 `regions` placement or full-canvas default.
+
 ## Version 1
 
 Existing installations remain compatible with the version 1 transfer ZIP. Its root manifest has `animations` entries with `file`, `frame_count`, `fps`, `loop` and `sha256`. Use a PNG (single frame) or WebP (single frame or animation) under `animations/`, with optional `behavior.json` metadata. The ZIP limit is 96 MiB and the original frame and entry limits apply. Android uses the timing embedded in animated WebP. The prototype asset archive remains a developer format example.

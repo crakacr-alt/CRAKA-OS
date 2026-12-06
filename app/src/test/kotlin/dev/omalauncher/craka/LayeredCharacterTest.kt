@@ -41,6 +41,60 @@ class LayeredCharacterTest {
         assertNull(CharacterTrack(listOf("one"), 0, true).nextFrameAt(0))
     }
 
+    @Test fun samplesRigMotionAcrossItsLoopBoundary() {
+        val motion = CharacterMotion(
+            1_000,
+            listOf(
+                CharacterMotionKeyframe(0, CharacterTransform(x = 0f)),
+                CharacterMotionKeyframe(500, CharacterTransform(x = 8f)),
+            ),
+        )
+
+        assertEquals(4f, motion.sample(250).x, 0.001f)
+        assertEquals(motion.sample(250), motion.sample(1_250))
+        assertEquals(0f, motion.sample(1_000).x, 0.001f)
+        assertEquals(0f, motion.sample(999).x, 0.01f)
+    }
+
+    @Test fun optionalRigLeavesLegacyLayerPlacementAndFallbackIntact() {
+        val character = parseLayeredCharacter(manifest())
+        assertTrue(character.rig.isEmpty())
+        assertEquals(CharacterRegion(0, 0, 1024, 1024), character.region(body))
+        assertNull(character.motion(listOf("talk"), CharacterZone.Body))
+
+        val withRig = manifest().put("rig", JSONObject().put("body", JSONObject()
+            .put("anchor", org.json.JSONArray(listOf(512, 800)))
+            .put("pivot", org.json.JSONArray(listOf(512, 800)))
+            .put("motions", JSONObject()
+                .put("idle", motionJson(0))
+                .put("talk", motionJson(12)))))
+        val parsed = parseLayeredCharacter(withRig)
+
+        assertEquals(CharacterTransform(), parsed.motion(listOf("talk"), CharacterZone.Body)?.second?.sample(0))
+        assertEquals(12f, parsed.motion(listOf("talk"), CharacterZone.Body)?.second?.sample(500)?.x ?: -1f, 0.001f)
+        assertEquals(0f, parsed.motion(listOf("missing"), CharacterZone.Body)?.second?.sample(500)?.x ?: -1f, 0.001f)
+    }
+
+    @Test fun rejectsRigPivotsOutsideTheirLayerAndInvalidKeyframes() {
+        val cropped = manifest()
+            .put("regions", JSONObject().put(mouth, org.json.JSONArray(listOf(467, 487, 90, 48))))
+            .put("rig", JSONObject().put("mouth", JSONObject()
+                .put("anchor", org.json.JSONArray(listOf(512, 512)))
+                .put("pivot", org.json.JSONArray(listOf(91, 24)))
+                .put("motions", JSONObject().put("talk", motionJson(0)))))
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(cropped) }
+
+        val unordered = manifest().put("rig", rigWithMotion(motionJson(0).put("keyframes",
+            org.json.JSONArray().put(JSONObject().put("at_ms", 0).put("x", 0))
+                .put(JSONObject().put("at_ms", 0).put("x", 4)))))
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(unordered) }
+
+        val excessiveScale = manifest().put("rig", rigWithMotion(motionJson(0).put("keyframes",
+            org.json.JSONArray().put(JSONObject().put("at_ms", 0).put("scale_x", 1.5))
+                .put(JSONObject().put("at_ms", 500)))))
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(excessiveScale) }
+    }
+
     @Test fun gesturesAndErrorsYieldToLiveSpeechAndWork() {
         assertEquals(CharacterPose.Speak, companionPose(speaking = true, thinking = true, failed = true))
         assertEquals(CharacterPose.Listen, companionPose(listening = true, interaction = CharacterPose.Jump))
@@ -121,6 +175,18 @@ class LayeredCharacterTest {
           "states": {"idle": {"body":"still"}, "talk": {"body":"still", "mouth":"talking"}}
         }
     """.trimIndent())
+
+    private fun rigWithMotion(motion: JSONObject) = JSONObject()
+        .put("body", JSONObject()
+            .put("anchor", org.json.JSONArray(listOf(512, 800)))
+            .put("pivot", org.json.JSONArray(listOf(512, 800)))
+            .put("motions", JSONObject().put("talk", motion)))
+
+    private fun motionJson(x: Int) = JSONObject()
+        .put("loop_ms", 1_000)
+        .put("keyframes", org.json.JSONArray()
+            .put(JSONObject().put("at_ms", 0).put("x", 0))
+            .put(JSONObject().put("at_ms", 500).put("x", x)))
 
     private fun archive(manifest: JSONObject): File {
         val file = folder.newFile()

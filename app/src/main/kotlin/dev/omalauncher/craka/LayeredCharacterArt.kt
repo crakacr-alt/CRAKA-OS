@@ -12,10 +12,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.onSizeChanged
@@ -122,10 +124,20 @@ internal fun layeredCharacterPoster(context: Context, pose: CharacterPose): Bitm
     }
 
 private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?)
-private data class PaintedLayer(val asset: String, val image: ImageBitmap)
+private data class PaintedLayer(
+    val asset: String,
+    val image: ImageBitmap,
+    val rig: CharacterRigZone?,
+    val transform: CharacterTransform,
+)
 private data class LayerBlend(val previous: PaintedLayer?, val began: Long, val duration: Int)
 private data class DrawLayer(val current: PaintedLayer?, val previous: PaintedLayer?, val alpha: Float)
 private data class TrackClock(val track: CharacterTrack, val began: Long)
+private data class MotionClock(
+    val definition: CharacterRigZone,
+    val motion: CharacterMotion,
+    val began: Long,
+)
 
 @Composable
 internal fun LayeredCharacterArt(
@@ -155,6 +167,7 @@ internal fun LayeredCharacterArt(
                             var input = events.receive()
                             var previousPose: CharacterPose? = null
                             var tracks = emptyMap<CharacterZone, TrackClock>()
+                            var motions = emptyMap<CharacterZone, MotionClock>()
                             var shown = emptyMap<CharacterZone, PaintedLayer>()
                             val fades = mutableMapOf<CharacterZone, LayerBlend>()
                             while (true) {
@@ -172,6 +185,16 @@ internal fun LayeredCharacterArt(
                                     tracks = desired.mapValues { (zone, track) ->
                                         tracks[zone]?.takeIf { it.track == track } ?: TrackClock(track, now)
                                     }
+                                    val desiredMotions = CharacterZone.entries.mapNotNull { zone ->
+                                        character.motion(input.pose.layeredStates, zone)?.let { (definition, motion) ->
+                                            zone to (definition to motion)
+                                        }
+                                    }.toMap()
+                                    motions = desiredMotions.mapValues { (zone, pair) ->
+                                        motions[zone]?.takeIf {
+                                            it.definition == pair.first && it.motion == pair.second
+                                        } ?: MotionClock(pair.first, pair.second, now)
+                                    }
                                 }
                                 val paths = tracks.mapValues { (_, clock) ->
                                     clock.track.frameAt(if (quality == CharacterQuality.Static) 0 else now - clock.began)
@@ -182,10 +205,17 @@ internal fun LayeredCharacterArt(
                                         character.visemes[shape.id] ?: character.visemes["neutral"] ?: character.visemes.getValue("rest")
                                 }
                                 shown = paths.mapValues { (zone, path) ->
-                                    shown[zone]?.takeIf { it.asset == path } ?: PaintedLayer(path,
-                                        cache.get(path) ?: decodeFrame(zip, path, character, decodeSize).asImageBitmap().also {
+                                    val cached = shown[zone]?.takeIf { it.asset == path }
+                                    val clock = motions[zone]
+                                    PaintedLayer(
+                                        path,
+                                        cached?.image ?: cache.get(path) ?: decodeFrame(zip, path, character, decodeSize).asImageBitmap().also {
                                             cache.put(path, it)
-                                        })
+                                        },
+                                        clock?.definition,
+                                        clock?.motion?.sample(if (quality == CharacterQuality.Static) 0 else paintedAtElapsed(now, clock.began))
+                                            ?: CharacterTransform(),
+                                    )
                                 }
                                 val paintedAt = SystemClock.uptimeMillis()
                                 val drawing = buildList {
@@ -207,6 +237,7 @@ internal fun LayeredCharacterArt(
                                             input.mouth != null && character.visemes.isNotEmpty()) continue
                                         clock.track.nextFrameAt(now - clock.began)?.let { add(clock.began + it) }
                                     }
+                                    if (motions.isNotEmpty()) add(now + quality.minFrameMs)
                                 }.minOrNull()
                                 val queued = events.tryReceive().getOrNull()
                                 if (queued != null) input = queued
@@ -239,24 +270,18 @@ internal fun LayeredCharacterArt(
                 layer != null && previous != null -> {
                     val old = character.region(previous.asset)
                     val currentRegion = character.region(layer.asset)
-                    val bounds = Rect(
-                        left + minOf(old.x, currentRegion.x) * scale,
-                        top + minOf(old.y, currentRegion.y) * scale,
-                        left + maxOf(old.x + old.width, currentRegion.x + currentRegion.width) * scale,
-                        top + maxOf(old.y + old.height, currentRegion.y + currentRegion.height) * scale,
-                    )
                     drawIntoCanvas { canvas ->
-                        canvas.saveLayer(bounds, Paint())
+                        canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
                         try {
-                            drawCharacterLayer(previous, old, left, top, scale, 1f - alpha)
-                            drawCharacterLayer(layer, currentRegion, left, top, scale, alpha, BlendMode.Plus)
+                            drawCharacterLayer(previous, old, left, top, scale, 1f - alpha, rig = previous.rig, transform = previous.transform)
+                            drawCharacterLayer(layer, currentRegion, left, top, scale, alpha, BlendMode.Plus, layer.rig, layer.transform)
                         } finally {
                             canvas.restore()
                         }
                     }
                 }
-                layer != null -> drawCharacterLayer(layer, character.region(layer.asset), left, top, scale, alpha)
-                previous != null -> drawCharacterLayer(previous, character.region(previous.asset), left, top, scale, 1f - alpha)
+                layer != null -> drawCharacterLayer(layer, character.region(layer.asset), left, top, scale, alpha, rig = layer.rig, transform = layer.transform)
+                previous != null -> drawCharacterLayer(previous, character.region(previous.asset), left, top, scale, 1f - alpha, rig = previous.rig, transform = previous.transform)
             }
         }
     }
@@ -270,13 +295,31 @@ private fun DrawScope.drawCharacterLayer(
     scale: Float,
     alpha: Float,
     blend: BlendMode = BlendMode.SrcOver,
+    rig: CharacterRigZone? = null,
+    transform: CharacterTransform = CharacterTransform(),
 ) {
-    val x = (left + region.x * scale).roundToInt()
-    val y = (top + region.y * scale).roundToInt()
-    val right = (left + (region.x + region.width) * scale).roundToInt()
-    val bottom = (top + (region.y + region.height) * scale).roundToInt()
-    if (right > x && bottom > y && alpha > 0f) drawImage(
-        layer.image, dstOffset = IntOffset(x, y), dstSize = IntSize(right - x, bottom - y),
-        alpha = alpha, blendMode = blend,
-    )
+    val originX = rig?.let { it.anchor.x - it.pivot.x } ?: region.x.toFloat()
+    val originY = rig?.let { it.anchor.y - it.pivot.y } ?: region.y.toFloat()
+    val x = (left + originX * scale).roundToInt()
+    val y = (top + originY * scale).roundToInt()
+    val right = (left + (originX + region.width) * scale).roundToInt()
+    val bottom = (top + (originY + region.height) * scale).roundToInt()
+    if (right > x && bottom > y && alpha > 0f) {
+        val anchor = rig?.let { Offset(left + it.anchor.x * scale, top + it.anchor.y * scale) }
+        withTransform({
+            // Keep x/y in canvas space; only the artwork should rotate or scale around its anchor.
+            translate(transform.x * scale, transform.y * scale)
+            if (anchor != null) {
+                rotate(transform.rotation, anchor)
+                scale(transform.scaleX, transform.scaleY, anchor)
+            }
+        }) {
+            drawImage(
+                layer.image, dstOffset = IntOffset(x, y), dstSize = IntSize(right - x, bottom - y),
+                alpha = alpha, blendMode = blend,
+            )
+        }
+    }
 }
+
+private fun paintedAtElapsed(now: Long, began: Long): Long = (now - began).coerceAtLeast(0)
