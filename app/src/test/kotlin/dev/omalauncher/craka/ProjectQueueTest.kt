@@ -40,6 +40,23 @@ class ProjectQueueTest {
         assertNotNull(queue.remove(id))
     }
 
+    @Test fun checkHistorySurvivesProcessLossAndRetry() {
+        var queue = requireNotNull(ProjectQueue().enqueue("demo", "Fix", ProjectCheck.Python))
+        val id = queue.items.single().id
+        queue = requireNotNull(queue.claim(id, owner))
+        queue = requireNotNull(queue.finish(id, owner, 1, 7, false))
+        queue = requireNotNull(queue.retry(id)?.claim(id, owner))
+        queue = requireNotNull(ProjectQueue.decode(requireNotNull(queue.encode()))).recover(other)
+        queue = requireNotNull(queue.retry(id)?.claim(id, other))
+        queue = requireNotNull(queue.finish(id, other, 3, 0, false))
+        assertEquals(listOf(
+            ProjectQueueAttempt(1, 7, interrupted = false),
+            ProjectQueueAttempt(2, null, interrupted = true),
+            ProjectQueueAttempt(3, 0, interrupted = false),
+        ), queue.items.single().attemptHistory)
+        assertEquals(queue, ProjectQueue.decode(requireNotNull(queue.encode())))
+    }
+
     @Test fun validatesInputAndDoesNotSaveOutput() {
         assertNull(ProjectQueue().enqueue("../demo", "Fix", ProjectCheck.Python))
         assertNull(ProjectQueue().enqueue("demo", "password=not-for-storage", ProjectCheck.Python))

@@ -446,6 +446,19 @@ internal fun ProjectAgentDialog(
                     item.exitCode?.let { code ->
                         CrakaText(stringResource(R.string.project_checkpoint_previous, code), color = Muted)
                     }
+                    for (attempt in item.attemptHistory) {
+                        if (attempt.number == item.attempts && attempt.stage == item.stage && attempt.exitCode == item.exitCode) continue
+                        val label = when {
+                            attempt.interrupted -> R.string.project_queue_interrupted
+                            attempt.exitCode == 0 -> R.string.project_queue_passed
+                            else -> R.string.project_queue_failed
+                        }
+                        CrakaText(stringResource(R.string.project_queue_status, stringResource(label),
+                            attempt.number, PROJECT_QUEUE_ATTEMPTS), color = Muted)
+                        attempt.exitCode?.let { code ->
+                            CrakaText(stringResource(R.string.project_checkpoint_previous, code), color = Muted)
+                        }
+                    }
                     if (item.stage == ProjectQueueStage.Failed && item.exitCode != null &&
                         item.exitCode != 0 && item.attempts < PROJECT_QUEUE_ATTEMPTS) {
                         Action(stringResource(R.string.project_check_repair), Modifier.fillMaxWidth(),

@@ -15,6 +15,14 @@ internal enum class ProjectQueueStage { Queued, Running, Passed, Failed, Interru
     val ownsQueue get() = this == Running || this == AutoRepair
 }
 
+internal data class ProjectQueueAttempt(val number: Int, val exitCode: Int?, val interrupted: Boolean) {
+    val stage get() = when {
+        interrupted -> ProjectQueueStage.Interrupted
+        exitCode == 0 -> ProjectQueueStage.Passed
+        else -> ProjectQueueStage.Failed
+    }
+}
+
 internal data class ProjectQueueItem(
     val id: String,
     val project: String,
@@ -26,12 +34,16 @@ internal data class ProjectQueueItem(
     val owner: String? = null,
     val planSteps: List<String> = emptyList(),
     val planBatchId: String? = null,
+    val attemptHistory: List<ProjectQueueAttempt> = emptyList(),
 ) {
     fun valid(): Boolean = id.matches(queueId) && validProjectName(project) &&
         task.isNotBlank() && task.length <= MAX_AGENT_TASK &&
         !looksLikeSecret(project) && !looksLikeSecret(task) && validProjectPlanSteps(planSteps) &&
         (planBatchId == null || planBatchId.matches(queueId)) &&
         attempts in 0..PROJECT_QUEUE_ATTEMPTS &&
+        attemptHistory.size <= attempts &&
+        attemptHistory.all { it.number in 1..attempts && (!it.interrupted || it.exitCode == null) } &&
+        attemptHistory.zipWithNext().all { (first, second) -> first.number < second.number } &&
         (stage != ProjectQueueStage.Queued || attempts < PROJECT_QUEUE_ATTEMPTS) &&
         (stage == ProjectQueueStage.Queued || attempts > 0) &&
         stage.ownsQueue == (owner != null) &&
@@ -108,12 +120,9 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
     fun finish(id: String, owner: String, attempt: Int, exitCode: Int?, interrupted: Boolean): ProjectQueue? {
         val item = items.firstOrNull { it.id == id } ?: return null
         if (item.stage != ProjectQueueStage.Running || item.owner != owner || item.attempts != attempt) return null
-        val stage = when {
-            interrupted -> ProjectQueueStage.Interrupted
-            exitCode == 0 -> ProjectQueueStage.Passed
-            else -> ProjectQueueStage.Failed
-        }
-        return replace(item.copy(stage = stage, exitCode = if (interrupted) null else exitCode, owner = null))
+        val result = ProjectQueueAttempt(attempt, if (interrupted) null else exitCode, interrupted)
+        return replace(item.copy(stage = result.stage, exitCode = result.exitCode, owner = null,
+            attemptHistory = item.attemptHistory + result))
     }
 
     fun requestRepair(id: String, attempt: Int): ProjectQueue? {
@@ -160,9 +169,12 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
     }
 
     fun recover(owner: String): ProjectQueue = copy(items = items.map {
-        if (it.stage.ownsQueue && it.owner != owner)
-            it.copy(stage = ProjectQueueStage.Interrupted, owner = null, exitCode = null)
-        else it
+        if (it.stage.ownsQueue && it.owner != owner) {
+            val history = if (it.stage == ProjectQueueStage.Running)
+                it.attemptHistory + ProjectQueueAttempt(it.attempts, null, interrupted = true)
+            else it.attemptHistory
+            it.copy(stage = ProjectQueueStage.Interrupted, owner = null, exitCode = null, attemptHistory = history)
+        } else it
     })
 
     private fun replace(item: ProjectQueueItem) = copy(items = items.map { if (it.id == item.id) item else it })
@@ -178,6 +190,10 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
                 .apply {
                     if (item.planSteps.isNotEmpty()) put("plan_steps", JSONArray(item.planSteps))
                     item.planBatchId?.let { put("plan_batch_id", it) }
+                    if (item.attemptHistory.isNotEmpty()) put("attempt_history", JSONArray(item.attemptHistory.map { attempt ->
+                        JSONObject().put("number", attempt.number).put("exit", attempt.exitCode ?: JSONObject.NULL)
+                            .put("interrupted", attempt.interrupted)
+                    }))
                 })
         }
         return JSONObject().put("version", 1).put("items", array).toString()
@@ -202,6 +218,15 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
                         List(steps.length()) { steps.get(it) as String }
                     } else emptyList(),
                     if (item.has("plan_batch_id")) item.getString("plan_batch_id") else null,
+                    if (item.has("attempt_history")) item.getJSONArray("attempt_history").let { history ->
+                        require(history.length() <= PROJECT_QUEUE_ATTEMPTS)
+                        List(history.length()) { index ->
+                            val attempt = history.getJSONObject(index)
+                            ProjectQueueAttempt(attempt.getInt("number"),
+                                if (attempt.isNull("exit")) null else attempt.getInt("exit"),
+                                attempt.getBoolean("interrupted"))
+                        }
+                    } else emptyList(),
                 )
             })
             require(queue.encode() != null)
