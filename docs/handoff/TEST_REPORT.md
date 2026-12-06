@@ -48,3 +48,17 @@ CI run [47545626802](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/475456
 ## Native test portability candidate and verified speech recovery
 
 Run [47547159163](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547159163) built the preview and passed both lint tasks, but both ordinary and sanitizer JVM test executions crashed in host-vt.so (SIGILL at compiler_rt.memcpy.memcpyFast). A host library compiled with native CPU features and restored on a different runner is a plausible cause, not yet proven. The host-only Ghostty build now specifies a baseline CPU; the Android ARM64 target and all tests remain unchanged. The script hash invalidates the existing native dependency cache. A fresh CI run must confirm the fix. PR #2 speech recovery passed all CI steps in [47547463454](https://github.com/crakacr-alt/CRAKA-OS/actions/runs/47547463454) and merged into develop at `77a3b5b87909f449f61ee836e5f322ff634394a8`. Physical device testing remains pending.
+
+## Windows Sherpa AAR symlink repair — 2026-12-07
+
+`scripts/fetch-sherpa.sh` now materializes tracked Sherpa AAR symlinks when a Windows checkout leaves them as regular text files. It resolves each link from the pinned Sherpa commit and fails clearly if the target is missing. The change was syntax-checked with Bash and exercised by a complete ARM64 Sherpa AAR build using the local Android NDK and CMake/Ninja toolchain; the resulting AAR contains `libsherpa-onnx-jni.so` and `libonnxruntime.so`.
+
+| Edition | Check | Result |
+|---|---|---|
+| Community | `:app:testFossDebugUnitTest --tests '*AssistantSystemPlanTest*'` | 8 tests passed; test XML reports 0 failures, 0 errors, 0 skipped (Windows, JDK 17) |
+| Community | `:app:assembleFossDebug :app:lintFossDebug :app:lintPlayDebug` | `BUILD SUCCESSFUL` (Windows, JDK 17, local Android SDK/NDK) |
+| Community | Sherpa AAR ARM64 native outputs | Build completed; both expected shared libraries are present |
+
+The `fossDebug` merged native output now takes `libonnxruntime.so` and `libsherpa-onnx-jni.so` from the freshly built AAR; their hashes match the AAR entries (`33847ad4…` and `5335e366…`, respectively). The APK contains the Sherpa JNI library byte-for-byte and the ONNX Runtime library after Android Gradle Plugin strips native debug symbols (`7a2fb92e…`, from `stripped_native_libs`). This confirms the duplicate `jniLibs` copies are excluded from packaging. It does not establish ABI/runtime compatibility on a device or successful Sherpa model inference. Physical ARM64 device testing and inference remain open.
+
+The full JVM and OWL suites were not rerun in this session; the previously recorded failures above remain applicable. GitHub Actions for this change and the physical Galaxy S24 Ultra checks remain unverified. These results do not establish 1.0 Stable acceptance.
