@@ -86,3 +86,5 @@ Assistant, AI Core и Linux Workspace. Импорт v1 остаётся дост
 собирается скриптом `scripts/make-companion-test-pack.py`. Производственные кадры,
 физический ARM64-прогон и DeX остаются частью приёмки. PR #24 с отменой фонового
 диалога влит после Preview и Release CI.
+
+Привязки слоёв, виземы и правила передачи описаны в [спецификации ассетов](docs/handoff/COMPANION_ASSET_SPEC_RU.md). Полный разбор 26 сбоев Windows находится в [отчёте PR #25](docs/handoff/COMPANION_PR25_TEST_AUDIT.md).

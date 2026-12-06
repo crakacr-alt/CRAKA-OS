@@ -28,6 +28,8 @@ internal data class CharacterTrack(val frames: List<String>, val fps: Int, val l
     }
 }
 
+internal data class CharacterRegion(val x: Int, val y: Int, val width: Int, val height: Int)
+
 internal data class LayeredCharacter(
     val width: Int,
     val height: Int,
@@ -35,7 +37,12 @@ internal data class LayeredCharacter(
     val fallback: String,
     val states: Map<String, Map<CharacterZone, CharacterTrack>>,
     val assets: Map<String, String>,
+    val regions: Map<String, CharacterRegion> = emptyMap(),
+    val visemes: Map<String, String> = emptyMap(),
+    val blendMs: Map<CharacterZone, Int> = emptyMap(),
 ) {
+    fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
+
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
         (statesToTry + if (statesToTry == listOf("idle")) defaultState else fallback)
             .firstNotNullOf { states[it] }
@@ -71,6 +78,27 @@ internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
             }
         }, fps, track.getBoolean("loop"))
     }
+    val regions = manifest.optJSONObject("regions")?.let { crop ->
+        crop.keys().asSequence().associateWith { path ->
+            require(path in assets)
+            val rect = crop.getJSONArray(path)
+            require(rect.length() == 4)
+            val (x, y, w, h) = List(4) { rect.getInt(it) }
+            require(w in 1..width && h in 1..height && x in 0..width - w && y in 0..height - h)
+            CharacterRegion(x, y, w, h)
+        }
+    }.orEmpty()
+    val visemes = manifest.optJSONObject("visemes")?.let { sources ->
+        val valid = dev.omalauncher.voice.MouthShape.entries.map { it.id }.toSet()
+        require(sources.has("rest"))
+        sources.keys().asSequence().associateWith { shape ->
+            require(shape in valid)
+            sources.getString(shape).also { path ->
+                require(path in assets)
+                usedAssets.add(path)
+            }
+        }
+    }.orEmpty()
     require(assets.keys == usedAssets)
 
     val entries = manifest.getJSONObject("states")
@@ -91,7 +119,14 @@ internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
     val defaultState = manifest.getString("default_state")
     val fallback = manifest.optString("fallback", defaultState)
     require(defaultState in states && fallback in states)
-    return LayeredCharacter(width, height, defaultState, fallback, states, assets)
+    val blendMs = manifest.optJSONObject("blend_ms")?.let { durations ->
+        durations.keys().asSequence().associate { zone ->
+            val duration = durations.getInt(zone)
+            require(duration in 0..250 && zone != "mouth")
+            requireNotNull(zones[zone]) to duration
+        }
+    }.orEmpty()
+    return LayeredCharacter(width, height, defaultState, fallback, states, assets, regions, visemes, blendMs)
 }
 
 internal fun validateLayeredCharacter(
@@ -115,6 +150,7 @@ internal fun validateLayeredCharacter(
         val bytes = zip.readEntry(path, CharacterAssetLimit)
         require(hash == characterDigest(bytes))
         if (path.endsWith(".webp")) require(webpFrameCount(bytes) == 1)
-        checkFrame(bytes, path, character.width, character.height)
+        val region = character.region(path)
+        checkFrame(bytes, path, region.width, region.height)
     }
 }

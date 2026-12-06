@@ -5,6 +5,8 @@ import android.util.Log
 import dev.omalauncher.widgets.lang.sha256Hex
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 enum class Policy {
     /** Launcher plumbing (shims, scripts): always rewritten to the current version. */
@@ -120,15 +122,17 @@ fun writeAtomically(
     executable: Boolean = false,
 ) {
     file.parentFile?.mkdirs()
-    val tmp = File(file.parentFile, ".${file.name}.tmp")
-    // Synced before the rename: after a power cut the file is the old one or the new one, never empty.
-    tmp.outputStream().use {
-        it.write(bytes)
-        it.fd.sync()
-    }
-    if (executable) tmp.setExecutable(true, false)
-    if (!tmp.renameTo(file)) {
+    val parent = checkNotNull(file.absoluteFile.parentFile)
+    val tmp = File.createTempFile(".${file.name}.", ".tmp", parent)
+    try {
+        // Synced before the rename: after a power cut the file is the old one or the new one, never empty.
+        tmp.outputStream().use {
+            it.write(bytes)
+            it.fd.sync()
+        }
+        if (executable) tmp.setExecutable(true, false)
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
         tmp.delete()
-        error("can't replace $file")
     }
 }

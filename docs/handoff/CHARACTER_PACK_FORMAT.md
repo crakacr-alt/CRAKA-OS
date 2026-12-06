@@ -1,6 +1,6 @@
 # Character Pack format
 
-In Assistant settings, open the character section and choose **Install character pack**. Select a local ZIP. A successful import replaces the active pack in private app storage, and the Assistant previews its idle state. Remove the pack to return to the existing artwork. Per-pose custom images take precedence over a pack. Use **Hide companion art** for a text-and-voice session.
+In Assistant settings, open the character section and choose **Import character pack** and select a local ZIP. A successful import replaces the active pack in private app storage, and the Assistant previews its idle state. Remove the pack to return to the existing artwork. Per-pose custom images take precedence over a pack. Use **Hide companion art** for a text-and-voice session.
 
 ## Version 2
 
@@ -41,6 +41,12 @@ A layered ZIP contains a root `manifest.json` and static PNG or WebP frames unde
 - State limit 128, track limit 2048, frame count per track 400, unique frame files 12,000. The manifest and each frame are limited to 4 MiB. The ZIP is limited to 512 MiB on disk and 768 MiB total expanded. Frame paths allow up to four folders below `frames/` and use letters, digits, hyphens and underscores before the extension. ZIP tools must omit directory records.
 - Declare lowercase SHA-256 for every frame. Include each frame in at least one track and reference every track from a state. The installer checks the archive entry set, hashes, format, dimensions and decode before atomically switching to the pack. ZIPs contain JSON and frame data. Keep behavior code, previews, voice models and HTML outside the ZIP.
 - Export GIF/APNG sources as per-frame PNGs or static WebPs for layer control. The existing per-pose image picker also accepts Android-decodable GIFs. Motion samples should include lossless frames with alpha; frames imported as PNG/WebP may also be opaque.
+
+### Anchored layers and speech shapes
+
+Optionally add `regions` mapping an asset path to `[x, y, width, height]` in canvas pixels. The image must match this rectangle. Frames without entries fill the canvas. Add `visemes` mapping supported mouth IDs to assets, with a required `rest` shape. A missing live shape uses `neutral` or `rest`. Add `blend_ms` to configure the transition duration per zone from 0 to 250 ms. The mouth switches immediately to keep time with speech. Shared tracks preserve their phase across pose changes.
+
+See the [Russian production asset specification](COMPANION_ASSET_SPEC_RU.md) for anchors, filenames, example manifest and handoff checks.
 
 ## Version 1
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.voice.MouthShape
 import dev.omalauncher.upgrade.writeAtomically
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,7 @@ internal fun CharacterArt(
     modifier: Modifier,
     compact: Boolean = false,
     installedOnly: Boolean = false,
+    mouth: MouthShape? = null,
 ) {
     if (!companionResumed()) return
     val context = LocalContext.current
@@ -125,7 +127,7 @@ internal fun CharacterArt(
     if (installedOnly && !art.hasPack) return
     val quality = companionQuality(animate, compact)
     if (art.layered != null && pose !in art.overrides) {
-        key(revision, quality) { LayeredCharacterArt(art.layered, pose, quality, modifier) }
+        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
     } else {
         LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier, installedOnly)
     }

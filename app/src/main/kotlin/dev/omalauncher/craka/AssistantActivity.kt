@@ -47,6 +47,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.window.Dialog
+import dev.omalauncher.voice.MouthShape
+import dev.omalauncher.voice.mouthCues
+import dev.omalauncher.voice.speechShapes
+import androidx.lifecycle.lifecycleScope
 import dev.omalauncher.voice.ParakeetModel
 import dev.omalauncher.voice.Speech
 import dev.omalauncher.voice.SupertonicModel
@@ -66,6 +70,11 @@ class AssistantActivity : ComponentActivity() {
     private val hasMicrophoneSession get() = recognizer != null || parakeet != null
     private var recognitionError by mutableStateOf(false)
     private var systemSpeechQueued by mutableStateOf(false)
+    private var systemMouth by mutableStateOf<MouthShape?>(null)
+    private var androidMouthJob: Job? = null
+    private var androidUtterance = ""
+    private var androidLanguage = ""
+    private var androidRate = 1f
     private var systemSpeaking by mutableStateOf(false)
     private var localReply by mutableStateOf(false)
     private val speaking get() = systemSpeaking || localReply && runtime.speaker.localPlayback
@@ -202,16 +211,26 @@ class AssistantActivity : ComponentActivity() {
                     private fun update(id: String?, active: Boolean) = runOnUiThread {
                         if (id == speechId.toString()) {
                             systemSpeaking = active
-                            if (!active) systemSpeechQueued = false
+                            if (!active) {
+                                systemSpeechQueued = false
+                                clearAndroidMouth()
+                            }
                         }
                     }
                     override fun onStart(utteranceId: String?) = update(utteranceId, true)
+                    override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) = runOnUiThread {
+                        if (id == speechId.toString() && systemSpeechQueued &&
+                            start in androidUtterance.indices && end in start + 1..androidUtterance.length) {
+                            animateAndroidMouth(androidUtterance.substring(start, end))
+                        }
+                    }
                     override fun onDone(utteranceId: String?) = update(utteranceId, false)
                     @Deprecated("Deprecated in Android")
                     override fun onError(utteranceId: String?) = runOnUiThread {
                         if (utteranceId == speechId.toString()) {
                             systemSpeaking = false
                             systemSpeechQueued = false
+                            clearAndroidMouth()
                             voiceIssue = true
                         }
                     }
@@ -232,9 +251,33 @@ class AssistantActivity : ComponentActivity() {
         }.sortedWith(compareByDescending<android.speech.tts.Voice> { it.quality }.thenBy { it.name })
     }
 
+    private fun clearAndroidMouth() {
+        androidMouthJob?.cancel()
+        androidMouthJob = null
+        androidUtterance = ""
+        systemMouth = null
+    }
+
+    private fun animateAndroidMouth(range: String) {
+        androidMouthJob?.cancel()
+        val shapes = speechShapes(range, androidLanguage)
+        val duration = (shapes.sumOf { it.weight } * 32 / androidRate).toInt().coerceIn(45, 1200)
+        val cues = mouthCues(shapes, duration)
+        androidMouthJob = lifecycleScope.launch {
+            val start = android.os.SystemClock.uptimeMillis()
+            for ((at, shape) in cues) {
+                delay((start + at - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
+                systemMouth = shape
+            }
+            delay((start + duration - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
+            systemMouth = MouthShape.Rest
+        }
+    }
+
     private fun stopSpeech() {
         pendingSpeech = null
         speechId++
+        clearAndroidMouth()
         systemSpeaking = false
         systemSpeechQueued = false
         if (localReply) runtime.speaker.stop()
@@ -253,7 +296,7 @@ class AssistantActivity : ComponentActivity() {
         val budget = !power.isPowerSaveMode && power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE &&
             battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) !in 0..10
         if (budget && !runtime.speaker.speaking &&
-            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), profile.speed)) {
+            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), profile.speed, trackMouth = true)) {
             localReply = true
             voiceIssue = false
             return
@@ -272,10 +315,16 @@ class AssistantActivity : ComponentActivity() {
         }
         val tone = preferences.getString("tone_$language", "clear")
         engine.setPitch(if (tone == "soft") 1.22f else 1.0f)
-        engine.setSpeechRate(profile.speed * if (tone == "soft") .92f else 1f)
+        androidLanguage = language
+        androidRate = profile.speed * if (tone == "soft") .92f else 1f
+        engine.setSpeechRate(androidRate)
+        androidUtterance = text.take(2500)
         systemSpeechQueued = true
-        voiceIssue = engine.speak(text.take(2500), TextToSpeech.QUEUE_FLUSH, null, (++speechId).toString()) != TextToSpeech.SUCCESS
-        if (voiceIssue) systemSpeechQueued = false
+        voiceIssue = engine.speak(androidUtterance, TextToSpeech.QUEUE_FLUSH, null, (++speechId).toString()) != TextToSpeech.SUCCESS
+        if (voiceIssue) {
+            systemSpeechQueued = false
+            clearAndroidMouth()
+        }
     }
 
     @Composable
@@ -587,7 +636,8 @@ class AssistantActivity : ComponentActivity() {
                 ) {
                     if (appearance.enabled) AuraSurface(appearance, wallpaper, Modifier.matchParentSize(), tint = if (microphoneListening) Blue else Violet,
                         shade = if (microphoneListening) .12f else .26f, interactive = true)
-                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize())
+                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(),
+                        mouth = if (speaking) if (localReply) runtime.speaker.localMouth else systemMouth else null)
                     Box(
                         Modifier.matchParentSize().pointerInput(maxDrag) {
                             var travelled = 0f

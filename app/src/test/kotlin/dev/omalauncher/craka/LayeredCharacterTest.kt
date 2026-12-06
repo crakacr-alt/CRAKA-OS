@@ -58,6 +58,26 @@ class LayeredCharacterTest {
         assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(traversal) }
     }
 
+    @Test fun validatesAnchorsVisemesAndTransitionLimits() {
+        val data = manifest()
+            .put("regions", JSONObject().put(mouth, org.json.JSONArray(listOf(467, 487, 90, 48))))
+            .put("visemes", JSONObject().put("rest", mouth))
+            .put("blend_ms", JSONObject().put("ears", 90))
+        val character = parseLayeredCharacter(data)
+        assertEquals(CharacterRegion(467, 487, 90, 48), character.region(mouth))
+        assertEquals(CharacterRegion(0, 0, 1024, 1024), character.region(body))
+        assertEquals(mouth, character.visemes["rest"])
+        assertEquals(90, character.blendMs[CharacterZone.Ears])
+        data.getJSONObject("regions").put(mouth, org.json.JSONArray(listOf(1020, 0, 8, 8)))
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(data) }
+        data.remove("regions")
+        data.getJSONObject("blend_ms").put("ears", 251)
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(data) }
+        data.remove("blend_ms")
+        data.getJSONObject("visemes").remove("rest")
+        assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(data) }
+    }
+
     @Test fun validatesFramesAndPreservesPackOnBadOrCancelledReplacement() {
         val active = File(folder.root, "active.zip")
         val pack = CharacterPack(active)

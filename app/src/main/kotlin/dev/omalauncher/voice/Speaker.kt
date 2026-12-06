@@ -42,6 +42,9 @@ class Speaker(
     internal var localPlayback by mutableStateOf(false)
         private set
 
+    internal var localMouth by mutableStateOf(MouthShape.Rest)
+        private set
+
     var problem by mutableStateOf<String?>(null)
         private set
 
@@ -50,12 +53,20 @@ class Speaker(
             context,
             chunk = { main.post { if (speaking) words++ } },
             playback = { id, active -> main.post { updateLocalPlayback(id, active) } },
+            mouth = { id, shape -> updateLocalMouth(id, shape) },
             done = { main.post(::finished) },
             failed = { main.post { problem = CANT_READ } },
         )
 
     private fun updateLocalPlayback(id: Int, active: Boolean) {
-        if (supertonic.isCurrent(id)) localPlayback = active
+        if (supertonic.isCurrent(id)) {
+            localPlayback = active
+            if (!active) localMouth = MouthShape.Rest
+        }
+    }
+
+    private fun updateLocalMouth(id: Int, shape: MouthShape) {
+        if (supertonic.isCurrent(id)) localMouth = shape
     }
 
     private fun supertonicLanguage(locale: Locale = this.locale) = AppLanguage.short(locale.language).takeIf { SupertonicModel.used(context, it) }
@@ -105,19 +116,20 @@ class Speaker(
         say(text)
     }
 
-    internal fun speakLocally(text: String, language: String, voice: Int, speed: Float): Boolean {
+    internal fun speakLocally(text: String, language: String, voice: Int, speed: Float, trackMouth: Boolean = false): Boolean {
         val code = supertonicLanguage(Locale.forLanguageTag(language)) ?: return false
         if (text.isBlank() || voice !in 0 until SupertonicModel.VOICES) return false
         speaking = true
         problem = null
         queued++
-        supertonic.say(text, SupertonicModel.code(code), speed, voice)
+        supertonic.say(text, SupertonicModel.code(code), speed, voice, trackMouth)
         return true
     }
 
     fun stop() {
         waiting.clear()
         localPlayback = false
+        localMouth = MouthShape.Rest
         queued = 0
         speaking = false
         tts?.stop()
