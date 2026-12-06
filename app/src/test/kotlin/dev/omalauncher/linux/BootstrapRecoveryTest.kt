@@ -14,6 +14,17 @@ class BootstrapRecoveryTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
+    fun onlyAppendsACompleteResponseForTheSavedOffset() {
+        assertEquals(100L, rootfsResumeTotal("bytes 30-99/100", 30, 70))
+        assertEquals(100L, rootfsResumeTotal("bytes 30-99/100", 30, -1))
+        assertEquals(null, rootfsResumeTotal("bytes 0-99/100", 0, 100))
+        assertEquals(null, rootfsResumeTotal("bytes 31-99/100", 30, 69))
+        assertEquals(null, rootfsResumeTotal("bytes 30-60/100", 30, 31))
+        assertEquals(null, rootfsResumeTotal("bytes 30-99/100", 30, 69))
+        assertEquals(null, rootfsResumeTotal("bytes 30-99/*", 30, 70))
+    }
+
+    @Test
     fun interruptedExtractionLeavesLiveRootAvailableForRetry() {
         val root = File(folder.root, "arch")
         val staging = folder.newFolder("arch-bootstrap-staging")

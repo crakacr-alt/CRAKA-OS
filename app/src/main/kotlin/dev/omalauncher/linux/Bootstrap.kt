@@ -501,16 +501,36 @@ class Bootstrap(
         partial: File,
         validator: File,
     ) {
-        val have = if (partial.exists() && validator.exists()) partial.length() else 0L
+        val savedVersion = validator.takeIf { partial.isFile && it.isFile }?.readText()
+            ?.takeIf { it.isNotBlank() && !it.startsWith("W/", ignoreCase = true) }
+        val have = if (savedVersion != null) partial.length() else 0L
+        conn.setRequestProperty("Accept-Encoding", "identity")
         if (have > 0) {
             conn.setRequestProperty("Range", "bytes=$have-")
-            conn.setRequestProperty("If-Range", validator.readText())
+            conn.setRequestProperty("If-Range", savedVersion)
         }
-        val resumed = conn.responseCode == HttpURLConnection.HTTP_PARTIAL
-        if (conn.responseCode !in 200..299) error(text(R.string.linux_error_http, conn.responseCode))
+        val code = conn.responseCode
+        val resumed = code == HttpURLConnection.HTTP_PARTIAL
+        val version = conn.getHeaderField("ETag")?.takeUnless { it.startsWith("W/", ignoreCase = true) }
+            ?: conn.getHeaderField("Last-Modified")
+        val total = when (code) {
+            HttpURLConnection.HTTP_OK -> conn.contentLengthLong
+            HttpURLConnection.HTTP_PARTIAL -> rootfsResumeTotal(conn.getHeaderField("Content-Range"), have, conn.contentLengthLong)
+                ?.takeIf { version == null || version == savedVersion }
+            else -> null
+        }
+        if (total == null) {
+            if (resumed || (code == 416 && have > 0)) {
+                Files.deleteIfExists(validator.toPath())
+                Files.deleteIfExists(partial.toPath())
+            }
+            if (resumed) error(text(R.string.linux_error_cut_short))
+            error(text(R.string.linux_error_http, code))
+        }
         val start = if (resumed) have else 0L
-        val total = conn.contentLengthLong.let { if (it > 0) it + start else -1L }
-        (conn.getHeaderField("ETag") ?: conn.getHeaderField("Last-Modified"))?.let(validator::writeText) ?: validator.delete()
+        if (!resumed) partial.outputStream().use {}
+        if (version != null) validator.writeText(version)
+        else if (!resumed) Files.deleteIfExists(validator.toPath())
         conn.inputStream.use { input ->
             java.io.FileOutputStream(partial, resumed).use { out ->
                 val buf = ByteArray(1 shl 16)
@@ -520,6 +540,7 @@ class Bootstrap(
                     checkCancelled()
                     val n = input.read(buf)
                     if (n < 0) break
+                    check(total < 0 || n <= total - done) { text(R.string.linux_error_cut_short) }
                     out.write(buf, 0, n)
                     done += n
                     if (done - lastReport > 4 shl 20) {
@@ -683,6 +704,19 @@ class Bootstrap(
         log.add("$ $script")
         val code = proot.run(script) { line -> if (log.add(line)) report(stage, step) }
         check(code == 0) { text(R.string.linux_error_command, script.take(60), code) }
+    }
+}
+
+private val rootfsContentRange = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)")
+
+internal fun rootfsResumeTotal(header: String?, offset: Long, length: Long): Long? {
+    val range = rootfsContentRange.matchEntire(header.orEmpty()) ?: return null
+    val first = range.groupValues[1].toLongOrNull() ?: return null
+    val last = range.groupValues[2].toLongOrNull() ?: return null
+    val total = range.groupValues[3].toLongOrNull() ?: return null
+    return total.takeIf {
+        offset > 0 && first == offset && last >= first && last == total - 1 &&
+            (length < 0 || length == total - first)
     }
 }
 
