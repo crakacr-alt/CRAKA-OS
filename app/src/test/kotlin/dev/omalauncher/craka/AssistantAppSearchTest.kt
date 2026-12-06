@@ -36,6 +36,21 @@ class AssistantAppSearchTest {
         assertTrue(rankAssistantApps("unrelated", apps).isEmpty())
     }
 
+    @Test fun wrongKeyboardLayoutProducesSuggestionsInBothDirections() {
+        val latin = rankAssistantApps("еудупкфь", apps).single()
+        assertEquals(telegram, latin.app)
+        assertTrue(latin.score < 100)
+        val cyrillic = rankAssistantApps("rfkmrekznjh", apps).single()
+        assertEquals(calculator, cyrillic.app)
+        assertTrue(cyrillic.score < 100)
+    }
+
+    @Test fun aLiteralNameWinsOverAKeyboardSuggestion() {
+        val literal = AssistantApp("Еудупкфь", "example.literal", "Main")
+        assertEquals(literal, rankAssistantApps("еудупкфь", apps + literal).single().app)
+        assertTrue(rankAssistantApps("еудупкфm", apps).isEmpty())
+    }
+
     @Test fun identicalLabelsRemainSeparateAndAliasesAreInstalledOnly() {
         val second = telegram.copy(packageName = "example.other.telegram")
         assertEquals(2, rankAssistantApps("telegram", apps + second).size)
