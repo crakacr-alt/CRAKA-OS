@@ -9,6 +9,7 @@ internal sealed interface AssistantCommand {
     data class Torch(val enabled: Boolean) : AssistantCommand
     data class Volume(val percent: Int) : AssistantCommand
     data class Brightness(val percent: Int) : AssistantCommand
+    enum class AdjustBrightness : AssistantCommand { Dim, Brighten, Halve }
     data class OpenApp(val name: String, val settings: Boolean = false) : AssistantCommand
     data class VideoSearch(val query: String) : AssistantCommand
     data class Alarm(val hour: Int, val minute: Int) : AssistantCommand
