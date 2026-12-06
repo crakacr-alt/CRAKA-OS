@@ -1,0 +1,3 @@
+<resources>
+    <string name="project_checkpoint_repair_requested">修正を要求しました。変更は未検証です。タスクを復元して再確認してください。</string>
+</resources>

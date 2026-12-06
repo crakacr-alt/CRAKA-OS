@@ -1,0 +1,3 @@
+<resources>
+    <string name="project_checkpoint_repair_requested">Correction demandée. Modifications non vérifiées ; restaurez la tâche et relancez la vérification.</string>
+</resources>

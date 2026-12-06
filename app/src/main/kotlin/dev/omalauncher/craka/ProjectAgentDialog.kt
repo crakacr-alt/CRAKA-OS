@@ -59,15 +59,15 @@ internal fun ProjectAgentDialog(
     var creating by remember { mutableStateOf(false) }
     var checkTask by remember { mutableStateOf<Job?>(null) }
     var checkChoice by remember { mutableStateOf<ProjectCheck?>(null) }
-    var report by remember(project, task) { mutableStateOf<ProjectCheckResult?>(null) }
-    var checkError by remember(project, task) { mutableStateOf(false) }
+    var report by remember(project, task, checkChoice) { mutableStateOf<ProjectCheckResult?>(null) }
+    var checkError by remember(project, task, checkChoice) { mutableStateOf(false) }
     val checkpoints = remember(context) { ProjectCheckpointStore(context) }
     var checkpoint by remember(checkpoints) { mutableStateOf(checkpoints.read()) }
     var checkpointError by remember { mutableStateOf(false) }
     val locked = busy || checkTask != null || creating
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
-        if (locked || !ready || project !in projects) return
+        if (locked || checkTask != null || !ready || project !in projects) return
         report = null
         checkError = false
         val started = ProjectCheckpoint(project, task.trim(), check, ProjectCheckpointStage.Running)
@@ -100,6 +100,28 @@ internal fun ProjectAgentDialog(
         }
         checkTask?.start()
     }
+    fun requestRepair(result: ProjectCheckResult) {
+        if (locked || checkTask != null || !ready || project !in projects ||
+            result != report || result.check != checkChoice) return
+        val requested = ProjectCheckpoint(
+            project, task.trim(), result.check, ProjectCheckpointStage.Finished, result.exitCode,
+        ).requestRepair() ?: return
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val saved = withContext(Dispatchers.IO) { checkpoints.write(requested) }
+                checkpointError = !saved
+                if (saved) {
+                    checkpoint = requested
+                    report = null
+                    repair(requested.project, result.repairPrompt(requested.task))
+                }
+            } finally {
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
+
     LaunchedEffect(ready) {
         if (ready) {
             try {
@@ -188,12 +210,17 @@ internal fun ProjectAgentDialog(
                 CrakaText(saved.check.command, mono = true)
                 val previousCode = saved.exitCode
                 CrakaText(
-                    if (saved.stage == ProjectCheckpointStage.Finished && previousCode != null)
+                    if (saved.stage in setOf(ProjectCheckpointStage.Finished, ProjectCheckpointStage.RepairRequested) && previousCode != null)
                         stringResource(R.string.project_checkpoint_previous, previousCode)
                     else stringResource(R.string.project_checkpoint_recheck),
                     color = Muted,
                 )
+                if (saved.stage == ProjectCheckpointStage.RepairRequested) {
+                    CrakaText(stringResource(R.string.project_checkpoint_repair_requested), color = Muted)
+                }
                 Action(stringResource(R.string.project_checkpoint_restore), enabled = !locked && ready && saved.project in projects) {
+                    report = null
+                    checkError = false
                     select(saved.project)
                     edit(saved.task)
                     checkChoice = saved.check
@@ -237,7 +264,7 @@ internal fun ProjectAgentDialog(
                     }
                     if (code != null && code != 0) {
                         Action(stringResource(R.string.project_check_repair), enabled = !locked && task.isNotBlank()) {
-                            repair(project, result.repairPrompt(task))
+                            requestRepair(result)
                         }
                     }
                 }

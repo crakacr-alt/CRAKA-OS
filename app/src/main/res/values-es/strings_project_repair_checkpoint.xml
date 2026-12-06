@@ -1,0 +1,3 @@
+<resources>
+    <string name="project_checkpoint_repair_requested">Reparación solicitada. Cambios sin verificar; restaura la tarea y ejecuta otra comprobación.</string>
+</resources>
