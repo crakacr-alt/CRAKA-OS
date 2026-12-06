@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Prepara il piano di progetto</string>
+    <string name="project_plan_failed">Impossibile esaminare il progetto selezionato.</string>
+    <string name="project_plan_title">Piano di progetto</string>
+    <string name="project_plan_no_checks">Nessun controllo supportato rilevato. Seleziona un controllo manualmente.</string>
+    <string name="project_plan_approve">Approva ed esegui i controlli</string>
+</resources>

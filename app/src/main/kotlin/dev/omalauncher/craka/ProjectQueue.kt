@@ -24,10 +24,11 @@ internal data class ProjectQueueItem(
     val attempts: Int = 0,
     val exitCode: Int? = null,
     val owner: String? = null,
+    val planSteps: List<String> = emptyList(),
 ) {
     fun valid(): Boolean = id.matches(queueId) && validProjectName(project) &&
         task.isNotBlank() && task.length <= MAX_AGENT_TASK &&
-        !looksLikeSecret(project) && !looksLikeSecret(task) &&
+        !looksLikeSecret(project) && !looksLikeSecret(task) && validProjectPlanSteps(planSteps) &&
         attempts in 0..PROJECT_QUEUE_ATTEMPTS &&
         (stage != ProjectQueueStage.Queued || attempts < PROJECT_QUEUE_ATTEMPTS) &&
         (stage == ProjectQueueStage.Queued || attempts > 0) &&
@@ -60,6 +61,18 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
             items.any { it.project == project && it.task == item.task && it.check == check &&
                 it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) }) return null
         return copy(items = items + item)
+    }
+
+    fun enqueueApprovedPlan(plan: LocalProjectPlan): ProjectQueue? {
+        val checks = plan.inventory.checks
+        if (checks.isEmpty() || checks.distinct() != checks ||
+            !validProjectPlanSteps(plan.steps) ||
+            items.any { it.stage.ownsQueue || it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.RepairRequested) }) return null
+        var state = this
+        for (check in checks) state = state.enqueue(plan.project, plan.task, check) ?: return null
+        if (plan.steps.isEmpty()) return state
+        val first = state.items[items.size]
+        return state.replace(first.copy(planSteps = plan.steps))
     }
 
     fun batchPlan(): List<ProjectQueueItem> =
@@ -147,14 +160,15 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         for (item in items) {
             array.put(JSONObject().put("id", item.id).put("project", item.project).put("task", item.task)
                 .put("check", item.check.name).put("stage", item.stage.name).put("attempts", item.attempts)
-                .put("exit", item.exitCode ?: JSONObject.NULL).put("owner", item.owner ?: JSONObject.NULL))
+                .put("exit", item.exitCode ?: JSONObject.NULL).put("owner", item.owner ?: JSONObject.NULL)
+                .apply { if (item.planSteps.isNotEmpty()) put("plan_steps", JSONArray(item.planSteps)) })
         }
         return JSONObject().put("version", 1).put("items", array).toString()
     }
 
     companion object {
         fun decode(raw: String): ProjectQueue? = runCatching {
-            require(raw.length <= PROJECT_QUEUE_LIMIT * (MAX_AGENT_TASK * 6 + 2000))
+            require(raw.length <= PROJECT_QUEUE_LIMIT * (MAX_AGENT_TASK * 6 + 10_000))
             val json = JSONObject(raw)
             require(json.getInt("version") == 1)
             val array = json.getJSONArray("items")
@@ -166,6 +180,10 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
                     ProjectCheck.valueOf(item.getString("check")), ProjectQueueStage.valueOf(item.getString("stage")),
                     item.getInt("attempts"), if (item.isNull("exit")) null else item.getInt("exit"),
                     if (item.isNull("owner")) null else item.getString("owner"),
+                    if (item.has("plan_steps")) item.getJSONArray("plan_steps").let { steps ->
+                        require(steps.length() <= MAX_PLAN_STEPS)
+                        List(steps.length()) { steps.get(it) as String }
+                    } else emptyList(),
                 )
             })
             require(queue.encode() != null)

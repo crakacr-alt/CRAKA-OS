@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Підготувати план проєкту</string>
+    <string name="project_plan_failed">Не вдалося оглянути вибраний проєкт.</string>
+    <string name="project_plan_title">План проєкту</string>
+    <string name="project_plan_no_checks">Підтримуваних перевірок не знайдено. Виберіть перевірку вручну.</string>
+    <string name="project_plan_approve">Схвалити й запустити перевірки</string>
+</resources>

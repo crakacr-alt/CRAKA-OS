@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">آماده‌سازی طرح پروژه</string>
+    <string name="project_plan_failed">بررسی پروژهٔ انتخاب‌شده ممکن نبود.</string>
+    <string name="project_plan_title">طرح پروژه</string>
+    <string name="project_plan_no_checks">آزمون سازگاری پیدا نشد. یک آزمون را دستی انتخاب کنید.</string>
+    <string name="project_plan_approve">تأیید و اجرای آزمون‌ها</string>
+</resources>

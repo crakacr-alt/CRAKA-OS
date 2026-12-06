@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Prepare project plan</string>
+    <string name="project_plan_failed">Could not inspect the selected project.</string>
+    <string name="project_plan_title">Project plan</string>
+    <string name="project_plan_no_checks">No supported checks were detected. Select a check manually.</string>
+    <string name="project_plan_approve">Approve and run checks</string>
+</resources>

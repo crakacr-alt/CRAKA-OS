@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">إعداد خطة المشروع</string>
+    <string name="project_plan_failed">تعذّر فحص المشروع المحدّد.</string>
+    <string name="project_plan_title">خطة المشروع</string>
+    <string name="project_plan_no_checks">لم يتم اكتشاف فحوص مدعومة. اختر فحصًا يدويًا.</string>
+    <string name="project_plan_approve">الموافقة وتشغيل الفحوص</string>
+</resources>

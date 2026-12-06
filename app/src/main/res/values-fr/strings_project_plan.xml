@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Préparer le plan du projet</string>
+    <string name="project_plan_failed">Impossible d’inspecter le projet sélectionné.</string>
+    <string name="project_plan_title">Plan du projet</string>
+    <string name="project_plan_no_checks">Aucune vérification compatible détectée. Sélectionnez-en une manuellement.</string>
+    <string name="project_plan_approve">Approuver et lancer les vérifications</string>
+</resources>

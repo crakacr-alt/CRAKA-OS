@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Chuẩn bị kế hoạch dự án</string>
+    <string name="project_plan_failed">Không thể khảo sát dự án đã chọn.</string>
+    <string name="project_plan_title">Kế hoạch dự án</string>
+    <string name="project_plan_no_checks">Không tìm thấy mục kiểm tra được hỗ trợ. Hãy chọn thủ công.</string>
+    <string name="project_plan_approve">Phê duyệt và chạy kiểm tra</string>
+</resources>

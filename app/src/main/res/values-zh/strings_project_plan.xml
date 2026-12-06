@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">准备项目计划</string>
+    <string name="project_plan_failed">无法检查所选项目。</string>
+    <string name="project_plan_title">项目计划</string>
+    <string name="project_plan_no_checks">未检测到支持的检查。请手动选择检查。</string>
+    <string name="project_plan_approve">批准并运行检查</string>
+</resources>

@@ -11,6 +11,14 @@ The [CRAKA AI Voice Engine](VOICE_ENGINE.md) records profile routing, offline sy
 - Personal branch adds `CoreInference`, `CoreModels`, `CoreMemoryPanel`, `CoreModelPanel`, `CoreOrchestrator`, `CoreSetup` and localization; `CorePolicyTest` validates some local policies.
 - Community assistant setup adds resumable component installation/status. These facts do not establish end-to-end model runtime or provider authorization.
 
+## Local project planning
+
+In the project dialog, select a Linux project and describe the task. **Prepare project plan** inspects names under the selected folder, using a bounded list of project manifests and source or test entries. When an on-device model is selected, it can suggest up to five short steps. The request includes the task and relative inventory names. File contents, hidden entries and symlinks are excluded from the inventory. The plan is available with the detected checks even without model output.
+
+The dialog displays the fixed Git diff and Python unittest checks it detected. **Approve and run checks** saves the batch as one queue update and runs the checks sequentially. Proposed steps are kept with the first queue item for review after restart. An interrupted or failed check requires intervention through the existing queue controls. The model's steps are advisory. OpenCode continues to use the existing approval and tracked recheck flow.
+
+A full edit cycle still needs scoped file mutation and a recoverable change set. Physical acceptance must verify genuine offline Qwen generation, OpenCode approval, cancellation, recovery and tool results on ARM64.
+
 ## Not verified / remaining
 - Qwen ARM64 model compatibility, download hash validation in the full UI path, actual generation and latency/RAM/thermal budgets on S24 Ultra.
 - Official OpenCode login and multi-agent tool flow, ChatGPT Account/Instant Bridge behavior, persistent shared memory and safe deletion/export.
@@ -22,3 +30,5 @@ Never extract browser credentials/tokens. Cloud/API access is optional and needs
 ## Senko-san
 
 The [Companion acceptance criteria](CHARACTER_SYSTEM.md) are mandatory for 1.0. Community already has bilingual command routing and optional local recognition. The assistant still needs to integrate the existing Sherpa-ONNX playback path, persist voice profiles and verify continuous dialogue and model/voice licensing on S24 Ultra.
+
+Verification recorded on Windows with the prebuilt native dependencies: 34 targeted JVM tests passed, including inventory, parsing, persistent queue and comment/text policy. FOSS Debug assembly passed. Device inference and edit acceptance remain open.

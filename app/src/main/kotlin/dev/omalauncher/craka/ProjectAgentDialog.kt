@@ -69,6 +69,8 @@ internal fun ProjectAgentDialog(
     var checkpointError by remember { mutableStateOf(false) }
     val queueStore = remember(context) { ProjectQueueStore(context) }
     var queue by remember(queueStore) { mutableStateOf<ProjectQueue?>(null) }
+    var proposedPlan by remember(project, task) { mutableStateOf<LocalProjectPlan?>(null) }
+    var planFailed by remember(project, task) { mutableStateOf(false) }
     var queueError by remember { mutableStateOf(false) }
     var queueReport by remember { mutableStateOf<Pair<ProjectQueueItem, ProjectCheckResult>?>(null) }
     val dialogBusy = busy || checkTask != null || creating
@@ -185,16 +187,51 @@ internal fun ProjectAgentDialog(
         checkTask?.start()
     }
 
-    fun runQueued(planned: List<ProjectQueueItem>) {
-        if (locked || checkTask != null || !ready || planned.isEmpty() ||
-            planned.any { it.project !in projects }) return
+    fun preparePlan() {
+        val selected = project
+        val request = task.trim()
+        if (locked || !ready || selected !in projects || request.isBlank()) return
+        proposedPlan = null
+        planFailed = false
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                check(!looksLikeSecret(request))
+                val inventory = withContext(Dispatchers.IO) { readProjectInventory(runtime.proot.home, selected) }
+                val steps = suggestLocalProjectSteps(runtime, context, request, inventory)
+                proposedPlan = LocalProjectPlan(selected, request, inventory, steps)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                planFailed = true
+            } finally {
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
+
+    fun runQueued(planned: List<ProjectQueueItem>, approved: LocalProjectPlan? = null) {
+        if (locked || checkTask != null || !ready) return
+        if (approved == null && (planned.isEmpty() || planned.any { it.project !in projects })) return
+        if (approved != null && (approved.project != project || approved.task != task.trim() ||
+                approved.project !in projects || approved.inventory.checks.isEmpty())) return
         queueReport = null
         report = null
         checkError = false
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
             try {
+                val snapshot = if (approved == null) planned else {
+                    val saved = withContext(Dispatchers.IO) { queueStore.change { it.enqueueApprovedPlan(approved) } }
+                    if (saved == null) {
+                        queueError = true
+                        return@launch
+                    }
+                    queue = saved
+                    proposedPlan = null
+                    saved.batchPlan()
+                }
                 val outcome = runProjectQueueBatch(
-                    planned = planned,
+                    planned = snapshot,
                     ready = { item -> runtime.linuxRunning && item.project in projects },
                     claim = { item -> withContext(Dispatchers.IO) { queueStore.claim(item) } },
                     finish = { item, code, interrupted ->
@@ -349,6 +386,25 @@ internal fun ProjectAgentDialog(
             if (runtime.queuedRepairChecking) {
                 Action(stringResource(android.R.string.cancel)) { runtime.cancelQueuedRepairCheck() }
             }
+            if (ready && project in projects && task.isNotBlank()) {
+                Action(stringResource(R.string.project_plan_prepare), enabled = !locked) { preparePlan() }
+                if (planFailed) CrakaText(stringResource(R.string.project_plan_failed), color = Pink)
+                proposedPlan?.let { plan ->
+                    CrakaText(stringResource(R.string.project_plan_title), color = Mint, bold = true)
+                    if (plan.inventory.paths.isNotEmpty()) CrakaText(plan.inventory.paths.joinToString("  /  "),
+                        color = Muted, mono = true, size = 11)
+                    for (step in plan.steps) CrakaText(step, size = 12)
+                    if (plan.inventory.checks.isEmpty()) {
+                        CrakaText(stringResource(R.string.project_plan_no_checks), size = 12)
+                    } else {
+                        for (check in plan.inventory.checks) CrakaText(check.command, mono = true, size = 12)
+                        Action(stringResource(R.string.project_plan_approve), enabled = !locked &&
+                            queue?.items?.none { it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.RepairRequested) } == true) {
+                            runQueued(emptyList(), approved = plan)
+                        }
+                    }
+                }
+            }
             CrakaText(stringResource(R.string.project_queue_title), bold = true)
             if (queueError) CrakaText(stringResource(R.string.project_queue_unavailable), color = Pink)
             queue?.let { current ->
@@ -374,6 +430,7 @@ internal fun ProjectAgentDialog(
                 for (item in current.items) {
                     CrakaText(item.project, bold = true)
                     CrakaText(item.task, maxLines = 3)
+                    for (step in item.planSteps) CrakaText(step, size = 12)
                     CrakaText(item.check.command, mono = true, size = 12)
                     val stageLabel = when (item.stage) {
                         ProjectQueueStage.Queued -> R.string.project_queue_queued
