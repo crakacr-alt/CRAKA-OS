@@ -393,7 +393,7 @@ class AssistantActivity : ComponentActivity() {
             }
             val command = fastAssistantCommand(text)
             if (command is AssistantCommand.OpenApp) {
-                generation = scope.launch {
+                generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                     try {
                         val matches = withContext(Dispatchers.IO) {
                             rankAssistantApps(command.name, installedAssistantApps(this@AssistantActivity))
@@ -419,6 +419,8 @@ class AssistantActivity : ComponentActivity() {
                         generation = null
                     }
                 }
+                if (fromDialogue) dialogueJob = generation
+                generation?.start()
                 return
             }
             if (command == null && assistantWorkspaceRequest(text)) {
@@ -427,7 +429,7 @@ class AssistantActivity : ComponentActivity() {
                 return
             }
             if (command == null) {
-                generation = scope.launch {
+                generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                     try {
                         val selected = readModelSettings(this@AssistantActivity)
                         val settings = if (fromDialogue) assistantDialogueModel(selected) else selected
@@ -469,8 +471,9 @@ class AssistantActivity : ComponentActivity() {
                         generation = null
                     }
                 }
-                generation?.start()
             }
+            if (fromDialogue) dialogueJob = generation
+            generation?.start()
         }
 
         val dialogueFailure = recognitionError || voiceIssue || localReply && runtime.speaker.problem != null
@@ -488,7 +491,6 @@ class AssistantActivity : ComponentActivity() {
                     if (dialogue) {
                         prompt = text.take(MAX_AGENT_TASK)
                         submit(prompt, fromDialogue = true)
-                        dialogueJob = generation
                     }
                 }
             }
