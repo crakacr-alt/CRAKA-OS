@@ -4,11 +4,16 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
+import dev.omalauncher.terminal.TerminalCompletion
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 internal const val PROJECT_QUEUE_LIMIT = 12
 internal const val PROJECT_QUEUE_ATTEMPTS = 3
 
-internal enum class ProjectQueueStage { Queued, Running, Passed, Failed, Interrupted, RepairRequested }
+internal enum class ProjectQueueStage { Queued, Running, Passed, Failed, Interrupted, RepairRequested, AutoRepair;
+    val ownsQueue get() = this == Running || this == AutoRepair
+}
 
 internal data class ProjectQueueItem(
     val id: String,
@@ -26,15 +31,16 @@ internal data class ProjectQueueItem(
         attempts in 0..PROJECT_QUEUE_ATTEMPTS &&
         (stage != ProjectQueueStage.Queued || attempts < PROJECT_QUEUE_ATTEMPTS) &&
         (stage == ProjectQueueStage.Queued || attempts > 0) &&
-        (stage == ProjectQueueStage.Running) == (owner != null) &&
+        stage.ownsQueue == (owner != null) &&
         (owner == null || owner.matches(queueId)) &&
         (stage != ProjectQueueStage.Passed || exitCode == 0) &&
         (stage != ProjectQueueStage.Failed || exitCode != 0) &&
-        (stage != ProjectQueueStage.RepairRequested || (exitCode != null && exitCode != 0 && attempts < PROJECT_QUEUE_ATTEMPTS)) &&
-        (stage in setOf(ProjectQueueStage.Passed, ProjectQueueStage.Failed, ProjectQueueStage.RepairRequested) || exitCode == null)
+        (stage !in setOf(ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) ||
+            (exitCode != null && exitCode != 0 && attempts < PROJECT_QUEUE_ATTEMPTS)) &&
+        (stage in setOf(ProjectQueueStage.Passed, ProjectQueueStage.Failed, ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) || exitCode == null)
 
     fun repairPrompt(fresh: ProjectCheckResult? = null): String? {
-        if (stage != ProjectQueueStage.RepairRequested || exitCode == null) return null
+        if (stage !in setOf(ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) || exitCode == null) return null
         val matching = fresh?.takeIf { it.check == check && it.exitCode == exitCode }
         val result = matching ?: ProjectCheckResult(check, exitCode, "")
         val warning = if (matching == null)
@@ -52,12 +58,12 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         val item = ProjectQueueItem(UUID.randomUUID().toString(), project, task.trim(), check)
         if (!item.valid() || items.size >= PROJECT_QUEUE_LIMIT ||
             items.any { it.project == project && it.task == item.task && it.check == check &&
-                it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) return null
+                it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) }) return null
         return copy(items = items + item)
     }
 
     fun batchPlan(): List<ProjectQueueItem> =
-        if (items.any { it.stage in setOf(ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) emptyList()
+        if (items.any { it.stage.ownsQueue || it.stage == ProjectQueueStage.RepairRequested }) emptyList()
         else items.filter { it.stage == ProjectQueueStage.Queued }
 
     fun claimExpected(expected: ProjectQueueItem, owner: String): ProjectQueue? =
@@ -65,7 +71,7 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         else null
 
     fun claim(id: String, owner: String): ProjectQueue? {
-        if (items.any { it.stage == ProjectQueueStage.Running }) return null
+        if (items.any { it.stage.ownsQueue }) return null
         val next = items.firstOrNull { it.stage == ProjectQueueStage.Queued } ?: return null
         if (next.id != id || next.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
         val running = next.copy(stage = ProjectQueueStage.Running, attempts = next.attempts + 1, owner = owner)
@@ -84,11 +90,29 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
     }
 
     fun requestRepair(id: String, attempt: Int): ProjectQueue? {
-        if (items.any { it.stage == ProjectQueueStage.Running }) return null
+        if (items.any { it.stage.ownsQueue }) return null
         val item = items.firstOrNull { it.id == id } ?: return null
         if (item.stage != ProjectQueueStage.Failed || item.attempts != attempt ||
             item.exitCode == null || item.exitCode == 0 || item.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
         return replace(item.copy(stage = ProjectQueueStage.RepairRequested))
+    }
+
+    fun beginAutoRepair(expected: ProjectQueueItem, owner: String): ProjectQueue? {
+        if (items.any { it.stage.ownsQueue || it.stage == ProjectQueueStage.RepairRequested }) return null
+        val item = items.firstOrNull { it.id == expected.id } ?: return null
+        if (item != expected || item.stage != ProjectQueueStage.Failed ||
+            item.exitCode == null || item.exitCode == 0 || item.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
+        val active = item.copy(stage = ProjectQueueStage.AutoRepair, owner = owner)
+        return replace(active).takeIf { active.valid() }
+    }
+
+    fun completeAutoRepair(expected: ProjectQueueItem, owner: String, completion: TerminalCompletion): ProjectQueue? {
+        val item = items.firstOrNull { it.id == expected.id } ?: return null
+        if (item != expected || item.stage != ProjectQueueStage.AutoRepair || item.owner != owner) return null
+        val next = if (completion == TerminalCompletion.Exited(0))
+            item.copy(stage = ProjectQueueStage.Running, attempts = item.attempts + 1, exitCode = null)
+        else item.copy(stage = ProjectQueueStage.Interrupted, owner = null, exitCode = null)
+        return replace(next).takeIf { next.valid() }
     }
 
     fun retry(id: String): ProjectQueue? {
@@ -96,7 +120,7 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         if (item.stage !in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted, ProjectQueueStage.RepairRequested) ||
             item.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
         if (items.any { it.id != id && it.project == item.project && it.task == item.task &&
-                it.check == item.check && it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) return null
+                it.check == item.check && it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested, ProjectQueueStage.AutoRepair) }) return null
         return copy(items = items.filterNot { it.id == id } + item.copy(
             stage = ProjectQueueStage.Queued, exitCode = null, owner = null,
         ))
@@ -104,13 +128,13 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
 
     fun remove(id: String): ProjectQueue? {
         val item = items.firstOrNull { it.id == id } ?: return null
-        if (item.stage == ProjectQueueStage.Running) return null
+        if (item.stage.ownsQueue) return null
         return copy(items = items.filterNot { it.id == id })
     }
 
     fun recover(owner: String): ProjectQueue = copy(items = items.map {
-        if (it.stage == ProjectQueueStage.Running && it.owner != owner)
-            it.copy(stage = ProjectQueueStage.Interrupted, owner = null)
+        if (it.stage.ownsQueue && it.owner != owner)
+            it.copy(stage = ProjectQueueStage.Interrupted, owner = null, exitCode = null)
         else it
     })
 
@@ -118,7 +142,7 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
 
     fun encode(): String? {
         if (items.size > PROJECT_QUEUE_LIMIT || items.map { it.id }.toSet().size != items.size ||
-            items.count { it.stage == ProjectQueueStage.Running } > 1 || items.any { !it.valid() }) return null
+            items.count { it.stage.ownsQueue } > 1 || items.any { !it.valid() }) return null
         val array = JSONArray()
         for (item in items) {
             array.put(JSONObject().put("id", item.id).put("project", item.project).put("task", item.task)
@@ -158,22 +182,31 @@ internal class ProjectQueueStore(context: Context) {
         return ProjectQueue.decode(raw)?.recover(processOwner)
     }
 
+    val updates: StateFlow<Long> get() = revision
+
     fun read(): ProjectQueue? = synchronized(lock) { runCatching { current() }.getOrNull() }
 
     fun change(transform: (ProjectQueue) -> ProjectQueue?): ProjectQueue? = synchronized(lock) {
         runCatching {
             val next = current()?.let(transform) ?: return@runCatching null
             val raw = next.encode() ?: return@runCatching null
-            if (prefs.edit().putString("queue_v1", raw).commit()) next else null
+            if (prefs.edit().putString("queue_v1", raw).commit()) {
+                revision.value += 1
+                next
+            } else null
         }.getOrNull()
     }
 
     fun claim(expected: ProjectQueueItem): ProjectQueue? = change { it.claimExpected(expected, processOwner) }
+    fun beginAutoRepair(expected: ProjectQueueItem): ProjectQueue? = change { it.beginAutoRepair(expected, processOwner) }
+    fun completeAutoRepair(expected: ProjectQueueItem, completion: TerminalCompletion): ProjectQueue? =
+        change { it.completeAutoRepair(expected, processOwner, completion) }
     fun finish(item: ProjectQueueItem, exitCode: Int?, interrupted: Boolean): ProjectQueue? =
         change { it.finish(item.id, processOwner, item.attempts, exitCode, interrupted) }
 
     companion object {
         private val lock = Any()
+        private val revision = MutableStateFlow(0L)
         private val processOwner = UUID.randomUUID().toString()
     }
 }

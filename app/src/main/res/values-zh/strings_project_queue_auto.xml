@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">在 OpenCode 中修复并自动重新检查</string>
+    <string name="project_queue_auto_active">修复会话进行中；正常退出后重新检查</string>
+</resources>

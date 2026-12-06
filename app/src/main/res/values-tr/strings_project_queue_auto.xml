@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">OpenCode ile düzelt, ardından otomatik yeniden kontrol et</string>
+    <string name="project_queue_auto_active">Düzeltme oturumu etkin; normal çıkıştan sonra yeni kontrol</string>
+</resources>

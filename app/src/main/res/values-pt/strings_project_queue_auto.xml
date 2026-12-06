@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">Corrigir no OpenCode e verificar novamente automaticamente</string>
+    <string name="project_queue_auto_active">Sessão de correção ativa; nova verificação após saída normal</string>
+</resources>

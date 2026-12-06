@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">اصلاح در OpenCode و سپس بررسی خودکار</string>
+    <string name="project_queue_auto_active">جلسه اصلاح فعال است؛ پس از خروج عادی بررسی تازه انجام می‌شود</string>
+</resources>

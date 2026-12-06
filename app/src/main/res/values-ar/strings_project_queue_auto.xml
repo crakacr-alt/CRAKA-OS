@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">الإصلاح في OpenCode ثم إعادة الفحص تلقائياً</string>
+    <string name="project_queue_auto_active">جلسة الإصلاح نشطة؛ يلي الخروج الطبيعي فحص جديد</string>
+</resources>

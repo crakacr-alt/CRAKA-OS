@@ -33,6 +33,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import dev.omalauncher.terminal.TerminalCompletion
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -47,6 +49,7 @@ internal fun ProjectAgentDialog(
     close: () -> Unit,
     run: (String, String, Boolean) -> Unit,
     repair: (String, String) -> Unit,
+    repairTracked: (ProjectQueueItem, String) -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -68,7 +71,9 @@ internal fun ProjectAgentDialog(
     var queue by remember(queueStore) { mutableStateOf<ProjectQueue?>(null) }
     var queueError by remember { mutableStateOf(false) }
     var queueReport by remember { mutableStateOf<Pair<ProjectQueueItem, ProjectCheckResult>?>(null) }
-    val locked = busy || checkTask != null || creating
+    val dialogBusy = busy || checkTask != null || creating
+    val locked = dialogBusy || runtime.queuedRepairChecking ||
+        queue?.items?.any { it.stage.ownsQueue } == true
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
         if (locked || checkTask != null || !ready || project !in projects) return
@@ -143,15 +148,21 @@ internal fun ProjectAgentDialog(
         checkTask?.start()
     }
 
-    fun requestQueuedRepair(item: ProjectQueueItem) {
-        if (locked || checkTask != null || !ready || item.project !in projects) return
+    fun requestQueuedRepair(item: ProjectQueueItem, automatic: Boolean = false) {
+        if (locked || checkTask != null || !ready || item.project !in projects ||
+            (automatic && !runtime.canTrackProjectRepair)) return
         val fresh = queueReport?.takeIf { (attempt, _) ->
             attempt.id == item.id && attempt.attempts == item.attempts
         }?.second
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            var autoItem: ProjectQueueItem? = null
+            var handedOff = false
             try {
-                val changed = withContext(Dispatchers.IO) {
-                    queueStore.change { it.requestRepair(item.id, item.attempts) }
+                val changed = withContext(NonCancellable + Dispatchers.IO) {
+                    if (automatic) queueStore.beginAutoRepair(item)?.also { state ->
+                        autoItem = state.items.single { it.id == item.id }
+                    }
+                    else queueStore.change { it.requestRepair(item.id, item.attempts) }
                 }
                 queueError = changed == null
                 if (changed != null) {
@@ -161,10 +172,13 @@ internal fun ProjectAgentDialog(
                     if (prompt == null) queueError = true
                     else {
                         queueReport = null
-                        repair(saved.project, prompt)
+                        if (automatic) repairTracked(saved, prompt)
+                        else repair(saved.project, prompt)
+                        handedOff = true
                     }
                 } else queue = withContext(Dispatchers.IO) { queueStore.read() }
             } finally {
+                if (!handedOff) autoItem?.let { runtime.completeQueuedRepair(it, TerminalCompletion.Unavailable) }
                 checkTask = null
             }
         }
@@ -205,8 +219,10 @@ internal fun ProjectAgentDialog(
     }
 
     LaunchedEffect(queueStore) {
-        queue = withContext(Dispatchers.IO) { queueStore.read() }
-        queueError = queue == null
+        queueStore.updates.collect {
+            queue = withContext(Dispatchers.IO) { queueStore.read() }
+            queueError = queue == null
+        }
     }
 
     LaunchedEffect(ready) {
@@ -221,7 +237,7 @@ internal fun ProjectAgentDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!locked) close() }) {
+    Dialog(onDismissRequest = { if (!dialogBusy) close() }) {
         SurfaceCard(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 CrakaText(stringResource(R.string.craka_auto_title), Modifier.weight(1f), color = Mint, size = 19, bold = true)
@@ -229,6 +245,7 @@ internal fun ProjectAgentDialog(
                     working = locked,
                     failed = checkError || error != null || report?.let { it.exitCode != 0 } == true,
                 ))
+                Action(stringResource(R.string.craka_close), enabled = !dialogBusy, onClick = close)
             }
             Field(task, { if (!locked) edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
                 Modifier.fillMaxWidth().heightIn(max = 150.dp), lines = 3)
@@ -329,6 +346,9 @@ internal fun ProjectAgentDialog(
                 CrakaText(stringResource(R.string.craka_wait), color = Muted)
                 Action(stringResource(android.R.string.cancel)) { checkTask?.cancel() }
             }
+            if (runtime.queuedRepairChecking) {
+                Action(stringResource(android.R.string.cancel)) { runtime.cancelQueuedRepairCheck() }
+            }
             CrakaText(stringResource(R.string.project_queue_title), bold = true)
             if (queueError) CrakaText(stringResource(R.string.project_queue_unavailable), color = Pink)
             queue?.let { current ->
@@ -340,7 +360,7 @@ internal fun ProjectAgentDialog(
                 val next = current.items.firstOrNull { it.stage == ProjectQueueStage.Queued }
                 if (next != null) {
                     Action(stringResource(R.string.project_queue_run), enabled = !locked && ready &&
-                        next.project in projects && current.items.none { it.stage == ProjectQueueStage.Running }) {
+                        next.project in projects && current.items.none { it.stage.ownsQueue }) {
                         runQueued(listOf(next))
                     }
                 }
@@ -362,6 +382,7 @@ internal fun ProjectAgentDialog(
                         ProjectQueueStage.Failed -> R.string.project_queue_failed
                         ProjectQueueStage.Interrupted -> R.string.project_queue_interrupted
                         ProjectQueueStage.RepairRequested -> R.string.project_checkpoint_repair_requested
+                        ProjectQueueStage.AutoRepair -> R.string.project_queue_auto_active
                     }
                     CrakaText(stringResource(R.string.project_queue_status, stringResource(stageLabel),
                         item.attempts, PROJECT_QUEUE_ATTEMPTS), color = Muted)
@@ -372,8 +393,15 @@ internal fun ProjectAgentDialog(
                         item.exitCode != 0 && item.attempts < PROJECT_QUEUE_ATTEMPTS) {
                         Action(stringResource(R.string.project_check_repair), Modifier.fillMaxWidth(),
                             enabled = !locked && ready && item.project in projects &&
-                                current.items.none { it.stage == ProjectQueueStage.Running }) {
+                                current.items.none { it.stage.ownsQueue }) {
                             requestQueuedRepair(item)
+                        }
+                        if (runtime.canTrackProjectRepair) {
+                            Action(stringResource(R.string.project_queue_auto_repair), Modifier.fillMaxWidth(),
+                                enabled = !locked && ready && item.project in projects &&
+                                    current.items.none { it.stage.ownsQueue || it.stage == ProjectQueueStage.RepairRequested }) {
+                                requestQueuedRepair(item, automatic = true)
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -385,7 +413,7 @@ internal fun ProjectAgentDialog(
                             }
                         }
                         Action(stringResource(R.string.project_queue_remove), enabled = !locked &&
-                            item.stage != ProjectQueueStage.Running) {
+                            !item.stage.ownsQueue) {
                             changeQueue { it.remove(item.id) }
                         }
                     }

@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">Perbaiki di OpenCode lalu periksa ulang otomatis</string>
+    <string name="project_queue_auto_active">Sesi perbaikan aktif; pemeriksaan baru setelah keluar normal</string>
+</resources>
