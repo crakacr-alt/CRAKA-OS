@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">本地检查队列</string>
+    <string name="project_queue_add">添加所选检查</string>
+    <string name="project_queue_run">运行下一项检查</string>
+    <string name="project_queue_retry">重新排队</string>
+    <string name="project_queue_remove">移除</string>
+    <string name="project_queue_queued">排队中</string>
+    <string name="project_queue_running">运行中</string>
+    <string name="project_queue_passed">通过（上次检查）</string>
+    <string name="project_queue_failed">失败或超时</string>
+    <string name="project_queue_interrupted">已中断</string>
+    <string name="project_queue_status">%1$s · 尝试 %2$d/%3$d</string>
+    <string name="project_queue_unavailable">无法更新队列。请检查存储和任务详情。</string>
+</resources>

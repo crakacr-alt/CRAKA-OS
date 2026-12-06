@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Antrean pemeriksaan lokal</string>
+    <string name="project_queue_add">Tambah pemeriksaan terpilih</string>
+    <string name="project_queue_run">Jalankan pemeriksaan berikutnya</string>
+    <string name="project_queue_retry">Antrekan ulang</string>
+    <string name="project_queue_remove">Hapus</string>
+    <string name="project_queue_queued">Dalam antrean</string>
+    <string name="project_queue_running">Berjalan</string>
+    <string name="project_queue_passed">Lulus (pemeriksaan sebelumnya)</string>
+    <string name="project_queue_failed">Gagal atau waktu habis</string>
+    <string name="project_queue_interrupted">Terhenti</string>
+    <string name="project_queue_status">%1$s · Percobaan %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Antrean tidak dapat diperbarui. Periksa penyimpanan dan tugas.</string>
+</resources>

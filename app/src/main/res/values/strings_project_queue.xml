@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Local check queue</string>
+    <string name="project_queue_add">Add selected check</string>
+    <string name="project_queue_run">Run next check</string>
+    <string name="project_queue_retry">Requeue</string>
+    <string name="project_queue_remove">Remove</string>
+    <string name="project_queue_queued">Queued</string>
+    <string name="project_queue_running">Running</string>
+    <string name="project_queue_passed">Passed (previous check)</string>
+    <string name="project_queue_failed">Failed or timed out</string>
+    <string name="project_queue_interrupted">Interrupted</string>
+    <string name="project_queue_status">%1$s · Attempts %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Queue could not be updated. Check storage and task details.</string>
+</resources>

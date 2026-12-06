@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Hàng đợi kiểm tra cục bộ</string>
+    <string name="project_queue_add">Thêm kiểm tra đã chọn</string>
+    <string name="project_queue_run">Chạy kiểm tra tiếp theo</string>
+    <string name="project_queue_retry">Đưa lại vào hàng đợi</string>
+    <string name="project_queue_remove">Xóa</string>
+    <string name="project_queue_queued">Đang chờ</string>
+    <string name="project_queue_running">Đang chạy</string>
+    <string name="project_queue_passed">Đạt (kiểm tra trước)</string>
+    <string name="project_queue_failed">Lỗi hoặc hết thời gian</string>
+    <string name="project_queue_interrupted">Bị gián đoạn</string>
+    <string name="project_queue_status">%1$s · Lần thử %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Không thể cập nhật hàng đợi. Kiểm tra bộ nhớ và tác vụ.</string>
+</resources>

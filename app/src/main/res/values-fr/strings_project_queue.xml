@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">File de vérifications locales</string>
+    <string name="project_queue_add">Ajouter la vérification choisie</string>
+    <string name="project_queue_run">Lancer la suivante</string>
+    <string name="project_queue_retry">Remettre en file</string>
+    <string name="project_queue_remove">Supprimer</string>
+    <string name="project_queue_queued">En attente</string>
+    <string name="project_queue_running">En cours</string>
+    <string name="project_queue_passed">Réussie (vérification précédente)</string>
+    <string name="project_queue_failed">Échec ou délai dépassé</string>
+    <string name="project_queue_interrupted">Interrompue</string>
+    <string name="project_queue_status">%1$s · Tentatives %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Impossible de mettre à jour la file. Vérifiez le stockage et la tâche.</string>
+</resources>

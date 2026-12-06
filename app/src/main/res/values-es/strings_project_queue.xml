@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Cola local de comprobaciones</string>
+    <string name="project_queue_add">Añadir comprobación seleccionada</string>
+    <string name="project_queue_run">Ejecutar siguiente comprobación</string>
+    <string name="project_queue_retry">Volver a la cola</string>
+    <string name="project_queue_remove">Eliminar</string>
+    <string name="project_queue_queued">En cola</string>
+    <string name="project_queue_running">En curso</string>
+    <string name="project_queue_passed">Superada (comprobación anterior)</string>
+    <string name="project_queue_failed">Error o tiempo agotado</string>
+    <string name="project_queue_interrupted">Interrumpida</string>
+    <string name="project_queue_status">%1$s · Intentos %2$d/%3$d</string>
+    <string name="project_queue_unavailable">No se pudo actualizar la cola. Comprueba el almacenamiento y la tarea.</string>
+</resources>

@@ -64,6 +64,9 @@ internal fun ProjectAgentDialog(
     val checkpoints = remember(context) { ProjectCheckpointStore(context) }
     var checkpoint by remember(checkpoints) { mutableStateOf(checkpoints.read()) }
     var checkpointError by remember { mutableStateOf(false) }
+    val queueStore = remember(context) { ProjectQueueStore(context) }
+    var queue by remember(queueStore) { mutableStateOf<ProjectQueue?>(null) }
+    var queueError by remember { mutableStateOf(false) }
     val locked = busy || checkTask != null || creating
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
@@ -123,6 +126,71 @@ internal fun ProjectAgentDialog(
             }
         }
         checkTask?.start()
+    }
+
+    fun changeQueue(change: (ProjectQueue) -> ProjectQueue?) {
+        if (locked || checkTask != null) return
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val changed = withContext(NonCancellable + Dispatchers.IO) { queueStore.change(change) }
+                queueError = changed == null
+                queue = changed ?: withContext(Dispatchers.IO) { queueStore.read() }
+            } finally {
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
+
+    fun runQueued(next: ProjectQueueItem) {
+        if (locked || checkTask != null || !ready || next.project !in projects) return
+        report = null
+        checkError = false
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            var claimed: ProjectQueueItem? = null
+            var interrupted = true
+            var exitCode: Int? = null
+            try {
+                val updated = withContext(NonCancellable + Dispatchers.IO) {
+                    queueStore.claim(next.id)?.also { state ->
+                        claimed = state.items.single { it.id == next.id }
+                    }
+                }
+                queueError = updated == null
+                if (updated != null) {
+                    queue = updated
+                    val result = runProjectCheck(runtime.proot, next.project, next.check)
+                    exitCode = result.exitCode
+                    interrupted = false
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                interrupted = false
+                queueError = true
+            } finally {
+                try {
+                    val item = claimed
+                    if (item != null) {
+                        val updated = withContext(NonCancellable + Dispatchers.IO) {
+                            queueStore.finish(item, exitCode, interrupted)
+                        }
+                        if (updated == null) queueError = true
+                        else queue = updated
+                    } else {
+                        queue = withContext(NonCancellable + Dispatchers.IO) { queueStore.read() }
+                    }
+                } finally {
+                    checkTask = null
+                }
+            }
+        }
+        checkTask?.start()
+    }
+
+    LaunchedEffect(queueStore) {
+        queue = withContext(Dispatchers.IO) { queueStore.read() }
+        queueError = queue == null
     }
 
     LaunchedEffect(ready) {
@@ -239,6 +307,51 @@ internal fun ProjectAgentDialog(
                         }
                     }
                     checkTask?.start()
+                }
+            }
+            CrakaText(stringResource(R.string.project_queue_title), bold = true)
+            if (queueError) CrakaText(stringResource(R.string.project_queue_unavailable), color = Pink)
+            queue?.let { current ->
+                val selected = checkChoice
+                Action(stringResource(R.string.project_queue_add), enabled = !locked && ready &&
+                    project in projects && task.isNotBlank() && selected != null && current.items.size < PROJECT_QUEUE_LIMIT) {
+                    if (selected != null) changeQueue { it.enqueue(project, task, selected) }
+                }
+                val next = current.items.firstOrNull { it.stage == ProjectQueueStage.Queued }
+                if (next != null) {
+                    Action(stringResource(R.string.project_queue_run), enabled = !locked && ready &&
+                        next.project in projects && current.items.none { it.stage == ProjectQueueStage.Running }) {
+                        runQueued(next)
+                    }
+                }
+                for (item in current.items) {
+                    CrakaText(item.project, bold = true)
+                    CrakaText(item.task, maxLines = 3)
+                    CrakaText(item.check.command, mono = true, size = 12)
+                    val stageLabel = when (item.stage) {
+                        ProjectQueueStage.Queued -> R.string.project_queue_queued
+                        ProjectQueueStage.Running -> R.string.project_queue_running
+                        ProjectQueueStage.Passed -> R.string.project_queue_passed
+                        ProjectQueueStage.Failed -> R.string.project_queue_failed
+                        ProjectQueueStage.Interrupted -> R.string.project_queue_interrupted
+                    }
+                    CrakaText(stringResource(R.string.project_queue_status, stringResource(stageLabel),
+                        item.attempts, PROJECT_QUEUE_ATTEMPTS), color = Muted)
+                    item.exitCode?.let { code ->
+                        CrakaText(stringResource(R.string.project_checkpoint_previous, code), color = Muted)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (item.stage in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted) &&
+                            item.attempts < PROJECT_QUEUE_ATTEMPTS) {
+                            Action(stringResource(R.string.project_queue_retry), enabled = !locked) {
+                                changeQueue { it.retry(item.id) }
+                            }
+                        }
+                        Action(stringResource(R.string.project_queue_remove), enabled = !locked &&
+                            item.stage != ProjectQueueStage.Running) {
+                            changeQueue { it.remove(item.id) }
+                        }
+                    }
                 }
             }
             if (ready && project in projects) {

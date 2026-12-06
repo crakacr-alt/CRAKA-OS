@@ -1,0 +1,14 @@
+<resources>
+    <string name="project_queue_title">Локальная очередь проверок</string>
+    <string name="project_queue_add">Добавить выбранную проверку</string>
+    <string name="project_queue_run">Запустить следующую</string>
+    <string name="project_queue_retry">В очередь повторно</string>
+    <string name="project_queue_remove">Удалить</string>
+    <string name="project_queue_queued">В очереди</string>
+    <string name="project_queue_running">Выполняется</string>
+    <string name="project_queue_passed">Пройдена (предыдущая проверка)</string>
+    <string name="project_queue_failed">Ошибка или тайм-аут</string>
+    <string name="project_queue_interrupted">Прервана</string>
+    <string name="project_queue_status">%1$s · Попытки %2$d/%3$d</string>
+    <string name="project_queue_unavailable">Не удалось обновить очередь. Проверьте хранилище и параметры задачи.</string>
+</resources>
