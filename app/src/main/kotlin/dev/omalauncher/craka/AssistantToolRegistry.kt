@@ -88,8 +88,8 @@ internal suspend fun runSystemPlan(
     }
 }
 
-private val planVerb = Regex("(?U)^(?:открой|покажи|включи|переключись|сделай|убавь|снизь|уменьши|увеличь|прибавь|open|show|switch|make|dim|brighten|lower|raise|halve)\\b")
-private val planTopic = Regex("(?U)\\b(linux|линукс|яркост\\p{L}*|подсветк\\p{L}*|brightness|dim|brighten|wi-fi|wifi)\\b")
+private val planVerb = Regex("^(?:открой|покажи|включи|переключись|сделай|убавь|снизь|уменьши|увеличь|прибавь|open|show|switch|make|dim|brighten|lower|raise|halve)(?![\\p{L}\\p{N}_])")
+private val planTopic = Regex("(?<![\\p{L}\\p{N}_])(linux|линукс|яркост\\p{L}*|подсветк\\p{L}*|brightness|dim|brighten|wi-fi|wifi)(?![\\p{L}\\p{N}_])")
 
 internal fun systemPlanRequest(text: String): Boolean {
     val normalized = normalizeAssistantText(text)
