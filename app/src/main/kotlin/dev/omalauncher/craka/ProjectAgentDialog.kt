@@ -50,6 +50,8 @@ internal fun ProjectAgentDialog(
     run: (String, String, Boolean) -> Unit,
     repair: (String, String) -> Unit,
     repairTracked: (ProjectQueueItem, String) -> Unit,
+    prepareRecent: Boolean = false,
+    consumeRecent: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -253,6 +255,17 @@ internal fun ProjectAgentDialog(
             }
         }
         checkTask?.start()
+    }
+
+    LaunchedEffect(prepareRecent, ready, locked, projects, queue != null, project) {
+        if (!prepareRecent || !ready || locked || queue == null || projects.isEmpty()) return@LaunchedEffect
+        if (project.isBlank()) {
+            val recent = recentAssistantProject(projects, requireNotNull(queue))
+            if (recent == null) consumeRecent() else select(recent)
+            return@LaunchedEffect
+        }
+        consumeRecent()
+        preparePlan()
     }
 
     LaunchedEffect(queueStore) {

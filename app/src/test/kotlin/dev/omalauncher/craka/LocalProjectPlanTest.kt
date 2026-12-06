@@ -8,6 +8,25 @@ import org.junit.rules.TemporaryFolder
 class LocalProjectPlanTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun routesTheBilingualRecentProjectScenarioFromAnAssistantRequest() {
+        assertTrue(assistantRecentProjectCheck("Сенко, открой мой последний проект, проверь ошибки и запусти тесты"))
+        assertTrue(assistantRecentProjectCheck("Senko, open my most recent Python project and run tests"))
+        assertFalse(assistantRecentProjectCheck("Найди мой последний Python-проект"))
+        assertFalse(assistantRecentProjectCheck("How can I check my last project?"))
+    }
+
+    @Test fun usesOnlyAnExistingProjectWithEvidenceOrAnUnambiguousChoice() {
+        val owner = "11111111-1111-1111-1111-111111111111"
+        val queued = requireNotNull(ProjectQueue().enqueue("alpha", "Check A", ProjectCheck.GitDiff))
+        val id = queued.items.single().id
+        val completed = requireNotNull(queued.claim(id, owner)?.finish(id, owner, 1, 0, false))
+        val queue = requireNotNull(completed.enqueue("beta", "Check B", ProjectCheck.Python))
+        assertEquals("alpha", recentAssistantProject(listOf("alpha", "beta"), queue))
+        assertNull(recentAssistantProject(listOf("beta", "gamma"), queue))
+        assertEquals("beta", recentAssistantProject(listOf("beta"), queue))
+        assertNull(recentAssistantProject(emptyList(), queue))
+    }
+
     @Test fun inventoriesOnlySupportedMetadataAndSuggestsFixedChecks() {
         val project = projectDirectory(folder.root, "demo", create = true)
         project.resolve(".git").mkdir()

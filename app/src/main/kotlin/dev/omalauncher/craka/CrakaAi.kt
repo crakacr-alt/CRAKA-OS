@@ -87,7 +87,7 @@ internal suspend fun localAutomationPlan(
     listOf(Message("system", instruction), Message("user", request)), schema = schema)
 
 @Composable
-internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false) {
+internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = false, recentProject: Boolean = false) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val prefs = remember { context.getSharedPreferences("craka-personal", Context.MODE_PRIVATE) }
@@ -97,6 +97,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var showProject by rememberSaveable { mutableStateOf(reviewTask) }
     var projectTask by rememberSaveable { mutableStateOf(if (reviewTask) initial else "") }
     var projectName by rememberSaveable { mutableStateOf("") }
+    var prepareRecent by rememberSaveable { mutableStateOf(recentProject) }
     val console = remember { ConsoleSessions(context) }
     var sessions by remember { mutableStateOf(console.read()) }
     var active by rememberSaveable { mutableIntStateOf(console.active().takeIf { id -> sessions.any { it.id == id } } ?: sessions.first().id) }
@@ -355,10 +356,15 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     if (showProject) {
         ProjectAgentDialog(
             runtime, projectName, { projectName = it }, projectTask, { projectTask = it },
-            busy, error, { showProject = false },
+            busy, error, {
+                showProject = false
+                prepareRecent = false
+            },
             { project, draft, cloud -> launchOpenCode(project, draft, cloud) },
             { project, repair -> launchOpenCode(project, repair, cloud = false, localRepair = true) },
             { item, repair -> launchOpenCode(item.project, repair, cloud = false, localRepair = true, queuedRepair = item) },
+            prepareRecent = prepareRecent,
+            consumeRecent = { prepareRecent = false },
         )
     }
 

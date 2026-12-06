@@ -36,3 +36,7 @@ Never extract browser credentials/tokens. Cloud/API access is optional and needs
 The [Companion acceptance criteria](CHARACTER_SYSTEM.md) are mandatory for 1.0. Community already has bilingual command routing and optional local recognition. The assistant still needs to integrate the existing Sherpa-ONNX playback path, persist voice profiles and verify continuous dialogue and model/voice licensing on S24 Ultra.
 
 Verification recorded on Windows with the prebuilt native dependencies: 34 targeted JVM tests passed, including inventory, parsing, persistent queue and comment/text policy. FOSS Debug assembly passed. Device inference and edit acceptance remain open.
+
+### Последний проект из Assistant
+
+Запрос на проверку последнего проекта на русском или английском открывает системный диалог проекта. Ассистент выбирает существующий каталог по последней подходящей записи выполненной проверки в очереди. Если подходящей записи нет, автоматически выбирается единственный доступный проект. При нескольких кандидатах без истории выбор остаётся за пользователем. Диалог подготавливает план при работающем Linux. Запуск обнаруженных проверок требует подтверждения.

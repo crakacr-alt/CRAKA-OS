@@ -95,3 +95,17 @@ internal suspend fun suggestLocalProjectSteps(runtime: Runtime, context: Context
         emptyList()
     }
 }
+
+private val recentProjectRequest = Regex("^(?:открой|проверь|запусти|open|check|run)(?![\\p{L}\\p{N}_]).*")
+private val recentProjectReference = Regex("(?<![\\p{L}\\p{N}_])(?:последн\\p{L}* (?:python[- ]?)?проект\\p{L}*|(?:last|latest|most recent) (?:python )?project)(?![\\p{L}\\p{N}_])")
+private val requestedProjectCheck = Regex("(?<![\\p{L}\\p{N}_])(?:проверь|провер\\p{L}*|тест\\p{L}*|test|tests|check)(?![\\p{L}\\p{N}_])")
+
+internal fun assistantRecentProjectCheck(input: String): Boolean {
+    if (input.any(Char::isISOControl) || looksLikeSecret(input)) return false
+    val text = normalizeAssistantText(input).replaceFirst(Regex("^(?:сенко(?:-сан)?|senko(?:-san)?)[, ]+"), "")
+    return recentProjectRequest.matches(text) && recentProjectReference.containsMatchIn(text) &&
+        requestedProjectCheck.containsMatchIn(text)
+}
+
+internal fun recentAssistantProject(available: List<String>, queue: ProjectQueue): String? =
+    queue.items.lastOrNull { it.attempts > 0 && it.project in available }?.project ?: available.singleOrNull()

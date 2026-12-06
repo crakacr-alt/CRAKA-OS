@@ -86,7 +86,8 @@ class CrakaActivity : ComponentActivity() {
                     SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
-                    AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty(), intent.getBooleanExtra(EXTRA_REVIEW, false))
+                    AI -> AiScreen(runtime, intent.getStringExtra(EXTRA_MESSAGE).orEmpty(),
+                        intent.getBooleanExtra(EXTRA_REVIEW, false), intent.getBooleanExtra(EXTRA_RECENT, false))
                     SETUP -> AssistantSetup(runtime)
                     NETWORK -> NetworkScreen()
                     AURA -> AuraStudio(runtime)
@@ -126,9 +127,10 @@ class CrakaActivity : ComponentActivity() {
         private const val EXTRA_TOOL = "craka.tool"
         private const val EXTRA_MESSAGE = "craka.message"
         private const val EXTRA_REVIEW = "craka.review"
+        private const val EXTRA_RECENT = "craka.recent"
 
-        internal fun open(context: Context, tool: String, prompt: String? = null, reviewTask: Boolean = false) {
-            context.startActivity(Intent(context, CrakaActivity::class.java).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask))
+        internal fun open(context: Context, tool: String, prompt: String? = null, reviewTask: Boolean = false, recentProject: Boolean = false) {
+            context.startActivity(Intent(context, CrakaActivity::class.java).putExtra(EXTRA_TOOL, tool).putExtra(EXTRA_MESSAGE, prompt).putExtra(EXTRA_REVIEW, reviewTask).putExtra(EXTRA_RECENT, recentProject))
         }
     }
 }

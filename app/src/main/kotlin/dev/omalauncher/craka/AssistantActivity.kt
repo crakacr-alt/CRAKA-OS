@@ -444,6 +444,11 @@ class AssistantActivity : ComponentActivity() {
                 appChoices = emptyList()
                 answer = ""
             }
+            if (assistantRecentProjectCheck(text)) {
+                if (dialogue) endDialogue()
+                CrakaActivity.open(this@AssistantActivity, CrakaActivity.AI, text, reviewTask = true, recentProject = true)
+                return
+            }
             val command = fastAssistantCommand(text)
             if (command is AssistantCommand.OpenApp) {
                 generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
