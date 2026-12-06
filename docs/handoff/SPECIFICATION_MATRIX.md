@@ -84,11 +84,11 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 
 | Section | Current evidence | Remaining acceptance |
 | --- | --- | --- |
-| AI-01 · Core concept | Documented local, remote and hybrid architecture | Demonstrate the full workflow on Community. |
+| AI-01 · Core concept | Documented local, remote and hybrid architecture. Bounded project inventory, local planning and an approved verification batch | Demonstrate the full workflow on Community. |
 | AI-02 · Target hardware | S24 physical procedure | Measure release behavior on Galaxy S24 Ultra. |
 | AI-03 · Local models | Qwen catalog and GGUF provisioning | Verify recommended, optional and custom model handling on device. |
 | AI-04 · llama.cpp | Local guest engine and real setup inference probe | Verify native ARM64 generation, cancellation and switching. |
-| AI-05 · OpenCode | Guest launch with edit approval, fixed project checks and on-device repair handoff | Verify the full approved edit and repair flow on S24 Ultra. Add session continuation and change review. |
+| AI-05 · OpenCode | Guest launch with edit approval, fixed project checks, persistent queue and tracked repair recheck | Verify the full approved edit and repair flow on S24 Ultra. Add session continuation and change review. |
 | AI-06 · ChatGPT integration | Integration and consent requirements documented | Verify supported authentication and transfer policies. |
 | AI-07 · Agent roles | Community Council and Personal role surfaces | Verify routing and executable role behavior under explicit permissions. |
 | AI-08 · Model cooperation | Optional second sequential Community Council model | Verify exchanges, review/test/fix and recovery on device. |
@@ -100,7 +100,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | AI-14 · AI interface | Assistant and model/monitor surfaces | Verify usability, localization and error handling on device. |
 | AI-15 · Home integration | Senko-san routing and Home shortcuts | Verify voice continuation, invocation, ambiguity and overlay behavior. |
 | AI-16 · Performance and battery | Memory, battery and heat inference guards | Measure latency, sustained load, battery and thermal recovery. |
-| AI-17 · AI Monitor | Local queue and inference samples | Verify diagnostics, latency data and privacy. |
+| AI-17 · AI Monitor | Local queue, saved project plan and inference samples | Verify diagnostics, latency data and privacy. |
 | AI-18 · Security and permissions | Local-data and endpoint safeguards | Verify approval, revocation, redaction and local-only enforcement. |
 | AI-19 · Personal project integration | Personal configuration isolated | Verify with authorized test accounts and endpoints in Personal. |
 | AI-20 · Open architecture | Published code, docs and separate editions | Verify reproducibility from clean public dependencies. |

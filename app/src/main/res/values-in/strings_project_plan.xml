@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Siapkan rencana proyek</string>
+    <string name="project_plan_failed">Proyek yang dipilih tidak dapat diperiksa.</string>
+    <string name="project_plan_title">Rencana proyek</string>
+    <string name="project_plan_no_checks">Tidak ada pemeriksaan yang didukung. Pilih pemeriksaan secara manual.</string>
+    <string name="project_plan_approve">Setujui dan jalankan pemeriksaan</string>
+</resources>

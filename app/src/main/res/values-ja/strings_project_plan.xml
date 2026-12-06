@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">プロジェクト計画を作成</string>
+    <string name="project_plan_failed">選択したプロジェクトを確認できませんでした。</string>
+    <string name="project_plan_title">プロジェクト計画</string>
+    <string name="project_plan_no_checks">対応するチェックが見つかりません。手動で選択してください。</string>
+    <string name="project_plan_approve">承認してチェックを実行</string>
+</resources>

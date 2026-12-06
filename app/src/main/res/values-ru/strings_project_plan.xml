@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Подготовить план проекта</string>
+    <string name="project_plan_failed">Не удалось обследовать выбранный проект.</string>
+    <string name="project_plan_title">План проекта</string>
+    <string name="project_plan_no_checks">Поддерживаемые проверки не обнаружены. Выберите проверку вручную.</string>
+    <string name="project_plan_approve">Одобрить и запустить проверки</string>
+</resources>

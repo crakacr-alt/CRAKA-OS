@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Projektplan erstellen</string>
+    <string name="project_plan_failed">Das ausgewählte Projekt konnte nicht untersucht werden.</string>
+    <string name="project_plan_title">Projektplan</string>
+    <string name="project_plan_no_checks">Keine unterstützten Prüfungen erkannt. Eine Prüfung manuell auswählen.</string>
+    <string name="project_plan_approve">Prüfungen bestätigen und ausführen</string>
+</resources>

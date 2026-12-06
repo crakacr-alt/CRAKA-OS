@@ -1,0 +1,7 @@
+<resources>
+    <string name="project_plan_prepare">Proje planı hazırla</string>
+    <string name="project_plan_failed">Seçilen proje incelenemedi.</string>
+    <string name="project_plan_title">Proje planı</string>
+    <string name="project_plan_no_checks">Desteklenen denetim bulunamadı. El ile bir denetim seçin.</string>
+    <string name="project_plan_approve">Onayla ve denetimleri çalıştır</string>
+</resources>
