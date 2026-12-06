@@ -415,13 +415,18 @@ class AssistantActivity : ComponentActivity() {
             generation?.cancel()
         }
 
-        fun resolveTool(input: String = prompt, fromDialogue: Boolean = dialogue) {
+        fun resolveTool(input: String = prompt, fromDialogue: Boolean = dialogue, knownPlan: List<SystemProposal>? = null) {
             val text = input.trim()
             if (text.isEmpty() || generation != null || proposal != null) return
             stopListening()
             stopSpeech()
             if (looksLikeSecret(text)) {
                 answer = getString(R.string.assistant_memory_secret)
+                return
+            }
+            val directPlan = knownPlan ?: fastSystemPlan(text)
+            if (directPlan != null) {
+                proposal = directPlan
                 return
             }
             generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
@@ -478,10 +483,14 @@ class AssistantActivity : ComponentActivity() {
                 answer = ""
             }
             val command = fastAssistantCommand(text)
-            if ((command == null || command is AssistantCommand.OpenApp) && systemPlanRequest(text) &&
-                readModelSettings(this@AssistantActivity).onPhone) {
-                resolveTool(text, fromDialogue)
-                return
+            if (command == null || command is AssistantCommand.OpenApp) {
+                val knownPlan = fastSystemPlan(text)
+                val compound = normalizeAssistantText(text).contains(Regex(" +(?:и|and) +"))
+                if (knownPlan != null || ((command == null || compound) && systemPlanRequest(text) &&
+                        readModelSettings(this@AssistantActivity).onPhone)) {
+                    resolveTool(text, fromDialogue, knownPlan)
+                    return
+                }
             }
             if (command is AssistantCommand.OpenApp) {
                 generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {

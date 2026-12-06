@@ -96,3 +96,29 @@ internal fun systemPlanRequest(text: String): Boolean {
     return normalized in setOf("слишком ярко", "сделай экран немного темнее", "screen is too bright") ||
         (planVerb.containsMatchIn(normalized) && planTopic.containsMatchIn(normalized))
 }
+
+private val planConjunction = Regex(" +(?:и|and) +")
+private val relativeBrightness = mapOf(
+    "слишком ярко" to SystemProposal.Dim,
+    "сделай экран немного темнее" to SystemProposal.Dim,
+    "убавь подсветку" to SystemProposal.Dim,
+    "dim the screen a bit" to SystemProposal.Dim,
+    "screen is too bright" to SystemProposal.Dim,
+    "make the screen a bit brighter" to SystemProposal.Brighten,
+    "уменьши яркость примерно вдвое" to SystemProposal.Halve,
+    "halve the brightness" to SystemProposal.Halve,
+)
+
+internal fun fastSystemPlan(text: String): List<SystemProposal>? {
+    if (text.any(Char::isISOControl)) return null
+    val normalized = normalizeAssistantText(text)
+    val chunks = normalized.split(planConjunction, limit = MAX_SYSTEM_STEPS + 1)
+    if (chunks.size > MAX_SYSTEM_STEPS) return null
+    val steps = chunks.map { chunk ->
+        relativeBrightness[chunk]?.let { return@map it }
+        val command = fastAssistantCommand(chunk) ?: return null
+        SystemProposal.entries.firstOrNull { it.command() == command }
+        ?: return null
+    }
+    return steps.takeIf { it.distinct() == it }
+}

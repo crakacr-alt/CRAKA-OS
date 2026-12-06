@@ -47,6 +47,15 @@ class AssistantSystemPlanTest {
         assertEquals(1, brightnessAfterAdjustment(7, AssistantCommand.AdjustBrightness.Dim))
     }
 
+    @Test fun knownCompoundRequestsNeedNoModelAndKeepTheirOrder() {
+        assertEquals(listOf(SystemProposal.Linux, SystemProposal.Device),
+            fastSystemPlan("Открой Linux и покажи состояние системы"))
+        assertEquals(listOf(SystemProposal.Dim, SystemProposal.Device),
+            fastSystemPlan("Dim the screen a bit and system status"))
+        assertNull(fastSystemPlan("open linux and start an unknown program"))
+        assertNull(fastSystemPlan("open linux and open linux"))
+    }
+
     @Test fun sendsActionRequestsToThePlannerAndLeavesQuestionsForChat() {
         assertTrue(systemPlanRequest("Открой Linux и покажи состояние системы"))
         assertTrue(systemPlanRequest("Слишком ярко"))
