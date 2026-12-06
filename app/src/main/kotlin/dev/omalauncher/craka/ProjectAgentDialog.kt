@@ -105,7 +105,10 @@ internal fun ProjectAgentDialog(
             result != report || result.check != checkChoice) return
         val requested = ProjectCheckpoint(
             project, task.trim(), result.check, ProjectCheckpointStage.Finished, result.exitCode,
-        ).requestRepair() ?: return
+        ).requestRepair() ?: run {
+            checkpointError = true
+            return
+        }
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val saved = withContext(Dispatchers.IO) { checkpoints.write(requested) }
