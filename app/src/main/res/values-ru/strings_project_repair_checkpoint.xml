@@ -1,0 +1,3 @@
+<resources>
+    <string name="project_checkpoint_repair_requested">Запрошено исправление. Правки не проверены; восстановите задачу и запустите новую проверку.</string>
+</resources>

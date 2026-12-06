@@ -3,7 +3,7 @@ package dev.omalauncher.craka
 import android.content.Context
 import org.json.JSONObject
 
-internal enum class ProjectCheckpointStage { Running, Finished, Interrupted, Failed }
+internal enum class ProjectCheckpointStage { Running, Finished, Interrupted, Failed, RepairRequested }
 
 internal data class ProjectCheckpoint(
     val project: String,
@@ -12,10 +12,16 @@ internal data class ProjectCheckpoint(
     val stage: ProjectCheckpointStage,
     val exitCode: Int? = null,
 ) {
+    fun requestRepair(): ProjectCheckpoint? =
+        if (stage == ProjectCheckpointStage.Finished && exitCode != null && exitCode != 0 && task.isNotBlank())
+            copy(stage = ProjectCheckpointStage.RepairRequested).takeIf { it.encode() != null }
+        else null
+
     fun encode(): String? {
         if (!validProjectName(project) || task.length > MAX_AGENT_TASK ||
             looksLikeSecret(project) || looksLikeSecret(task) ||
-            (stage != ProjectCheckpointStage.Finished && exitCode != null)
+            (stage !in setOf(ProjectCheckpointStage.Finished, ProjectCheckpointStage.RepairRequested) && exitCode != null) ||
+            (stage == ProjectCheckpointStage.RepairRequested && (exitCode == null || exitCode == 0 || task.isBlank()))
         ) return null
         return JSONObject().put("version", 1).put("project", project).put("task", task)
             .put("check", check.name).put("stage", stage.name)
