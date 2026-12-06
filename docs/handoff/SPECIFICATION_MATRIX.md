@@ -48,7 +48,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | M-36 · AI permissions | Existing policy tests and constrained actions | Verify review boundaries, denied actions and explicit consent. |
 | M-37 · Universal command bar | Prompt bar and bilingual assistant shortcuts | Verify natural commands, routing, ambiguity and keyboard/voice parity. |
 | M-38 · Vault | Recovery and data-protection mechanisms documented | Verify backup integrity, access boundaries, restore and corruption handling. |
-| M-39 · Linux environment | Arch ARM64 via proot and bootstrap | Verify first boot, updates, restart and data retention. |
+| M-39 · Linux environment | Arch ARM64 via proot and bootstrap. Resumed rootfs transfer after a Debug APK update on Android 36.1. | Verify first boot, updates, restart and data retention on ARM64. |
 | M-40 · OmaLauncher migration | Migration procedures and upgrade compatibility checks | Verify coexistence, export/import and update without data loss. |
 | M-41 · Battery and memory | Inference safeguards and resource controls | Measure idle and sustained workload behavior across profiles. |
 | M-42 · Notifications | Launcher integration surfaces | Verify notification routing, search, permissions and privacy. |
