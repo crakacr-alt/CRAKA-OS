@@ -190,7 +190,7 @@ class LinuxWindowActivity : InstantActivity() {
         v.session =
             runCatching { runtime.terminalWindows.start(terminal, v.columns, v.rows, v.cellWidth, v.cellHeight) }.getOrElse {
                 Log.w(TAG, "can't start the terminal", it)
-                runtime.terminalWindows.close(terminal)
+                runtime.terminalWindows.failedToStart(terminal)
                 closeInstantly()
                 return
             }

@@ -5,6 +5,8 @@ import android.os.Looper
 import androidx.annotation.MainThread
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.Proot
+import dev.omalauncher.terminal.TerminalCompletion
+import dev.omalauncher.terminal.TerminalCompletionTracker
 import dev.omalauncher.terminal.TerminalSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -23,7 +25,9 @@ class TerminalWindows(
         val name: String,
         val agent: Agent?,
         val ownSize: Double?,
+        onCompletion: ((TerminalCompletion) -> Unit)?,
     ) {
+        internal val completion = TerminalCompletionTracker(onCompletion)
         var session: TerminalSession? = null
             internal set
 
@@ -44,7 +48,8 @@ class TerminalWindows(
         name: String,
         agent: Agent?,
         ownSize: Double?,
-    ): Window = Window("$process-${next++}", command, name, agent, ownSize).also { open[it.id] = it }
+        onCompletion: ((TerminalCompletion) -> Unit)? = null,
+    ): Window = Window("$process-${next++}", command, name, agent, ownSize, onCompletion).also { open[it.id] = it }
 
     operator fun get(id: String?): Window? = open[id]
 
@@ -56,7 +61,7 @@ class TerminalWindows(
         cellHeight: Int,
     ): TerminalSession =
         TerminalSession
-            .guest(proot, window.command, cols, rows, cellWidth, cellHeight, onExit = { main.post { end(window) } })
+            .guest(proot, window.command, cols, rows, cellWidth, cellHeight, onExit = { code -> main.post { end(window, code) } })
             .also { window.session = it }
 
     private val main = Handler(Looper.getMainLooper())
@@ -64,14 +69,30 @@ class TerminalWindows(
     /** Hangs its terminal up, as closing foot's window does. */
     fun close(window: Window) {
         open.remove(window.id)
-        window.session?.close()
+        try {
+            window.completion.complete(TerminalCompletion.Closed)
+        } finally {
+            window.session?.close()
+        }
     }
 
-    private fun end(window: Window) {
+    internal fun failedToStart(window: Window) {
+        try {
+            window.completion.complete(TerminalCompletion.Unavailable)
+        } finally {
+            close(window)
+        }
+    }
+
+    private fun end(window: Window, code: Int) {
         if (window.ended) return
         window.ended = true
         open.remove(window.id)
-        window.onEnd?.invoke() ?: window.session?.close()
+        try {
+            window.completion.complete(TerminalCompletion.Exited(code))
+        } finally {
+            window.onEnd?.invoke() ?: window.session?.close()
+        }
     }
 
     private var faces: Pair<String, Deferred<TerminalFaces>>? = null

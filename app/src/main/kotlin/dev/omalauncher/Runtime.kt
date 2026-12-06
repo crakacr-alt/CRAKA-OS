@@ -55,6 +55,7 @@ import dev.omalauncher.voice.Speaker
 import dev.omalauncher.voice.VoiceSession
 import dev.omalauncher.ui.home.TerminalTiles
 import dev.omalauncher.ui.terminal.TerminalWindows
+import dev.omalauncher.terminal.TerminalCompletion
 import dev.omalauncher.terminal.TerminalLibrary
 import dev.omalauncher.ui.WindowManager
 import dev.omalauncher.ui.bitmapMask
@@ -605,17 +606,38 @@ class Runtime(
         command: String?,
         name: String,
         agent: Agent? = null,
+    ) = openTerminal(command, name, agent, null)
+
+    internal fun trackedTerminal(
+        command: String,
+        name: String,
+        agent: Agent?,
+        onCompletion: (TerminalCompletion) -> Unit,
+    ) = openTerminal(command, name, agent, onCompletion)
+
+    private fun openTerminal(
+        command: String?,
+        name: String,
+        agent: Agent?,
+        onCompletion: ((TerminalCompletion) -> Unit)?,
     ) {
         if (!linux) {
+            onCompletion?.invoke(TerminalCompletion.Unavailable)
             openSettings(SettingsPage.Linux)
             return
         }
         if (builtInTerminal) {
             val runs = agent ?: AGENTS.firstOrNull { it.name == name }
-            val window = terminalWindows.add(command, name, runs, terminalFont.sizeOf(command))
-            openWindowTask(name, runs, "omarchy://${TerminalWindows.HOST}/${window.id}")
+            val window = terminalWindows.add(command, name, runs, terminalFont.sizeOf(command), onCompletion)
+            try {
+                openWindowTask(name, runs, "omarchy://${TerminalWindows.HOST}/${window.id}")
+            } catch (e: Exception) {
+                terminalWindows.failedToStart(window)
+                throw e
+            }
             return
         }
+        onCompletion?.invoke(TerminalCompletion.Unavailable)
         val slug = if (agent == null || agent.name == name) name else "${agent.bin} $name"
         val appId = "omarchy." + slug.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
         launchedNames[appId] = name
