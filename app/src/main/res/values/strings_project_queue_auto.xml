@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">Repair in OpenCode, then run this check automatically</string>
+    <string name="project_queue_auto_active">Editing session active; a fresh check follows normal exit</string>
+</resources>

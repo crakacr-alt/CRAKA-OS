@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">Sửa trong OpenCode rồi tự động kiểm tra lại</string>
+    <string name="project_queue_auto_active">Phiên sửa lỗi đang chạy; kiểm tra mới sau khi thoát bình thường</string>
+</resources>

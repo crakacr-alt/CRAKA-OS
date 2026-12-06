@@ -16,6 +16,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import dev.omalauncher.craka.ProjectQueueItem
+import dev.omalauncher.craka.ProjectQueueStore
+import dev.omalauncher.craka.runProjectCheck
+import dev.omalauncher.craka.runRepairRecheck
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.AgentStore
@@ -79,6 +83,7 @@ import dev.omalauncher.widgets.runtime.PhoneCalendar
 import dev.omalauncher.widgets.runtime.NotificationDots
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -608,12 +613,55 @@ class Runtime(
         agent: Agent? = null,
     ) = openTerminal(command, name, agent, null)
 
+    internal val canTrackProjectRepair get() = linuxRunning && builtInTerminal
+
     internal fun trackedTerminal(
         command: String,
         name: String,
         agent: Agent?,
         onCompletion: (TerminalCompletion) -> Unit,
-    ) = openTerminal(command, name, agent, onCompletion)
+    ) {
+        if (!canTrackProjectRepair) {
+            onCompletion(TerminalCompletion.Unavailable)
+            return
+        }
+        openTerminal(command, name, agent, onCompletion)
+    }
+
+    private var queuedRepairJob: Job? = null
+    internal var queuedRepairChecking by mutableStateOf(false)
+        private set
+
+    internal fun cancelQueuedRepairCheck() {
+        queuedRepairJob?.cancel()
+    }
+
+    internal fun completeQueuedRepair(item: ProjectQueueItem, completion: TerminalCompletion) {
+        if (queuedRepairJob != null) return
+        val store = ProjectQueueStore(context)
+        queuedRepairChecking = true
+        queuedRepairJob = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val saved = runRepairRecheck(
+                    expected = item,
+                    completion = completion,
+                    ready = { linuxRunning },
+                    transition = { expected, outcome ->
+                        withContext(Dispatchers.IO) { store.completeAutoRepair(expected, outcome) }
+                    },
+                    execute = { attempt -> runProjectCheck(proot, attempt.project, attempt.check) },
+                    finish = { attempt, code, interrupted ->
+                        withContext(Dispatchers.IO) { store.finish(attempt, code, interrupted) }
+                    },
+                )
+                if (!saved) Log.w(TAG, "Queued repair outcome could not be applied")
+            } finally {
+                queuedRepairChecking = false
+                queuedRepairJob = null
+            }
+        }
+        queuedRepairJob?.start()
+    }
 
     private fun openTerminal(
         command: String?,

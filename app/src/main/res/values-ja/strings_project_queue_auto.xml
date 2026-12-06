@@ -1,0 +1,4 @@
+<resources>
+    <string name="project_queue_auto_repair">OpenCodeで修正し、自動で再検証</string>
+    <string name="project_queue_auto_active">修正セッション中。正常終了後に再検証します</string>
+</resources>

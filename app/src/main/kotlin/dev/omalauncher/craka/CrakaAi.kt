@@ -25,7 +25,9 @@ import dev.omalauncher.Runtime
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.linux.shellQuote
 import dev.omalauncher.ui.settings.SettingsPage
+import dev.omalauncher.terminal.TerminalCompletion
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -163,14 +165,24 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         }
     }
 
-    fun launchOpenCode(project: String, draft: String, cloud: Boolean, localRepair: Boolean = false) {
-        if (busy || draft.isBlank()) return
+    fun launchOpenCode(project: String, draft: String, cloud: Boolean, localRepair: Boolean = false,
+        queuedRepair: ProjectQueueItem? = null) {
+        fun unavailable() {
+            queuedRepair?.let { runtime.completeQueuedRepair(it, TerminalCompletion.Unavailable) }
+        }
+        if (busy || draft.isBlank() || (queuedRepair != null &&
+                (cloud || !localRepair || !runtime.canTrackProjectRepair || queuedRepair.project != project))) {
+            unavailable()
+            return
+        }
         if (!runtime.linuxRunning) {
+            unavailable()
             runtime.openSettings(SettingsPage.Linux)
             return
         }
         val current = if (localRepair && !settings.onPhone) ModelSettings() else settings
         if (current.uri() == null) {
+            unavailable()
             showProject = false
             adjust = true
             return
@@ -178,7 +190,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         error = null
         busy = true
         openingProject = true
-        scope.launch {
+        scope.launch(start = if (queuedRepair != null) CoroutineStart.UNDISPATCHED else CoroutineStart.DEFAULT) {
+            var handedOff = false
             try {
                 val cmd = withContext(Dispatchers.IO) {
                     val workspace = projectDirectory(runtime.proot.home, project)
@@ -194,12 +207,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                     localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, plan, token)
                 }
                 showProject = false
-                runtime.terminal(cmd, resources.getString(R.string.craka_opencode), openCode)
+                if (queuedRepair == null) runtime.terminal(cmd, resources.getString(R.string.craka_opencode), openCode)
+                else runtime.trackedTerminal(cmd, resources.getString(R.string.craka_opencode), openCode) { outcome ->
+                    runtime.completeQueuedRepair(queuedRepair, outcome)
+                }
+                handedOff = true
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 error = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
+                if (!handedOff) unavailable()
                 openingProject = false
                 busy = false
             }
@@ -340,6 +358,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             busy, error, { showProject = false },
             { project, draft, cloud -> launchOpenCode(project, draft, cloud) },
             { project, repair -> launchOpenCode(project, repair, cloud = false, localRepair = true) },
+            { item, repair -> launchOpenCode(item.project, repair, cloud = false, localRepair = true, queuedRepair = item) },
         )
     }
 
