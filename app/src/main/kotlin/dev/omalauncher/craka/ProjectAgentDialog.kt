@@ -2,6 +2,7 @@ package dev.omalauncher.craka
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 internal fun ProjectAgentDialog(
@@ -53,6 +55,7 @@ internal fun ProjectAgentDialog(
     val clip = remember(context) { context.getSystemService(ClipboardManager::class.java) }
     val scope = rememberCoroutineScope()
     var projects by remember { mutableStateOf(emptyList<String>()) }
+    var gitProjects by remember { mutableStateOf(emptySet<String>()) }
     var name by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf(false) }
     var cloudSettings by remember { mutableStateOf(false) }
@@ -64,6 +67,10 @@ internal fun ProjectAgentDialog(
     val checkpoints = remember(context) { ProjectCheckpointStore(context) }
     var checkpoint by remember(checkpoints) { mutableStateOf(checkpoints.read()) }
     var checkpointError by remember { mutableStateOf(false) }
+    var verification by remember(checkpoints) { mutableStateOf(checkpoints.readVerification()) }
+    var verifying by remember { mutableStateOf(false) }
+    var verificationReview by remember { mutableStateOf<String?>(null) }
+    var verificationFailure by remember { mutableStateOf<ProjectCheckResult?>(null) }
     val locked = busy || checkTask != null || creating
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
@@ -100,10 +107,56 @@ internal fun ProjectAgentDialog(
         }
         checkTask?.start()
     }
+    fun startVerification(start: ProjectVerification) {
+        if (locked || !ready || start.project !in projects) return
+        checkpointError = false
+        checkError = false
+        report = null
+        verificationReview = null
+        verificationFailure = null
+        verifying = true
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            var acquired = false
+            try {
+                acquired = projectVerificationLock.tryLock()
+                if (!acquired) {
+                    checkError = true
+                    return@launch
+                }
+                val result = runProjectVerification(start,
+                    save = { checkpoint ->
+                        val saved = withContext(Dispatchers.IO) { checkpoints.writeVerification(checkpoint) }
+                        if (saved) verification = checkpoint else checkpointError = true
+                        saved
+                    },
+                    execute = { check -> runProjectCheck(runtime.proot, start.project, check) },
+                    onResult = { outcome -> if (outcome.exitCode != 0) verificationFailure = outcome },
+                )
+                verificationReview = reviewProjectVerification(runtime, context, result)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: VerificationWriteFailed) {
+                checkpointError = true
+            } catch (_: Exception) {
+                checkError = true
+            } finally {
+                if (acquired) projectVerificationLock.unlock()
+                verifying = false
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
+
     LaunchedEffect(ready) {
         if (ready) {
             try {
-                projects = withContext(Dispatchers.IO) { projectDirectories(runtime.proot.home).map { it.name } }
+                val (names, repos) = withContext(Dispatchers.IO) {
+                    val directories = projectDirectories(runtime.proot.home)
+                    directories.map { it.name } to directories.filter { it.resolve(".git").exists() }.map { it.name }.toSet()
+                }
+                projects = names
+                gitProjects = repos
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -211,6 +264,35 @@ internal fun ProjectAgentDialog(
                     checkTask?.start()
                 }
             }
+            verification?.let { saved ->
+                CrakaText(stringResource(R.string.project_checkpoint_saved, saved.project), color = Muted)
+                for ((check, exitCode) in saved.outcomes) {
+                    val status = if (exitCode == null) stringResource(R.string.assistant_council_timeout)
+                        else stringResource(R.string.project_check_exit, exitCode)
+                    CrakaText(stringResource(check.label), mono = true, size = 12)
+                    CrakaText(status, color = if (exitCode == 0) Mint else Pink)
+                }
+                if (saved.stage == VerificationStage.Paused && saved.project in projects) {
+                    Action(stringResource(R.string.project_verify_resume), enabled = ready && !locked) {
+                        select(saved.project)
+                        edit(saved.task)
+                        startVerification(saved)
+                    }
+                }
+                verificationReview?.let { CrakaText(it, size = 12) }
+                verificationFailure?.let { failed ->
+                    if (failed.output.isNotBlank()) CrakaText(failed.output, size = 12, maxLines = 12)
+                    if (failed.exitCode != null && saved.project in projects) {
+                        Action(stringResource(R.string.project_check_repair), enabled = ready && !locked) {
+                            repair(saved.project, failed.repairPrompt(saved.task))
+                        }
+                    }
+                }
+            }
+            if (verifying) {
+                CrakaText(stringResource(R.string.craka_wait), color = Muted)
+                Action(stringResource(R.string.project_verify_pause)) { checkTask?.cancel() }
+            }
             if (ready && project in projects) {
                 CrakaText(stringResource(R.string.project_checkpoint_info), color = Muted, size = 12)
                 for (check in ProjectCheck.entries) {
@@ -219,8 +301,14 @@ internal fun ProjectAgentDialog(
                 checkChoice?.let { check ->
                     CrakaText(check.command, mono = true)
                     Action(stringResource(R.string.project_check_run), enabled = !locked) { startCheck(check) }
+                    val plan = projectVerificationPlan(check, project in gitProjects)
+                    CrakaText(stringResource(R.string.project_verify_plan), size = 12, color = Muted)
+                    for (step in plan) CrakaText(step.command, mono = true, size = 12)
+                    Action(stringResource(R.string.project_verify_run), enabled = !locked && task.isNotBlank()) {
+                        startVerification(ProjectVerification(project, task.trim(), plan))
+                    }
                 }
-                if (checkTask != null) {
+                if (checkTask != null && !verifying) {
                     CrakaText(stringResource(R.string.craka_wait), color = Muted)
                     Action(stringResource(android.R.string.cancel)) { checkTask?.cancel() }
                 }
@@ -247,6 +335,26 @@ internal fun ProjectAgentDialog(
 
     if (cloudSettings) {
         CloudSettingsDialog { cloudSettings = false }
+    }
+}
+
+private suspend fun reviewProjectVerification(runtime: Runtime, context: Context, result: ProjectVerification): String? {
+    val settings = readModelSettings(context)
+    if (!settings.onPhone) return null
+    val summary = result.outcomes.joinToString("\n") { "${it.check.name}: ${it.exitCode ?: "timeout"}" }
+    return try {
+        withTimeoutOrNull(45_000) {
+            CoreInference.complete(runtime, context, settings, listOf(
+                Message("system", "Summarize these actual project check results for the user. Use the language of the task. " +
+                    "Suggest a next verification or repair step if needed. Use only the given exit statuses. " +
+                    "You cannot run commands or edit files in this turn."),
+                Message("user", "Task: ${result.task.take(1200)}\nCheck results:\n$summary"),
+            ), maxTokens = 300).take(2000)
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 }
 

@@ -53,6 +53,15 @@ internal class ProjectCheckpointStore(context: Context) {
         prefs.edit().putString("latest", raw).commit()
     }.getOrDefault(false)
 
+    fun readVerification(): ProjectVerification? = runCatching {
+        prefs.getString("verification", null)?.let(ProjectVerification::decode)
+    }.getOrNull()
+
+    fun writeVerification(value: ProjectVerification): Boolean = runCatching {
+        val raw = value.encode() ?: return false
+        prefs.edit().putString("verification", raw).commit()
+    }.getOrDefault(false)
+
     fun clear(): Boolean = runCatching {
         prefs.edit().remove("latest").commit()
     }.getOrDefault(false)

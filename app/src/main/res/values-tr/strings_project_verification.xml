@@ -1,0 +1,6 @@
+<resources>
+    <string name="project_verify_plan">Doğrulama planı</string>
+    <string name="project_verify_run">Doğrulama planını çalıştır</string>
+    <string name="project_verify_resume">Doğrulamayı sürdür</string>
+    <string name="project_verify_pause">Doğrulamayı duraklat</string>
+</resources>

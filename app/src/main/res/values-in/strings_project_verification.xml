@@ -1,0 +1,6 @@
+<resources>
+    <string name="project_verify_plan">Rencana verifikasi</string>
+    <string name="project_verify_run">Jalankan rencana verifikasi</string>
+    <string name="project_verify_resume">Lanjutkan verifikasi</string>
+    <string name="project_verify_pause">Jeda verifikasi</string>
+</resources>

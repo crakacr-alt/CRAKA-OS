@@ -1,0 +1,6 @@
+<resources>
+    <string name="project_verify_plan">برنامهٔ بررسی</string>
+    <string name="project_verify_run">اجرای برنامهٔ بررسی</string>
+    <string name="project_verify_resume">ادامهٔ بررسی</string>
+    <string name="project_verify_pause">توقف موقت بررسی</string>
+</resources>
