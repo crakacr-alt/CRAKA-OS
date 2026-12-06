@@ -96,9 +96,9 @@ internal suspend fun suggestLocalProjectSteps(runtime: Runtime, context: Context
     }
 }
 
-private val recentProjectRequest = Regex("(?U)^(?:открой|проверь|запусти|open|check|run)\\b.*")
-private val recentProjectReference = Regex("(?U)\\b(?:последн\\p{L}* (?:python[- ]?)?проект\\p{L}*|(?:last|latest|most recent) (?:python )?project)\\b")
-private val requestedProjectCheck = Regex("(?U)\\b(?:проверь|провер\\p{L}*|тест\\p{L}*|test|tests|check)\\b")
+private val recentProjectRequest = Regex("^(?:открой|проверь|запусти|open|check|run)(?![\\p{L}\\p{N}_]).*")
+private val recentProjectReference = Regex("(?<![\\p{L}\\p{N}_])(?:последн\\p{L}* (?:python[- ]?)?проект\\p{L}*|(?:last|latest|most recent) (?:python )?project)(?![\\p{L}\\p{N}_])")
+private val requestedProjectCheck = Regex("(?<![\\p{L}\\p{N}_])(?:проверь|провер\\p{L}*|тест\\p{L}*|test|tests|check)(?![\\p{L}\\p{N}_])")
 
 internal fun assistantRecentProjectCheck(input: String): Boolean {
     if (input.any(Char::isISOControl) || looksLikeSecret(input)) return false
