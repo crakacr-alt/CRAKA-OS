@@ -1,0 +1,5 @@
+# Terminal completion evidence
+
+The built-in terminal already obtains the real process wait status from its native PTY. The new tracked-terminal API forwards it on the Android main thread, independently of the activity's close callback. The first terminal outcome wins: a natural process exit carries its numeric code; an explicitly closed window reports Closed even if a later exit is zero; an unavailable terminal, failed launch, or external foot session reports Unavailable. The external terminal remains usable but has no verified exit callback. Untracked callers retain their original terminal behavior.
+
+This is a process-lifecycle primitive, not evidence that OpenCode completed requested edits or passed any tests. Do not treat exit zero as task success. A later queue integration must correlate the outcome with a durable item and attempt, handle Android process death, and run a separately authorized check. No command, permission, or model policy has changed. Four JVM cases cover one-shot completion, close vs exit, unavailable tracking and reentrancy. Candidate CI and physical PTY lifecycle testing are pending.
