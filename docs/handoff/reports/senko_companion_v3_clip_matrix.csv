@@ -1,4 +1,4 @@
-id,name,purpose,required_frames,decoded_frames,unique_frames,artwork,software_animation,ready,integration,check,sha256,alpha,loop,fps
+﻿id,name,purpose,required_frames,decoded_frames,unique_frames,artwork,software_animation,ready,integration,check,sha256,alpha,loop,fps
 idle,Idle,Calm default loop,80,80,80,AI-assisted procedural prototype; not final art,No per-clip rig motion in this baked WebP; optional v2 layer rig is implemented separately,Prototype only,direct v1: Idle,PASS,1a4a6319df489ddcf75da61c9c686323ece5783f1d27362884beea337a85f97e,True,True,40
 neutral,Neutral,Neutral expression loop,60,60,60,AI-assisted procedural prototype; not final art,No per-clip rig motion in this baked WebP; optional v2 layer rig is implemented separately,Prototype only,not selected by current CharacterPose mapping,PASS,0639bed65f0799e7f1d8d0cc52a4151c35614008721bcabb572ea27e1400abf2,True,True,40
 sit,Sit,Seated pose loop,80,80,80,AI-assisted procedural prototype; not final art,No per-clip rig motion in this baked WebP; optional v2 layer rig is implemented separately,Prototype only,direct v1: Sit,PASS,2cae360aeb5373aadafd3f889225f72725fe7eae34bbbdaf201abd608c249c82,True,True,40
