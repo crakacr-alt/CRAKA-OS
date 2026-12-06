@@ -30,6 +30,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,24 +57,44 @@ internal fun ProjectAgentDialog(
     var cloudSettings by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var checkTask by remember { mutableStateOf<Job?>(null) }
-    var checkChoice by remember(project) { mutableStateOf<ProjectCheck?>(null) }
-    var report by remember(project) { mutableStateOf<ProjectCheckResult?>(null) }
-    var checkError by remember(project) { mutableStateOf(false) }
-    val locked = busy || checkTask != null
+    var checkChoice by remember { mutableStateOf<ProjectCheck?>(null) }
+    var report by remember(project, task) { mutableStateOf<ProjectCheckResult?>(null) }
+    var checkError by remember(project, task) { mutableStateOf(false) }
+    val checkpoints = remember(context) { ProjectCheckpointStore(context) }
+    var checkpoint by remember(checkpoints) { mutableStateOf(checkpoints.read()) }
+    var checkpointError by remember { mutableStateOf(false) }
+    val locked = busy || checkTask != null || creating
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
         if (locked || !ready || project !in projects) return
         report = null
         checkError = false
+        val started = ProjectCheckpoint(project, task.trim(), check, ProjectCheckpointStage.Running)
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            var durable = false
+            var finalState = started.copy(stage = ProjectCheckpointStage.Interrupted)
             try {
-                report = runProjectCheck(runtime.proot, project, check)
+                durable = withContext(Dispatchers.IO) { checkpoints.write(started) }
+                checkpointError = !durable
+                if (durable) checkpoint = started
+                val result = runProjectCheck(runtime.proot, project, check)
+                report = result
+                finalState = started.copy(stage = ProjectCheckpointStage.Finished, exitCode = result.exitCode)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 checkError = true
+                finalState = started.copy(stage = ProjectCheckpointStage.Failed)
             } finally {
-                checkTask = null
+                try {
+                    if (durable) {
+                        val saved = withContext(NonCancellable + Dispatchers.IO) { checkpoints.write(finalState) }
+                        checkpointError = !saved
+                        if (saved) checkpoint = finalState
+                    }
+                } finally {
+                    checkTask = null
+                }
             }
         }
         checkTask?.start()
@@ -93,7 +114,7 @@ internal fun ProjectAgentDialog(
     Dialog(onDismissRequest = { if (!locked) close() }) {
         SurfaceCard(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             CrakaText(stringResource(R.string.craka_auto_title), color = Mint, size = 19, bold = true)
-            Field(task, { edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
+            Field(task, { if (!locked) edit(it.take(MAX_AGENT_TASK)) }, stringResource(R.string.craka_auto_draft),
                 Modifier.fillMaxWidth().heightIn(max = 150.dp), lines = 3)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Action(stringResource(R.string.craka_auto_manual), Modifier.weight(1f), enabled = !locked) {
@@ -154,7 +175,37 @@ internal fun ProjectAgentDialog(
                 else run(project, task.trim(), true)
             }
             Action(stringResource(R.string.craka_auto_cloud_setup), Modifier.fillMaxWidth(), enabled = !locked) { cloudSettings = true }
+            if (checkpointError) CrakaText(stringResource(R.string.project_checkpoint_unavailable), color = Pink)
+            checkpoint?.let { saved ->
+                CrakaText(stringResource(R.string.project_checkpoint_saved, saved.project), color = Muted)
+                CrakaText(saved.check.command, mono = true)
+                val previousCode = saved.exitCode
+                CrakaText(
+                    if (saved.stage == ProjectCheckpointStage.Finished && previousCode != null)
+                        stringResource(R.string.project_checkpoint_previous, previousCode)
+                    else stringResource(R.string.project_checkpoint_recheck),
+                    color = Muted,
+                )
+                Action(stringResource(R.string.project_checkpoint_restore), enabled = !locked && ready && saved.project in projects) {
+                    select(saved.project)
+                    edit(saved.task)
+                    checkChoice = saved.check
+                }
+                Action(stringResource(R.string.project_checkpoint_clear), enabled = !locked) {
+                    checkTask = scope.launch(start = CoroutineStart.LAZY) {
+                        try {
+                            val cleared = withContext(Dispatchers.IO) { checkpoints.clear() }
+                            checkpointError = !cleared
+                            if (cleared) checkpoint = null
+                        } finally {
+                            checkTask = null
+                        }
+                    }
+                    checkTask?.start()
+                }
+            }
             if (ready && project in projects) {
+                CrakaText(stringResource(R.string.project_checkpoint_info), color = Muted, size = 12)
                 for (check in ProjectCheck.entries) {
                     Action(stringResource(check.label), enabled = !locked, highlight = checkChoice == check) { checkChoice = check }
                 }

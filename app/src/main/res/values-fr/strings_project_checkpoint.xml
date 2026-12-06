@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">La dernière tâche et le code de sortie sont conservés localement, sans le résultat de la commande.</string>
+    <string name="project_checkpoint_saved">Tâche enregistrée · %1$s</string>
+    <string name="project_checkpoint_previous">Code de sortie précédent · %1$d</string>
+    <string name="project_checkpoint_recheck">Restaurez la tâche puis relancez la vérification.</string>
+    <string name="project_checkpoint_restore">Restaurer la tâche</string>
+    <string name="project_checkpoint_clear">Oublier la tâche enregistrée</string>
+    <string name="project_checkpoint_unavailable">Impossible de sauvegarder ou supprimer le point de reprise.</string>
+</resources>

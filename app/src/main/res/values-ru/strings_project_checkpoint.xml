@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Последняя задача и код завершения сохраняются локально, без вывода команды.</string>
+    <string name="project_checkpoint_saved">Сохранённая задача · %1$s</string>
+    <string name="project_checkpoint_previous">Предыдущий код завершения · %1$d</string>
+    <string name="project_checkpoint_recheck">Восстанови задачу и запусти новую проверку.</string>
+    <string name="project_checkpoint_restore">Восстановить задачу</string>
+    <string name="project_checkpoint_clear">Удалить сохранённую задачу</string>
+    <string name="project_checkpoint_unavailable">Не удалось сохранить или удалить контрольную точку.</string>
+</resources>

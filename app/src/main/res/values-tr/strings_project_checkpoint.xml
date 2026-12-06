@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Son görev ve çıkış kodu yerel olarak saklanır, komut çıktısı saklanmaz.</string>
+    <string name="project_checkpoint_saved">Kayıtlı görev · %1$s</string>
+    <string name="project_checkpoint_previous">Önceki çıkış kodu · %1$d</string>
+    <string name="project_checkpoint_recheck">Görevi geri yükleyip yeniden kontrol edin.</string>
+    <string name="project_checkpoint_restore">Görevi geri yükle</string>
+    <string name="project_checkpoint_clear">Kayıtlı görevi unut</string>
+    <string name="project_checkpoint_unavailable">Kontrol noktası kaydedilemedi veya silinemedi.</string>
+</resources>

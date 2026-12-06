@@ -1,0 +1,7 @@
+# Durable project check checkpoint
+
+Extends Codex's project-check branch (PR #22) without altering its saved source branch. A user-selected check now records one latest local checkpoint with project name, original task, chosen fixed check, stage and actual exit code. The task is restored explicitly and the command must be run again; previous results are historical, not evidence that edits or tests succeeded after a restart. Interrupted runs are not resumed automatically. The checkpoint does not contain command output; known secret patterns are rejected by the existing local memory guard. A forget action deletes it. A storage failure is visible and does not masquerade as durable history. No additional permissions or cloud requests.
+
+Regression tests cover encoding, prior exit codes/timeouts, interrupted state and malformed/secret entries. CI and physical acceptance remain pending at this candidate. The remaining agent loop still requires real OpenCode completion evidence, permission-bound edit/review/test/fix, cancellation and integration with Council. Do not mark the entire agent runtime complete. Original project-check release CI initially failed resolving pinned Compose Gradle plugin 2.5.0 before compilation (run 47585491580); retry requested without changing dependencies.
+
+Checkpoint preferences are excluded from Android cloud backup and device-transfer rules in both supported backup formats. Do not treat the heuristic secret detector as a complete secret scanner.

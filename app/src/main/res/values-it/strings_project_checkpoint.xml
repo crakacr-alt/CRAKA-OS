@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Ultima attività e codice di uscita salvati localmente, senza output del comando.</string>
+    <string name="project_checkpoint_saved">Attività salvata · %1$s</string>
+    <string name="project_checkpoint_previous">Codice di uscita precedente · %1$d</string>
+    <string name="project_checkpoint_recheck">Ripristina e avvia una nuova verifica.</string>
+    <string name="project_checkpoint_restore">Ripristina attività</string>
+    <string name="project_checkpoint_clear">Dimentica attività salvata</string>
+    <string name="project_checkpoint_unavailable">Impossibile salvare o cancellare il punto di ripristino.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">Letzte Aufgabe und Exit-Code werden lokal ohne Befehlsausgabe gespeichert.</string>
+    <string name="project_checkpoint_saved">Gespeicherte Aufgabe · %1$s</string>
+    <string name="project_checkpoint_previous">Vorheriger Exit-Code · %1$d</string>
+    <string name="project_checkpoint_recheck">Stelle die Aufgabe wieder her und prüfe erneut.</string>
+    <string name="project_checkpoint_restore">gespeicherte Aufgabe wiederherstellen</string>
+    <string name="project_checkpoint_clear">gespeicherte Aufgabe vergessen</string>
+    <string name="project_checkpoint_unavailable">Aufgabe konnte nicht gespeichert oder gelöscht werden.</string>
+</resources>

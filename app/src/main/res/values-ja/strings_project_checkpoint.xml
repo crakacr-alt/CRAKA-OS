@@ -1,0 +1,9 @@
+<resources>
+    <string name="project_checkpoint_info">最後のタスクと終了コードを端末に保存します。コマンド出力は保存しません。</string>
+    <string name="project_checkpoint_saved">保存したタスク · %1$s</string>
+    <string name="project_checkpoint_previous">前回の終了コード · %1$d</string>
+    <string name="project_checkpoint_recheck">復元して新しいチェックを実行してください。</string>
+    <string name="project_checkpoint_restore">タスクを復元</string>
+    <string name="project_checkpoint_clear">保存したタスクを削除</string>
+    <string name="project_checkpoint_unavailable">チェックポイントを保存または削除できませんでした。</string>
+</resources>
