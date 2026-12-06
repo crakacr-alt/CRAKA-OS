@@ -67,6 +67,7 @@ internal fun ProjectAgentDialog(
     val queueStore = remember(context) { ProjectQueueStore(context) }
     var queue by remember(queueStore) { mutableStateOf<ProjectQueue?>(null) }
     var queueError by remember { mutableStateOf(false) }
+    var queueReport by remember { mutableStateOf<Pair<ProjectQueueItem, ProjectCheckResult>?>(null) }
     val locked = busy || checkTask != null || creating
     val ready = runtime.linuxRunning
     fun startCheck(check: ProjectCheck) {
@@ -142,8 +143,37 @@ internal fun ProjectAgentDialog(
         checkTask?.start()
     }
 
+    fun requestQueuedRepair(item: ProjectQueueItem) {
+        if (locked || checkTask != null || !ready || item.project !in projects) return
+        val fresh = queueReport?.takeIf { (attempt, _) ->
+            attempt.id == item.id && attempt.attempts == item.attempts
+        }?.second
+        checkTask = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val changed = withContext(Dispatchers.IO) {
+                    queueStore.change { it.requestRepair(item.id, item.attempts) }
+                }
+                queueError = changed == null
+                if (changed != null) {
+                    queue = changed
+                    val saved = changed.items.single { it.id == item.id }
+                    val prompt = saved.repairPrompt(fresh)
+                    if (prompt == null) queueError = true
+                    else {
+                        queueReport = null
+                        repair(saved.project, prompt)
+                    }
+                } else queue = withContext(Dispatchers.IO) { queueStore.read() }
+            } finally {
+                checkTask = null
+            }
+        }
+        checkTask?.start()
+    }
+
     fun runQueued(next: ProjectQueueItem) {
         if (locked || checkTask != null || !ready || next.project !in projects) return
+        queueReport = null
         report = null
         checkError = false
         checkTask = scope.launch(start = CoroutineStart.LAZY) {
@@ -161,6 +191,8 @@ internal fun ProjectAgentDialog(
                     queue = updated
                     val result = runProjectCheck(runtime.proot, next.project, next.check)
                     exitCode = result.exitCode
+                    val attempt = claimed
+                    if (attempt != null) queueReport = attempt to result
                     interrupted = false
                 }
             } catch (e: CancellationException) {
@@ -338,16 +370,26 @@ internal fun ProjectAgentDialog(
                         ProjectQueueStage.Passed -> R.string.project_queue_passed
                         ProjectQueueStage.Failed -> R.string.project_queue_failed
                         ProjectQueueStage.Interrupted -> R.string.project_queue_interrupted
+                        ProjectQueueStage.RepairRequested -> R.string.project_checkpoint_repair_requested
                     }
                     CrakaText(stringResource(R.string.project_queue_status, stringResource(stageLabel),
                         item.attempts, PROJECT_QUEUE_ATTEMPTS), color = Muted)
                     item.exitCode?.let { code ->
                         CrakaText(stringResource(R.string.project_checkpoint_previous, code), color = Muted)
                     }
+                    if (item.stage == ProjectQueueStage.Failed && item.exitCode != null &&
+                        item.exitCode != 0 && item.attempts < PROJECT_QUEUE_ATTEMPTS) {
+                        Action(stringResource(R.string.project_check_repair), Modifier.fillMaxWidth(),
+                            enabled = !locked && ready && item.project in projects &&
+                                current.items.none { it.stage == ProjectQueueStage.Running }) {
+                            requestQueuedRepair(item)
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (item.stage in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted) &&
+                        if (item.stage in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted, ProjectQueueStage.RepairRequested) &&
                             item.attempts < PROJECT_QUEUE_ATTEMPTS) {
-                            Action(stringResource(R.string.project_queue_retry), enabled = !locked) {
+                            Action(stringResource(if (item.stage == ProjectQueueStage.RepairRequested)
+                                R.string.project_queue_recheck_after_repair else R.string.project_queue_retry), enabled = !locked) {
                                 changeQueue { it.retry(item.id) }
                             }
                         }

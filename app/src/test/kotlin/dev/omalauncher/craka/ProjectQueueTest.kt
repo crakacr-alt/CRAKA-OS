@@ -55,6 +55,52 @@ class ProjectQueueTest {
         assertNull(ProjectQueue.decode("{}"))
     }
 
+    @Test fun failedQueueAttemptCanRequestRepairButCannotClaimSuccess() {
+        val q = requireNotNull(ProjectQueue().enqueue("demo", "Fix", ProjectCheck.Python))
+        val id = q.items.single().id
+        val active = requireNotNull(q.claim(id, owner))
+        assertNull(active.requestRepair(id, 1))
+        val failed = requireNotNull(active.finish(id, owner, 1, 7, false))
+        assertNull(failed.requestRepair(id, 2))
+        val requested = requireNotNull(failed.requestRepair(id, 1))
+        val item = requested.items.single()
+        assertEquals(ProjectQueueStage.RepairRequested, item.stage)
+        assertEquals(7, item.exitCode)
+        assertNull(requested.requestRepair(id, 1))
+        assertNull(requested.claim(id, owner))
+        assertNull(requested.finish(id, owner, 1, 0, false))
+        assertNull(requested.enqueue("demo", "Fix", ProjectCheck.Python))
+        assertEquals(requested, ProjectQueue.decode(requireNotNull(requested.encode())))
+        assertEquals(requested, requested.recover(other))
+        val prompt = requireNotNull(item.repairPrompt())
+        assertTrue(prompt.contains("historical"))
+        assertTrue(prompt.contains("request approval"))
+        assertTrue(prompt.contains("fresh queue check"))
+        assertFalse(prompt.contains("stale-output"))
+        assertTrue(requireNotNull(item.repairPrompt(ProjectCheckResult(ProjectCheck.Python, 7, "fresh-output"))).contains("fresh-output"))
+        assertFalse(requireNotNull(item.repairPrompt(ProjectCheckResult(ProjectCheck.GitDiff, 7, "stale-output"))).contains("stale-output"))
+        val requeued = requireNotNull(requested.retry(id))
+        assertNull(requeued.items.single().exitCode)
+        val recheck = requireNotNull(requeued.claim(id, owner))
+        assertEquals(2, recheck.items.single().attempts)
+        assertEquals(ProjectQueueStage.Passed,
+            requireNotNull(recheck.finish(id, owner, 2, 0, false)).items.single().stage)
+    }
+
+    @Test fun noRepairAfterSuccessTimeoutOrAttemptLimit() {
+        var q = requireNotNull(ProjectQueue().enqueue("demo", "Fix", ProjectCheck.Python))
+        val id = q.items.single().id
+        val active = requireNotNull(q.claim(id, owner))
+        assertNull(requireNotNull(active.finish(id, owner, 1, 0, false)).requestRepair(id, 1))
+        assertNull(requireNotNull(active.finish(id, owner, 1, null, false)).requestRepair(id, 1))
+        repeat(PROJECT_QUEUE_ATTEMPTS) { index ->
+            q = requireNotNull(q.claim(id, owner))
+            q = requireNotNull(q.finish(id, owner, index + 1, 1, false))
+            if (index + 1 < PROJECT_QUEUE_ATTEMPTS) q = requireNotNull(q.retry(id))
+        }
+        assertNull(q.requestRepair(id, PROJECT_QUEUE_ATTEMPTS))
+    }
+
     @Test fun queueCapacityAndTimeout() {
         var q = ProjectQueue()
         repeat(PROJECT_QUEUE_LIMIT) { index ->

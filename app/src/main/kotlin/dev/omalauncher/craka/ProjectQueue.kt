@@ -8,7 +8,7 @@ import java.util.UUID
 internal const val PROJECT_QUEUE_LIMIT = 12
 internal const val PROJECT_QUEUE_ATTEMPTS = 3
 
-internal enum class ProjectQueueStage { Queued, Running, Passed, Failed, Interrupted }
+internal enum class ProjectQueueStage { Queued, Running, Passed, Failed, Interrupted, RepairRequested }
 
 internal data class ProjectQueueItem(
     val id: String,
@@ -30,7 +30,19 @@ internal data class ProjectQueueItem(
         (owner == null || owner.matches(queueId)) &&
         (stage != ProjectQueueStage.Passed || exitCode == 0) &&
         (stage != ProjectQueueStage.Failed || exitCode != 0) &&
-        (stage in setOf(ProjectQueueStage.Passed, ProjectQueueStage.Failed) || exitCode == null)
+        (stage != ProjectQueueStage.RepairRequested || (exitCode != null && exitCode != 0 && attempts < PROJECT_QUEUE_ATTEMPTS)) &&
+        (stage in setOf(ProjectQueueStage.Passed, ProjectQueueStage.Failed, ProjectQueueStage.RepairRequested) || exitCode == null)
+
+    fun repairPrompt(fresh: ProjectCheckResult? = null): String? {
+        if (stage != ProjectQueueStage.RepairRequested || exitCode == null) return null
+        val matching = fresh?.takeIf { it.check == check && it.exitCode == exitCode }
+        val result = matching ?: ProjectCheckResult(check, exitCode, "")
+        val warning = if (matching == null)
+            "The saved exit code is historical and command output was not retained. Reproduce the failure before proposing any edit. "
+        else "The report came from the selected queue attempt; project contents may have changed. Recheck before proposing edits. "
+        return warning + result.repairPrompt(task) +
+            "\nReturn control to the user after the approved work. A separate fresh queue check is required; do not report the task as verified."
+    }
 }
 
 private val queueId = Regex("[a-f0-9-]{36}")
@@ -40,7 +52,7 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         val item = ProjectQueueItem(UUID.randomUUID().toString(), project, task.trim(), check)
         if (!item.valid() || items.size >= PROJECT_QUEUE_LIMIT ||
             items.any { it.project == project && it.task == item.task && it.check == check &&
-                it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running) }) return null
+                it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) return null
         return copy(items = items + item)
     }
 
@@ -63,10 +75,20 @@ internal data class ProjectQueue(val items: List<ProjectQueueItem> = emptyList()
         return replace(item.copy(stage = stage, exitCode = if (interrupted) null else exitCode, owner = null))
     }
 
+    fun requestRepair(id: String, attempt: Int): ProjectQueue? {
+        if (items.any { it.stage == ProjectQueueStage.Running }) return null
+        val item = items.firstOrNull { it.id == id } ?: return null
+        if (item.stage != ProjectQueueStage.Failed || item.attempts != attempt ||
+            item.exitCode == null || item.exitCode == 0 || item.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
+        return replace(item.copy(stage = ProjectQueueStage.RepairRequested))
+    }
+
     fun retry(id: String): ProjectQueue? {
         val item = items.firstOrNull { it.id == id } ?: return null
-        if (item.stage !in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted) ||
+        if (item.stage !in setOf(ProjectQueueStage.Failed, ProjectQueueStage.Interrupted, ProjectQueueStage.RepairRequested) ||
             item.attempts >= PROJECT_QUEUE_ATTEMPTS) return null
+        if (items.any { it.id != id && it.project == item.project && it.task == item.task &&
+                it.check == item.check && it.stage in setOf(ProjectQueueStage.Queued, ProjectQueueStage.Running, ProjectQueueStage.RepairRequested) }) return null
         return copy(items = items.filterNot { it.id == id } + item.copy(
             stage = ProjectQueueStage.Queued, exitCode = null, owner = null,
         ))
