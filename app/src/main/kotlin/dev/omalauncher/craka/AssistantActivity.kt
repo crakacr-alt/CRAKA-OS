@@ -21,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
@@ -55,7 +57,7 @@ import dev.omalauncher.voice.SupertonicModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-class AssistantActivity : ComponentActivity() {
+open class AssistantActivity : ComponentActivity() {
     private val runtime get() = (application as App).runtime
     private var recognizer by mutableStateOf<SpeechRecognizer?>(null)
     private var speech: TextToSpeech? = null
@@ -95,7 +97,7 @@ class AssistantActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        compactRequest = intent.getBooleanExtra(COMPACT, false)
+        compactRequest = this is SenkoConversationActivity || intent.getBooleanExtra(COMPACT, false)
         setContent { androidx.compose.runtime.CompositionLocalProvider(LocalCrakaCli provides true) { Assistant() } }
     }
 
@@ -396,9 +398,16 @@ class AssistantActivity : ComponentActivity() {
         }
         val dialoguePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             microphoneGranted = it
+            if (it && !configure) { recognitionError = false; voiceIssue = false; dialogue = true }
+        }
+        var openedConversation by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(compactRequest, microphoneGranted, microphoneAvailable, configure) {
+            if (compactRequest && !configure && !openedConversation && microphoneGranted && microphoneAvailable) {
+                openedConversation = true
+                dialogue = true
+            }
         }
         val appearance = runtime.aura.appearance
-        val wallpaper = if (appearance.enabled) auraWallpaper(runtime) else null
 
         fun openCore(project: Boolean) {
             val text = prompt.trim()
@@ -660,16 +669,27 @@ class AssistantActivity : ComponentActivity() {
             }
         }
         if (workspace) ShellWorkspace(runtime, prompt, review = true) { workspace = false }
-        Column(
-            Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        val sheetMode = compactRequest && !configure && this@AssistantActivity is SenkoConversationActivity
+        val installedArt = layeredCompanionInstalled()
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), contentAlignment = Alignment.BottomCenter) {
+            val availableHeight = maxHeight
+            val stageHeight = (availableHeight * if (sheetMode) .44f else .49f).coerceIn(120.dp, 440.dp)
+            if (sheetMode) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .24f)).clickable { finish() })
+            Column(
+                Modifier.then(if (sheetMode) Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(max = availableHeight * .88f)
+                    .background(Backdrop.copy(alpha = .96f)) else Modifier.fillMaxSize().background(Backdrop))
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Action(stringResource(R.string.craka_close)) { finish() }
                 Action(stringResource(R.string.craka_settings), highlight = configure) {
                     if (dialogue) endDialogue()
-                    configure = !configure
+                    if (sheetMode) {
+                        startActivity(Intent(this@AssistantActivity, AssistantActivity::class.java).putExtra(SESSION_SETTINGS, true))
+                        finish()
+                    } else configure = !configure
                 }
             }
             val livePose = companionPose(
@@ -693,15 +713,9 @@ class AssistantActivity : ComponentActivity() {
             LaunchedEffect(livePose, liveMouth, resumed) { if (resumed) SenkoPresence.publishMouth(this@AssistantActivity, liveMouth) }
             DisposableEffect(Unit) { onDispose { SenkoPresence.clear(this@AssistantActivity) } }
             val pose = (if (configure) posePreview else null) ?: if (sleeping) CharacterPose.Sleep else livePose
-            if ((characterVisible || configure && posePreview != null) && characterArtworkAvailable(pose)) Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(if (compactRequest && !configure) 112.dp else 144.dp).clip(RoundedCornerShape(12.dp)).background(ConsoleSurface),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (appearance.enabled) AuraSurface(appearance, wallpaper, Modifier.matchParentSize(), tint = if (microphoneListening) Blue else Violet,
-                        shade = if (microphoneListening) .12f else .26f, interactive = true)
-                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(),
-                        mouth = if (speaking) if (localReply) runtime.speaker.localMouth else systemMouth else null)
+            if ((characterVisible || configure && posePreview != null) && installedArt) Box(Modifier.fillMaxWidth().height(if (configure) 220.dp else stageHeight), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(), mouth = liveMouth, layeredOnly = true)
                     Box(
                         Modifier.matchParentSize().pointerInput(gestureThreshold) {
                             var travelled = 0f
@@ -729,7 +743,16 @@ class AssistantActivity : ComponentActivity() {
                     )
                 }
             }
-            CrakaText(assistantName.ifBlank { stringResource(R.string.assistant_title) }, bold = true, size = 24)
+            if (characterVisible && !installedArt && !configure) {
+                Action(stringResource(R.string.character_pack_import)) {
+                    if (dialogue) endDialogue()
+                    if (sheetMode) {
+                        startActivity(Intent(this@AssistantActivity, AssistantActivity::class.java).putExtra(SESSION_SETTINGS, true))
+                        finish()
+                    } else configure = true
+                }
+            }
+            CrakaText(assistantName.ifBlank { stringResource(R.string.assistant_title) }, bold = true, size = 20)
             CrakaText(stringResource(when {
                 microphoneListening -> R.string.assistant_listening
                 speaking -> R.string.assistant_speaking
@@ -739,7 +762,11 @@ class AssistantActivity : ComponentActivity() {
                 !microphoneAvailable -> R.string.assistant_offline_unavailable
                 else -> R.string.assistant_idle
             }), color = if (recognitionError) Pink else Muted, size = 13)
-            Field(prompt, { prompt = it.take(MAX_AGENT_TASK) }, stringResource(R.string.assistant_prompt), Modifier.fillMaxWidth(), onSubmit = { submit() })
+            if (!runtime.linuxRunning && !configure) Action(stringResource(R.string.craka_setup_install)) {
+                if (dialogue) endDialogue()
+                CrakaActivity.open(this@AssistantActivity, CrakaActivity.SETUP)
+            }
+            Field(prompt, { if (dialogue) endDialogue(); prompt = it.take(MAX_AGENT_TASK) }, stringResource(R.string.assistant_prompt), Modifier.fillMaxWidth(), onSubmit = { submit() })
             if (answer.isNotBlank()) SurfaceCard(Modifier.fillMaxWidth()) { CrakaText(answer, color = Mint) }
             if (appChoices.isNotEmpty()) SurfaceCard(Modifier.fillMaxWidth()) {
                 appChoices.forEachIndexed { index, app ->
@@ -766,8 +793,8 @@ class AssistantActivity : ComponentActivity() {
                     else if (dialogue) {
                         if (speechPending) stopSpeech()
                     }
-                    else if (microphoneGranted) listen(language) { prompt = it }
-                    else microphone.launch(Manifest.permission.RECORD_AUDIO)
+                    else if (microphoneGranted) { recognitionError = false; voiceIssue = false; dialogue = true }
+                    else dialoguePermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
                 if (generation != null) {
                     Action(stringResource(R.string.assistant_cancel_generation), Modifier.weight(1f)) {
@@ -789,16 +816,20 @@ class AssistantActivity : ComponentActivity() {
                     dialogue = true
                 } else dialoguePermission.launch(Manifest.permission.RECORD_AUDIO)
             }
-            if (compactRequest && !configure) Action(stringResource(R.string.assistant_expand)) { compactRequest = false }
-            if (!compactRequest || configure) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (sheetMode) Action(stringResource(R.string.assistant_expand)) {
+                if (dialogue) endDialogue()
+                startActivity(Intent(this@AssistantActivity, AssistantActivity::class.java))
+                finish()
+            }
+            if (configure) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Action(stringResource(R.string.craka_ai), Modifier.weight(1f)) { openCore(false) }
                 Action(stringResource(R.string.craka_opencode), Modifier.weight(1f), enabled = prompt.isNotBlank()) { openCore(true) }
             }
-            if (!compactRequest || configure) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (configure) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Action(stringResource(R.string.assistant_council), Modifier.weight(1f), enabled = generation == null) { council = true }
                 Action(stringResource(R.string.assistant_memory), Modifier.weight(1f)) { memory = true }
             }
-            if (!compactRequest || configure) Action(stringResource(R.string.assistant_tool_resolve), enabled = generation == null && prompt.isNotBlank(), onClick = { resolveTool() })
+            if (configure) Action(stringResource(R.string.assistant_tool_resolve), enabled = generation == null && prompt.isNotBlank(), onClick = { resolveTool() })
             if (configure) {
                 CharacterSettings(characterVisible, {
                     characterVisible = !characterVisible
@@ -995,15 +1026,22 @@ class AssistantActivity : ComponentActivity() {
                         ) {}
                     }
                 }
-            } else if (!assigned && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            }
+            if (configure && !assigned && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
                 Action(stringResource(R.string.assistant_assign), Modifier.fillMaxWidth()) {
                     role.launch(roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
                 }
             }
         }
     }
+    }
     internal companion object { const val COMPACT = "craka.assistant.compact"; const val SESSION_SETTINGS = "craka.assistant.session.settings" }
 }
+
+class SenkoConversationActivity : AssistantActivity()
+
+internal fun senkoConversationIntent(context: android.content.Context) =
+    Intent(context, SenkoConversationActivity::class.java).putExtra(AssistantActivity.COMPACT, true)
 
 class AssistantTile : TileService() {
     override fun onClick() {
@@ -1011,7 +1049,7 @@ class AssistantTile : TileService() {
     }
 
     private fun open() {
-        val intent = Intent(this, AssistantActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val intent = senkoConversationIntent(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= 34) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 2, intent, PendingIntent.FLAG_IMMUTABLE))
         } else {

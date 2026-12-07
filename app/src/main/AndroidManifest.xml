@@ -108,6 +108,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".craka.SenkoConversationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Omalauncher.Dialog"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".craka.CrakaVoiceInteraction"
             android:directBootAware="true"

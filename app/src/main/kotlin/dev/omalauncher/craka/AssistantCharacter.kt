@@ -115,6 +115,22 @@ private fun senkoPreviewDrawable(context: Context, pose: CharacterPose): android
 }
 
 @Composable
+internal fun layeredCompanionInstalled(): Boolean {
+    val context = LocalContext.current
+    val revision by characterRevision.collectAsState()
+    val installed by produceState(false, context, revision) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { characterPack(context).open()?.use { zip ->
+                val manifest = zip.manifest()
+                if (manifest.getInt("schema_version") != 2) false
+                else { parseLayeredCharacter(manifest); true }
+            } ?: false }.getOrDefault(false)
+        }
+    }
+    return installed
+}
+
+@Composable
 internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
@@ -142,6 +158,7 @@ internal fun CharacterArt(
     compact: Boolean = false,
     installedOnly: Boolean = false,
     mouth: MouthShape? = null,
+    layeredOnly: Boolean = false,
 ) {
     if (!companionResumed()) return
     val context = LocalContext.current
@@ -161,9 +178,9 @@ internal fun CharacterArt(
         }
     }
     val art = source ?: return
-    if (installedOnly && !art.hasPack) return
+    if (installedOnly && !art.hasPack || layeredOnly && art.layered == null) return
     val quality = companionQuality(animate, compact)
-    if (art.layered != null && pose !in art.overrides) {
+    if (art.layered != null && (layeredOnly || pose !in art.overrides)) {
         key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
     } else {
         LegacyCharacterArt(pose, revision, quality != CharacterQuality.Static, modifier)
