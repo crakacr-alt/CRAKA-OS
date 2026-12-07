@@ -96,7 +96,7 @@ jobs:
           unzip -tq "$apk"
           "$tools/apksigner" verify --print-certs "$apk" > preview-evidence/certificate.txt
           "$tools/aapt" dump badging "$apk" > preview-evidence/badging.txt
-          grep -q "^package: name='io.craka.os.community.preview' versionCode='26' versionName='0.9.9-preview'" preview-evidence/badging.txt
+          grep -q "^package: name='io.craka.os.community.preview' versionCode='27' versionName='0.9.10-preview'" preview-evidence/badging.txt
           cp "$apk" preview-evidence/
           printf '%s\n' "$GITHUB_SHA" > preview-evidence/source-sha.txt
           (cd preview-evidence && sha256sum ./*.apk > SHA256SUMS)

@@ -10,7 +10,7 @@ private const val MaxPackAssets = 12_000
 private val framePath = Regex("frames/(?:[a-zA-Z0-9_-]{1,48}/){0,4}[a-zA-Z0-9_-]{1,80}\\.(png|webp)")
 
 internal enum class CharacterZone {
-    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Effects,
+    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Hands, Effects,
 }
 
 internal data class CharacterTrack(val frames: List<String>, val fps: Int, val loop: Boolean) {
