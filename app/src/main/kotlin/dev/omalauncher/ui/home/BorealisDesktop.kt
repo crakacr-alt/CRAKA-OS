@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.craka.AuraQuality
+import dev.omalauncher.craka.cliChrome
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
 import dev.omalauncher.ui.tile
@@ -66,12 +67,12 @@ private enum class DockItem(val label: Int) {
 }
 
 @Composable
-internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modifier = Modifier) {
+internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modifier = Modifier, cli: Boolean = false) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     val appearance = runtime.aura.appearance
-    val animate = appearance.effects.quality != AuraQuality.Off && !appearance.reducedMotion &&
+    val animate = !cli && appearance.effects.quality != AuraQuality.Off && !appearance.reducedMotion &&
         ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode &&
         power.currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
     val entrance = remember { Animatable(if (animate) 0f else 1f) }
@@ -86,7 +87,7 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
                     alpha = entrance.value.coerceIn(0f, 1f)
                     translationY = (1f - entrance.value) * 9.dp.toPx()
                 }
-                .tile().padding(horizontal = 4.dp),
+                .then(if (cli) Modifier.cliChrome() else Modifier.tile()).padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

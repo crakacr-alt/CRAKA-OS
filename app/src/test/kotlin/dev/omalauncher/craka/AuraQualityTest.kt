@@ -34,6 +34,13 @@ class AuraQualityTest {
         assertFalse(snowOnly.animates(AuraQuality.Off))
     }
 
+    @Test fun cliNeverUsesWallpaperGlass() {
+        assertFalse(auraWorkspaceEnabled(true, cli = true))
+        assertFalse(auraWorkspaceEnabled(false, cli = true))
+        assertTrue(auraWorkspaceEnabled(true, cli = false))
+        assertFalse(auraWorkspaceEnabled(false, cli = false))
+    }
+
     private fun quality(
         selected: AuraQuality = AuraQuality.Enhanced,
         powerSave: Boolean = false,
