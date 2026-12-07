@@ -29,6 +29,16 @@ class LayeredCharacterTest {
         assertEquals(listOf("play", "interact"), CharacterPose.Play.layeredStates)
     }
 
+    @Test fun previewEnumeratesEveryDeclaredStateWithoutInventingAliases() {
+        val data = manifest()
+        val states = data.getJSONObject("states")
+        states.put("wave", JSONObject().put("body", "still"))
+        states.put("appear", JSONObject().put("body", "still"))
+        val character = parseLayeredCharacter(data)
+        assertEquals(listOf("idle", "appear", "talk", "wave"), character.previewStateNames())
+        assertEquals(setOf(CharacterZone.Body), character.states.getValue("wave").keys)
+    }
+
     @Test fun independentHandsAreOptionalAndOrderedBeforeEffects() {
         val data = manifest()
         data.getJSONObject("states").getJSONObject("idle").put("hands", "talking")

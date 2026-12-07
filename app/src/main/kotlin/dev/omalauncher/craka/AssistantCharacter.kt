@@ -232,6 +232,16 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
     val present = remember(pose, revision) { characterFile(context, pose).isFile }
     val pack = remember(context) { characterPack(context) }
     val hasPack = remember(pack, revision) { pack.installed }
+    val layeredPreview by produceState<LayeredCharacter?>(null, pack, revision) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { pack.open()?.use { zip ->
+                val manifest = zip.manifest()
+                if (manifest.getInt("schema_version") == 2) parseLayeredCharacter(manifest) else null
+            } }.getOrNull()
+        }
+    }
+    var showPackPreview by remember(revision) { mutableStateOf(false) }
+    var selectedState by remember(revision) { mutableIntStateOf(0) }
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && !busy) {
             busy = true
@@ -303,6 +313,38 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
         if (present) Action(stringResource(R.string.assistant_character_remove), enabled = !busy) {
             error = !characterFile(context, pose).delete()
             changed()
+        }
+        val layered = layeredPreview
+        if (hasPack && layered != null) {
+            Action(stringResource(if (showPackPreview) R.string.character_preview_close else R.string.character_preview_open), enabled = !busy) {
+                showPackPreview = !showPackPreview
+                if (showPackPreview) preview(null)
+            }
+            if (showPackPreview) {
+                val names = layered.previewStateNames()
+                val index = selectedState.coerceIn(0, names.lastIndex)
+                val state = names[index]
+                CrakaText(stringResource(R.string.character_preview_index, index + 1, names.size, state))
+                if (companionResumed()) {
+                    val quality = companionQuality(true, false)
+                    key(revision, state, quality) {
+                        LayeredCharacterArt(layered, CharacterPose.Idle, null, quality,
+                            Modifier.fillMaxWidth().height(220.dp), exactState = state)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Action(stringResource(R.string.character_preview_previous)) {
+                            selectedState = (index - 1 + names.size) % names.size
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Action(stringResource(R.string.character_preview_next)) {
+                            selectedState = (index + 1) % names.size
+                        }
+                    }
+                }
+            }
         }
         Action(stringResource(R.string.assistant_character_live)) { preview(null) }
         if (error) CrakaText(stringResource(R.string.assistant_character_error), color = Pink)

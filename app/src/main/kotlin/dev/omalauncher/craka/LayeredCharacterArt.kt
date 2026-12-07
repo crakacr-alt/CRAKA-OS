@@ -126,7 +126,7 @@ internal fun layeredCharacterPoster(context: Context, pose: CharacterPose): Bitm
         }
     }
 
-private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?)
+private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?, val exactState: String?)
 private data class PaintedLayer(val asset: String, val image: ImageBitmap)
 private data class LayerBlend(val previous: PaintedLayer?, val began: Long, val duration: Int)
 private data class DrawLayer(val current: PaintedLayer?, val previous: PaintedLayer?, val alpha: Float)
@@ -139,9 +139,10 @@ internal fun LayeredCharacterArt(
     mouth: MouthShape?,
     quality: CharacterQuality,
     modifier: Modifier,
+    exactState: String? = null,
 ) {
     val context = LocalContext.current
-    val current = rememberUpdatedState(CharacterInputs(pose, mouth.takeUnless { quality == CharacterQuality.Static }))
+    val current = rememberUpdatedState(CharacterInputs(pose, mouth.takeUnless { quality == CharacterQuality.Static }, exactState))
     var sizePx by remember { mutableIntStateOf(0) }
     val decodeSize = minOf(quality.maxSide, sizePx)
     val cache = remember(context, decodeSize, quality) {
@@ -158,15 +159,16 @@ internal fun LayeredCharacterArt(
                     withContext(Dispatchers.IO) {
                         characterPack(context).open()?.use { zip ->
                             var input = events.receive()
-                            var previousPose: CharacterPose? = null
+                            var previousSelection: Pair<CharacterPose, String?>? = null
                             var tracks = emptyMap<CharacterZone, TrackClock>()
                             var shown = emptyMap<CharacterZone, PaintedLayer>()
                             val fades = mutableMapOf<CharacterZone, LayerBlend>()
                             while (true) {
                                 val now = SystemClock.uptimeMillis()
-                                if (input.pose != previousPose) {
-                                    val desired = character.tracks(input.pose.layeredStates)
-                                    previousPose = input.pose
+                                val selection = input.pose to input.exactState
+                                if (selection != previousSelection) {
+                                    val desired = input.exactState?.let { character.states[it] } ?: character.tracks(input.pose.layeredStates)
+                                    previousSelection = selection
                                     for (zone in CharacterZone.entries) {
                                         if (desired[zone] == tracks[zone]?.track) continue
                                         val ms = if (zone == CharacterZone.Mouth || quality == CharacterQuality.Static) 0
@@ -181,7 +183,7 @@ internal fun LayeredCharacterArt(
                                 val paths = tracks.mapValues { (_, clock) ->
                                     clock.track.frameAt(if (quality == CharacterQuality.Static) 0 else now - clock.began)
                                 }.toMutableMap()
-                                if (input.pose == CharacterPose.Speak && character.visemes.isNotEmpty()) {
+                                if (input.exactState == null && input.pose == CharacterPose.Speak && character.visemes.isNotEmpty()) {
                                     val shape = if (quality == CharacterQuality.Static) MouthShape.Rest else input.mouth
                                     if (shape != null) paths[CharacterZone.Mouth] =
                                         character.visemes[shape.id] ?: character.visemes["neutral"] ?: character.visemes.getValue("rest")
@@ -208,7 +210,7 @@ internal fun LayeredCharacterArt(
                                 val next = if (quality == CharacterQuality.Static) null else buildList {
                                     if (fades.isNotEmpty()) add(now + quality.minFrameMs)
                                     for ((zone, clock) in tracks) {
-                                        if (zone == CharacterZone.Mouth && input.pose == CharacterPose.Speak &&
+                                        if (input.exactState == null && zone == CharacterZone.Mouth && input.pose == CharacterPose.Speak &&
                                             input.mouth != null && character.visemes.isNotEmpty()) continue
                                         clock.track.nextFrameAt(now - clock.began)?.let { add(clock.began + it) }
                                     }

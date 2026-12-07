@@ -41,6 +41,8 @@ internal data class LayeredCharacter(
     val visemes: Map<String, String> = emptyMap(),
     val blendMs: Map<CharacterZone, Int> = emptyMap(),
 ) {
+    fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState }.sorted()
+
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
