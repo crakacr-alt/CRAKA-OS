@@ -27,4 +27,11 @@ class CliVisualMetricsTest {
         assertNull(parseCliProcessCpu("23 1024 10000.0 bash", 8)?.cpuAverage)
         assertNull(parseCliProcessCpu("23 1024 NaN bash", 8)?.cpuAverage)
     }
+    @Test fun liveSamplingRejectsPidReuseAndInvalidRates() {
+        assertEquals(25.0, processIntervalCpu(CliProcessTicks(1, 100), CliProcessTicks(1, 200), 1000, 100, 4) ?: -1.0, .001)
+        assertNull(processIntervalCpu(CliProcessTicks(1, 100), CliProcessTicks(2, 200), 1000, 100, 4))
+        assertNull(processIntervalCpu(CliProcessTicks(1, 100), CliProcessTicks(1, 20000), 1000, 100, 4))
+        assertEquals(1000L, cliBytesPerSecond(100, 2100, 2000))
+        assertNull(cliBytesPerSecond(100, 10, 2000))
+    }
 }
