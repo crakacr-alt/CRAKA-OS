@@ -1,0 +1,3 @@
+# Senko personality 0.6.5 Preview
+
+Fixes the prior Lint resource access error. Local follow-up history is kept in bounded per-surface RAM (three turns) even when persistence is off; closing the system sheet clears its transient context. Opt-in persistent history remains shared across surfaces; clearing it invalidates stale in-flight history updates. Explicit name, communication preference, and recent-chat clear commands work locally without model calls. Emotional reactions use explicit phrases, not inferred psychological state. Native recognition has a watchdog; turning off TTS clears stale voice state. No changes to develop. CI and physical voice playback are still required.

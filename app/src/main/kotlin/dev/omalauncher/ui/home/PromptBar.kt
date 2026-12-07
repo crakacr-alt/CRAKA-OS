@@ -78,6 +78,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.craka.CrakaActivity
+import dev.omalauncher.craka.cliChrome
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.agentInvocation
 import kotlinx.coroutines.flow.collectLatest
@@ -107,6 +108,7 @@ internal fun PromptBar(
     state: LauncherState,
     modifier: Modifier = Modifier,
     localWorkspace: Boolean = false,
+    cli: Boolean = false,
 ) {
     val context = LocalContext.current
     val speech = remember { Speech(context.applicationContext) }
@@ -269,7 +271,7 @@ internal fun PromptBar(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = PromptBarHeight)
-                    .tile(listening || focused)
+                    .then(if (cli) Modifier.cliChrome(listening || focused) else Modifier.tile(listening || focused))
                     .padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
