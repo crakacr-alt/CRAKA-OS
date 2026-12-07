@@ -121,11 +121,26 @@ internal fun CrakaHome(
                 Action(stringResource(R.string.craka_send), highlight = true, enabled = command.isNotBlank(), onClick = dispatchPrompt)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(stringResource(if (drawer) R.string.craka_home else R.string.craka_apps_short), Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
-            Action(stringResource(R.string.craka_terminal_short), Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
-            Action(stringResource(R.string.craka_files), Modifier.weight(1f)) { runtime.openFiles() }
-            Action(stringResource(R.string.craka_settings), Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+        val appLabel = stringResource(if (drawer) R.string.craka_home else R.string.craka_apps_short)
+        val terminalLabel = stringResource(R.string.craka_terminal_short)
+        val filesLabel = stringResource(R.string.craka_files)
+        val settingsLabel = stringResource(R.string.craka_settings)
+        Column(Modifier.fillMaxWidth()) {
+            if (roomForColumns) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Action(appLabel, Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
+                Action(terminalLabel, Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
+                Action(filesLabel, Modifier.weight(1f)) { runtime.openFiles() }
+                Action(settingsLabel, Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Action(appLabel, Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
+                    Action(terminalLabel, Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Action(filesLabel, Modifier.weight(1f)) { runtime.openFiles() }
+                    Action(settingsLabel, Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+                }
+            }
         }
     }
 }
@@ -201,7 +216,7 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.craka_ai), color = Violet, size = 16, bold = true)
             CrakaText(stringResource(R.string.craka_ai_local), color = Muted, size = 12, maxLines = 1)
         }
-        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(android.content.Intent(context, AssistantActivity::class.java)) }) {
+        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(senkoConversationIntent(context)) }) {
             CrakaText(stringResource(R.string.assistant_title), color = Pink, size = 16, bold = true)
             CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
         }

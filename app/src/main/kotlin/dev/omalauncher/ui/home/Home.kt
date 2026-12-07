@@ -11,6 +11,8 @@ import androidx.compose.ui.platform.LocalResources
 import dev.omalauncher.craka.SenkoDesktopWidget
 import dev.omalauncher.ui.tile
 import dev.omalauncher.craka.senkoWidgetEnabled
+import dev.omalauncher.craka.senkoDesktopStageDp
+import androidx.compose.ui.platform.LocalConfiguration
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.WorkspaceSkin
 import androidx.activity.compose.BackHandler
@@ -364,6 +366,7 @@ fun HomeScreen(
     var origin by remember { mutableStateOf(Offset.Zero) }
     val extraKeys = terminals.active != null && extraKeysWanted()
     val senkoEnabled = senkoWidgetEnabled()
+    val senkoRoom = (senkoDesktopStageDp(LocalConfiguration.current.screenHeightDp) + 8).dp
     val showSenko = senkoEnabled && visible && !faceShowing && !terminals.locked && !terminals.typing && state.editing == null && !extraKeys
     val side = if (borealis) null else homeSide()
     val focusManager = LocalFocusManager.current
@@ -423,7 +426,7 @@ fun HomeScreen(
             with(density) {
                 GridPad(
                     left = bars.getLeft(density, direction) + if (side == HomeSide.Left) sideRoom.roundToPx() else 0,
-                    top = bars.getTop(density) + (if (state.faceShowing && !borealis) 0 else DesktopHeaderSpace.roundToPx()) + (if (showSenko) 100.dp.roundToPx() else 0),
+                    top = bars.getTop(density) + (if (state.faceShowing && !borealis) 0 else DesktopHeaderSpace.roundToPx()) + (if (showSenko) senkoRoom.roundToPx() else 0),
                     right = bars.getRight(density, direction) + if (side == HomeSide.Right) sideRoom.roundToPx() else 0,
                     bottom = bars.getBottom(density) + if (side != null) 0 else barRoom.roundToPx(),
                 )

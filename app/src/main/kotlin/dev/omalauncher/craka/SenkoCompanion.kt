@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.Runtime
 import dev.omalauncher.voice.MouthShape
@@ -203,6 +204,8 @@ internal fun senkoWidgetEnabled(): Boolean {
     }
     return enabled
 }
+internal fun senkoDesktopStageDp(screenHeightDp: Int): Int = (screenHeightDp * 0.30f).toInt().coerceIn(120, 250)
+
 @Composable
 internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier, cli: Boolean = false) {
     val context = LocalContext.current
@@ -244,15 +247,17 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
             delay(30_000)
         }
     }
-    val shape = RoundedCornerShape(if (cli) 0.dp else 20.dp)
+    val installedArt = layeredCompanionInstalled()
+    val stageHeight = senkoDesktopStageDp(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp).dp
+    val shape = RoundedCornerShape(if (cli) 0.dp else 12.dp)
     val glass = LocalWorkspaceGlass.current
     val surface = when {
         cli -> Modifier.cliChrome()
         glass != null -> Modifier.clip(shape).workspaceLens(glass, Color(0xB0102533)).border(1.dp, Color(0x9951C8D1), shape)
         else -> Modifier.clip(shape).background(Color(0xFF102533)).border(1.dp, Color(0x9951C8D1), shape)
     }
-    Row(modifier.then(if (cli) Modifier.heightIn(min = 120.dp) else Modifier.height(92.dp)).clipToBounds().then(surface)
-        .clickable { context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)) }
+    Row(modifier.height(stageHeight).clipToBounds().then(surface)
+        .clickable { context.startActivity(senkoConversationIntent(context)) }
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
@@ -261,13 +266,19 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
             CrakaText(subtitle, size = 11, color = Muted, maxLines = if (cli) 2 else 1, mono = cli)
             val signal = if (pose == CharacterPose.Speak && mouth != null && mouth != MouthShape.Rest) maxOf(level, .45f) else level
             SenkoDesktopWave(signal, pose)
+            Action(stringResource(dev.omalauncher.R.string.assistant_start_dialogue)) { context.startActivity(senkoConversationIntent(context)) }
+            if (showArt && !installedArt) Action(stringResource(dev.omalauncher.R.string.character_pack_import)) {
+                context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.SESSION_SETTINGS, true))
+            }
         }
-        if (showArt) {
-            if (characterArtworkAvailable(visiblePose)) CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
-                Modifier.size(if (cli) 96.dp else 70.dp).graphicsLayer { translationY = movement }.pointerInput(Unit) {
-                    detectTapGestures(onTap = { gesturePose = CharacterPose.Play; gestureTick++ }, onDoubleTap = { gesturePose = CharacterPose.Jump; gestureTick++ }, onLongPress = { gesturePose = CharacterPose.Laugh; gestureTick++ })
-                }, compact = true, mouth = mouth)
-            else CrakaText("🦊", size = 38)
+        if (showArt && installedArt) {
+            Box(Modifier.weight(1.6f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
+                    Modifier.fillMaxSize().graphicsLayer { translationY = movement }.pointerInput(Unit) {
+                        detectTapGestures(onTap = { context.startActivity(senkoConversationIntent(context)) },
+                            onDoubleTap = { gesturePose = CharacterPose.Jump; gestureTick++ }, onLongPress = { gesturePose = CharacterPose.Laugh; gestureTick++ })
+                    }, mouth = mouth, layeredOnly = true)
+            }
         }
     }
 }

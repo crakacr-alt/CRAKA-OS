@@ -103,8 +103,8 @@ class AssistantOverlay : Service() {
             setPadding(size / 8, size / 8, size / 8, size / 8)
             visibility = if (keyguard.isKeyguardLocked) View.INVISIBLE else View.VISIBLE
             setOnClickListener {
-                if (!keyguard.isKeyguardLocked) startActivity(Intent(this@AssistantOverlay, AssistantActivity::class.java)
-                    .putExtra(AssistantActivity.COMPACT, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                if (!keyguard.isKeyguardLocked) startActivity(senkoConversationIntent(this@AssistantOverlay)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
         var x = 0f

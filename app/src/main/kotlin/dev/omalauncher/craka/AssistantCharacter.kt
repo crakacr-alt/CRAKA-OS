@@ -201,7 +201,7 @@ internal fun CompanionIndicator(runtime: Runtime, pose: CharacterPose) {
     val label = stringResource(R.string.assistant_title)
     CharacterArt(pose, !runtime.aura.appearance.reducedMotion,
         Modifier.size(36.dp).semantics { contentDescription = label }.clickable {
-            context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true))
+            context.startActivity(senkoConversationIntent(context))
         }, compact = true, installedOnly = true)
 }
 
