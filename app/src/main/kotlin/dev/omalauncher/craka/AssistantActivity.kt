@@ -959,6 +959,7 @@ class AssistantActivity : ComponentActivity() {
                     Action(if (russian) "Системные приложения по умолчанию" else "Default apps") {
                         runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
                     }
+                    Action(stringResource(R.string.craka_system_title)) { CrakaActivity.open(this@AssistantActivity, CrakaActivity.SYSTEM) }
                     Action(stringResource(R.string.craka_setup_install)) { CrakaActivity.open(this@AssistantActivity, CrakaActivity.SETUP) }
                     Action(stringResource(if (microphoneGranted) R.string.assistant_mic_granted else R.string.assistant_mic_grant), enabled = !microphoneGranted) {
                         microphone.launch(Manifest.permission.RECORD_AUDIO)

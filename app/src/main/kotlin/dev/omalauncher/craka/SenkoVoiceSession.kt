@@ -228,6 +228,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             setLayout(-1, -1)
         }
         if (::root.isInitialized) {
+            prefs.edit().putLong(SENKO_LAST_SESSION, System.currentTimeMillis()).apply()
             input.setText(""); sheet.requestFocus()
             lastGreeting = ""; refreshGreeting(); reply.text = if (prefs.getBoolean("senko_initiative", true)) senkoHint(app, ru) else tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
             updateSize(); state(CharacterPose.Idle, tr("РЕЖИМ ", "MODE ") + senkoMode(prefs).name)

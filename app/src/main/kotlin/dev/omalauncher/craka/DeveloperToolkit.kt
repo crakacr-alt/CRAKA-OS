@@ -17,7 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
 internal enum class DeveloperTool(val route: String) {
-    Servers(CrakaActivity.SERVERS), Monitor(CrakaActivity.MONITOR), Git(CrakaActivity.GIT),
+    Servers(CrakaActivity.SERVERS), Monitor(CrakaActivity.MONITOR), Git(CrakaActivity.GIT), Diagnostics(CrakaActivity.SYSTEM),
     Network(CrakaActivity.NETWORK), Infrastructure(CrakaActivity.INFRA), Ai(CrakaActivity.AI)
 }
 
@@ -26,6 +26,7 @@ internal fun developerToolRequest(input: String): DeveloperTool? {
     return when (normalizeAssistantText(input)) {
         "открой ssh", "открой серверы", "открой sftp", "open ssh", "open servers", "open sftp" -> DeveloperTool.Servers
         "открой мониторинг серверов", "покажи мониторинг сервера", "open server monitor" -> DeveloperTool.Monitor
+        "открой диагностику", "open diagnostics" -> DeveloperTool.Diagnostics
         "открой git", "открой проекты git", "open git" -> DeveloperTool.Git
         "открой сетевые инструменты", "open network tools" -> DeveloperTool.Network
         "открой инфраструктуру", "open infrastructure" -> DeveloperTool.Infrastructure

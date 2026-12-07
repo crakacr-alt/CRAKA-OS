@@ -73,6 +73,7 @@ internal enum class WorkspaceCommand(val token: String, val label: Int) {
     Apps("apps", R.string.craka_apps_short),
     Ssh("ssh", R.string.craka_servers),
     Monitor("monitor", R.string.craka_monitor_title),
+    Diagnostics("diagnostics", R.string.craka_system_title),
     OpenCode("opencode", R.string.craka_cli_opencode),
     Sftp("sftp", R.string.craka_sftp),
     Network("network", R.string.craka_network),
@@ -193,6 +194,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             WorkspaceCommand.Apps -> state.open()
             WorkspaceCommand.Ssh -> tool(CrakaActivity.SERVERS)
             WorkspaceCommand.Monitor -> tool(CrakaActivity.MONITOR)
+            WorkspaceCommand.Diagnostics -> tool(CrakaActivity.SYSTEM)
             WorkspaceCommand.OpenCode -> if (running) runtime.terminal("exec opencode", "OpenCode") else feedback = R.string.craka_cli_start_first
             WorkspaceCommand.Sftp -> tool(CrakaActivity.FILES)
             WorkspaceCommand.Network -> tool(CrakaActivity.NETWORK)
@@ -282,7 +284,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             CliCommandRow(WorkspaceCommand.Help) { showCommands = !showCommands }
             if (showCommands) {
                 CliHeading(R.string.craka_cli_system)
-                for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
+                for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Diagnostics, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
                     CliCommandRow(command) { execute(command) }
                 CliHeading(R.string.craka_desk_services)
                 for (command in listOf(WorkspaceCommand.Ssh, WorkspaceCommand.Sftp, WorkspaceCommand.Monitor, WorkspaceCommand.Network, WorkspaceCommand.Infra))
