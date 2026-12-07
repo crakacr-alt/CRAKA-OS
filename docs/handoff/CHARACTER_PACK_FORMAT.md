@@ -35,7 +35,7 @@ A layered ZIP contains a root `manifest.json` and static PNG or WebP frames unde
 ```
 
 - `canvas` accepts 1–2048 pixels per side. Export 1024×1024 for the concept's standard-sized artwork. Each raster frame uses the declared canvas dimensions.
-- The layer order from back to front is `tail`, `body`, `clothes`, `hair`, `ears`, `face`, `eyes`, `mouth`, `effects`. Every state declares a `body`. Zones use independent frame lists, rates and loop settings.
+- The layer order from back to front is `tail`, `body`, `clothes`, `hair`, `ears`, `face`, `eyes`, `mouth`, `hands`, `effects`. Every state declares a `body`. Zones use independent frame lists, rates and loop settings.
 - Omit optional states to use the declared fallback. Idle selects `default_state` when `idle` is absent. The runtime first tries the event-specific state, then its aliases, then the fallback. See [event routing](COMPANION_RUNTIME.md).
 - State and track IDs have up to 48 characters and use lowercase letters, digits and underscores, beginning with a letter. The pack ID also accepts hyphens. Track frame order follows the array. Static tracks can use 0 FPS, sequences use 1–60 FPS, and a one-shot holds its last frame until the state changes. Duplicate a reference in the frame array to extend a hold.
 - State limit 128, track limit 2048, frame count per track 400, unique frame files 12,000. The manifest and each frame are limited to 4 MiB. The ZIP is limited to 512 MiB on disk and 768 MiB total expanded. Frame paths allow up to four folders below `frames/` and use letters, digits, hyphens and underscores before the extension. ZIP tools must omit directory records.
@@ -62,3 +62,7 @@ python scripts/make-companion-test-pack.py portrait-test.zip --portrait /path/to
 ```
 
 The timing fixture has transparent colored markers across all eight state categories. The portrait variant copies the supplied PNG as the single body frame for a local decode and composition check. The repository fixture generator uses only the standard library.
+
+## Source atlas compiler (0.9.10+)
+
+See `artwork/senko/README.md`. `hands` is a new optional foreground zone; existing v2 packs still work. Sheets are authoring inputs only, and the compiler exports ordinary hashed, region-aligned static WebP frames for the existing runtime. Previous builds without the hands zone cannot import a pack that uses it.

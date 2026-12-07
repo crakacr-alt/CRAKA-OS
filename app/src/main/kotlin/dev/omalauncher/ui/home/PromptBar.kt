@@ -78,6 +78,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
 import dev.omalauncher.craka.CrakaActivity
+import dev.omalauncher.craka.cliChrome
+import dev.omalauncher.craka.CliAccent
 import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.agentInvocation
 import kotlinx.coroutines.flow.collectLatest
@@ -107,6 +109,7 @@ internal fun PromptBar(
     state: LauncherState,
     modifier: Modifier = Modifier,
     localWorkspace: Boolean = false,
+    cli: Boolean = false,
 ) {
     val context = LocalContext.current
     val speech = remember { Speech(context.applicationContext) }
@@ -269,13 +272,13 @@ internal fun PromptBar(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = PromptBarHeight)
-                    .tile(listening || focused)
+                    .then(if (cli) Modifier.cliChrome(listening || focused) else Modifier.tile(listening || focused))
                     .padding(start = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (localWorkspace) {
                     Box(Modifier.clickable { CrakaActivity.open(context, CrakaActivity.AI) }.padding(horizontal = 10.dp, vertical = 13.dp)) {
-                        BasicText(stringResource(R.string.craka_ai), style = Mono.copy(color = Palette.accent, fontSize = TextSize.Small))
+                        BasicText(if (cli) "[ai] >" else stringResource(R.string.craka_ai), style = Mono.copy(color = if (cli) CliAccent else Palette.accent, fontSize = TextSize.Small))
                     }
                 } else AgentName(runtime, agentsOpen, onToggle = { agentsOpen = !agentsOpen }, onManage = ::manageAgents)
                 val shown = if (listening) speech.text else text
@@ -288,7 +291,7 @@ internal fun PromptBar(
                     readOnly = listening,
                     maxLines = 5,
                     textStyle = Mono.copy(fontSize = TextSize.Item, color = if (listening) Palette.accent else Palette.foreground),
-                    cursorBrush = SolidColor(Palette.accent),
+                    cursorBrush = SolidColor(if (cli) CliAccent else Palette.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { submit() }),
                     modifier =

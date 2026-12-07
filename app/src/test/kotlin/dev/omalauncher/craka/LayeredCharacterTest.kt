@@ -29,6 +29,16 @@ class LayeredCharacterTest {
         assertEquals(listOf("play", "interact"), CharacterPose.Play.layeredStates)
     }
 
+    @Test fun independentHandsAreOptionalAndOrderedBeforeEffects() {
+        val data = manifest()
+        data.getJSONObject("states").getJSONObject("idle").put("hands", "talking")
+        val character = parseLayeredCharacter(data)
+        assertEquals(listOf(mouth, body), character.tracks(listOf("idle")).getValue(CharacterZone.Hands).frames)
+        assertTrue(CharacterZone.Hands.ordinal > CharacterZone.Body.ordinal)
+        assertTrue(CharacterZone.Hands.ordinal < CharacterZone.Effects.ordinal)
+        assertFalse(CharacterZone.Hands in parseLayeredCharacter(manifest()).tracks(listOf("idle")))
+    }
+
     @Test fun samplesTheTrackClockAndHoldsTheLastFrameOfOneShots() {
         val loop = CharacterTrack(listOf("one", "two", "three"), 40, true)
         val once = loop.copy(loop = false)

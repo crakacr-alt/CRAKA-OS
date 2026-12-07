@@ -1,5 +1,18 @@
 # Test report — 2026-12-05
 
+## System plan result reporting — 2026-12-07
+
+Изменённый план Assistant выводит локализованный результат для каждого шага со статусом `Completed`, `Failed`, `Cancelled` или `Skipped`. Исполнительная ошибка и отмена сначала попадают в отчёт, затем передаются вызывающему коду. Непрогнанные шаги явно отмечаются пропущенными. Переводы добавлены для английского и всех поддерживаемых локалей.
+
+| Edition | Check | Result |
+|---|---|---|
+| Community | `:app:testFossDebugUnitTest --tests '*AssistantSystemPlanTest*'` | 8 targeted tests passed (Windows, JDK 17) |
+| Community | `:app:assembleFossDebug :app:lintFossDebug :app:lintPlayDebug` | `BUILD SUCCESSFUL` (Windows, Android SDK configured, JDK 17; 6m59s) |
+| Community | Full app JVM test suite | 650 total: 601 passed, 15 failed, 34 skipped. Not a passing suite. Six failures could not launch POSIX `sh`; nine involved Windows symlink permissions or attributes. |
+| Community | OWL tests | 255 total: 254 passed, 1 failed. `LangTest.todayReadsOpenMeteo` expected English `partly cloudy` but received Russian `переменная облачность`. |
+
+The targeted feature tests and build/lint succeeded, but the full JVM and OWL suites did not. GitHub Actions for this source revision and physical Galaxy S24 Ultra acceptance have not been verified. Do not claim 1.0 Stable acceptance from these checks.
+
 Evidence is limited to named runs from this development session; no claim of complete spec acceptance.
 
 | Edition | Check | Result |

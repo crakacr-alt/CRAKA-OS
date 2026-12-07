@@ -1,0 +1,24 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="craka_system_title">System diagnostics</string>
+    <string name="craka_system_intro">Check permissions and installed components. Android manages role assignment; no permissions are granted automatically.</string>
+    <string name="craka_system_checking">Reading device status. Refresh if unavailable.</string>
+    <string name="craka_system_active">System voice service is active</string>
+    <string name="craka_system_role_unavailable">Assistant role unavailable. Check Android default apps.</string>
+    <string name="craka_system_not_selected">Senko-san is not selected as assistant</string>
+    <string name="craka_system_service_pending">Role selected; voice service is not active</string>
+    <string name="craka_system_last_session">Last native session: %1$s</string>
+    <string name="craka_system_default_apps">Android default apps</string>
+    <string name="craka_system_recognizer">Offline speech recognizer available</string>
+    <string name="craka_system_supertonic">Supertonic installed for selected language</string>
+    <string name="craka_system_voice_note">Installed components do not prove working audio. Test playback and microphone in voice settings. Android TTS is an optional fallback.</string>
+    <string name="craka_system_model">Selected local model installed</string>
+    <string name="craka_system_voice_settings">Voice settings and playback test</string>
+    <string name="craka_system_notification_settings">Notification permission and channel</string>
+    <string name="craka_system_test_notification">Send local test notification</string>
+    <string name="craka_system_test_channel">Senko diagnostic notifications</string>
+    <string name="craka_system_test_message">Local notification test. Tap to open Senko-san.</string>
+    <string name="craka_system_test_posted">Notification submitted to Android. Check the shade.</string>
+    <string name="craka_system_test_failed">Notification unavailable. Check Android settings.</string>
+    <string name="craka_system_overlay">Floating shortcut permission</string>
+    <string name="craka_system_refresh">Refresh diagnostics</string>
+</resources>
