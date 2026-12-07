@@ -32,6 +32,32 @@ internal fun parseCrakaMcpRemote(name: String, url: String): CrakaMcpRemote? = r
     CrakaMcpRemote("mcp_" + name.trim(), url.trim())
 }.getOrNull()
 
+internal data class CrakaMcpImport(val remotes: List<CrakaMcpRemote>, val skipped: Int)
+
+internal fun parseCrakaMcpImport(raw: String): CrakaMcpImport? = runCatching {
+    require(raw.length in 2..32_768)
+    val root = JSONObject(raw)
+    val servers = root.optJSONObject("mcpServers")
+        ?: root.optJSONObject("mcp")?.optJSONObject("servers")
+        ?: root.optJSONObject("mcp")
+        ?: error("No server configuration")
+    require(servers.length() <= 64)
+    val parsed = mutableListOf<CrakaMcpRemote>()
+    var skipped = 0
+    for (name in servers.keys()) {
+        val entry = servers.optJSONObject(name)
+        val validKeys = setOf("type", "url", "disabled", "enabled", "codemode")
+        val item = if (entry != null && entry.keys().asSequence().all { it in validKeys } &&
+            !entry.optBoolean("disabled", false) && entry.optBoolean("enabled", true) &&
+            entry.optString("type", "remote") in setOf("remote", "http", "streamable-http")) {
+            parseCrakaMcpRemote(name.removePrefix("mcp_"), entry.optString("url"))
+        } else null
+        if (item == null || parsed.size >= MAX_CRAKA_MCP || parsed.any { it.name == item.name }) skipped++
+        else parsed.add(item)
+    }
+    CrakaMcpImport(parsed, skipped)
+}.getOrNull()
+
 internal class CrakaMcpStore(context: Context) {
     private val prefs = context.getSharedPreferences("craka-mcp", Context.MODE_PRIVATE)
     fun read(): List<CrakaMcpRemote> = runCatching {
@@ -55,6 +81,9 @@ internal fun CrakaMcpDialog(canRun: Boolean, close: () -> Unit, run: (List<Craka
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
+    var config by remember { mutableStateOf("") }
+    var importResult by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var importFailed by remember { mutableStateOf(false) }
     val candidate = parseCrakaMcpRemote(name, url)
     Dialog(onDismissRequest = close) {
         SurfaceCard(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
@@ -82,6 +111,25 @@ internal fun CrakaMcpDialog(canRun: Boolean, close: () -> Unit, run: (List<Craka
                     name = ""
                     url = ""
                 }
+            }
+            Field(config, { config = it.take(32_768) }, stringResource(R.string.craka_mcp_import_hint),
+                Modifier.fillMaxWidth().heightIn(max = 112.dp), lines = 3)
+            Action(stringResource(R.string.craka_mcp_import), enabled = config.isNotBlank()) {
+                val parsed = parseCrakaMcpImport(config)
+                importFailed = parsed == null
+                importResult = null
+                if (parsed != null) {
+                    val added = parsed.remotes.filter { incoming -> items.none { it.name == incoming.name } }
+                        .take(MAX_CRAKA_MCP - items.size)
+                    items = items + added
+                    store.save(items)
+                    importResult = added.size to (parsed.skipped + parsed.remotes.size - added.size)
+                    config = ""
+                }
+            }
+            if (importFailed) CrakaText(stringResource(R.string.craka_mcp_import_failed), color = Pink, size = 12)
+            importResult?.let { (added, skipped) ->
+                CrakaText(stringResource(R.string.craka_mcp_import_result, added, skipped), color = Muted, size = 12)
             }
             Action(stringResource(R.string.craka_mcp_launch), enabled = canRun && selected.isNotEmpty(), highlight = true) {
                 run(items.filter { it.name in selected })
