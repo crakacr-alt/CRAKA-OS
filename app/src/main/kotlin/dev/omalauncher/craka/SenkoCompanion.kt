@@ -235,7 +235,19 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
         }
     }
     LaunchedEffect(gestureTick) { delay(1600); gesturePose = null }
-    val visiblePose = if (pose != CharacterPose.Idle) pose else gesturePose ?: idlePose
+    val walkPosition = remember { androidx.compose.animation.core.Animatable(0f) }
+    var walkState by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(resumed, pose, quality, gesturePose, showArt) {
+        if (!resumed || !showArt || pose != CharacterPose.Idle || quality == CharacterQuality.Static || gesturePose != null) return@LaunchedEffect
+        try {
+            delay(10_000)
+            if (idlePose != CharacterPose.Idle) return@LaunchedEffect
+            val right = walkPosition.value < .5f
+            walkState = if (right) "walk_right" else "walk_left"
+            walkPosition.animateTo(if (right) 1f else 0f, tween(1500, easing = androidx.compose.animation.core.LinearEasing))
+        } finally { walkState = null }
+    }
+    val visiblePose = if (pose != CharacterPose.Idle) pose else gesturePose ?: if (walkState != null) CharacterPose.Walk else idlePose
     LaunchedEffect(resumed) {
         if (!resumed) return@LaunchedEffect
         while (true) {
@@ -272,12 +284,13 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
             }
         }
         if (showArt && installedArt) {
-            Box(Modifier.weight(1.6f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1.6f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                val travel = maxWidth * .20f
                 CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
-                    Modifier.fillMaxSize().graphicsLayer { translationY = movement }.pointerInput(Unit) {
+                    Modifier.offset(x = travel * walkPosition.value).fillMaxWidth(.80f).fillMaxHeight().graphicsLayer { translationY = if (walkState == null) movement else 0f }.pointerInput(Unit) {
                         detectTapGestures(onTap = { context.startActivity(senkoConversationIntent(context)) },
                             onDoubleTap = { gesturePose = CharacterPose.Jump; gestureTick++ }, onLongPress = { gesturePose = CharacterPose.Laugh; gestureTick++ })
-                    }, mouth = mouth, layeredOnly = true)
+                    }, mouth = mouth, layeredOnly = true, exactState = if (visiblePose == CharacterPose.Walk) walkState else null, replay = gestureTick)
             }
         }
     }

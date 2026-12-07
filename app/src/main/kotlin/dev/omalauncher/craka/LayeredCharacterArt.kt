@@ -126,7 +126,7 @@ internal fun layeredCharacterPoster(context: Context, pose: CharacterPose): Bitm
         }
     }
 
-private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?, val exactState: String?)
+private data class CharacterInputs(val pose: CharacterPose, val mouth: MouthShape?, val exactState: String?, val replay: Int)
 private data class PaintedLayer(val asset: String, val image: ImageBitmap)
 private data class LayerBlend(val previous: PaintedLayer?, val began: Long, val duration: Int)
 private data class DrawLayer(val current: PaintedLayer?, val previous: PaintedLayer?, val alpha: Float)
@@ -140,9 +140,10 @@ internal fun LayeredCharacterArt(
     quality: CharacterQuality,
     modifier: Modifier,
     exactState: String? = null,
+    replay: Int = 0,
 ) {
     val context = LocalContext.current
-    val current = rememberUpdatedState(CharacterInputs(pose, mouth.takeUnless { quality == CharacterQuality.Static }, exactState))
+    val current = rememberUpdatedState(CharacterInputs(pose, mouth.takeUnless { quality == CharacterQuality.Static }, exactState, replay))
     var sizePx by remember { mutableIntStateOf(0) }
     val decodeSize = minOf(quality.maxSide, sizePx)
     val cache = remember(context, decodeSize, quality) {
@@ -159,15 +160,16 @@ internal fun LayeredCharacterArt(
                     withContext(Dispatchers.IO) {
                         characterPack(context).open()?.use { zip ->
                             var input = events.receive()
-                            var previousSelection: Pair<CharacterPose, String?>? = null
+                            var previousSelection: Triple<CharacterPose, String?, Int>? = null
                             var tracks = emptyMap<CharacterZone, TrackClock>()
                             var shown = emptyMap<CharacterZone, PaintedLayer>()
                             val fades = mutableMapOf<CharacterZone, LayerBlend>()
                             while (true) {
                                 val now = SystemClock.uptimeMillis()
-                                val selection = input.pose to input.exactState
+                                val selection = Triple(input.pose, input.exactState, input.replay)
                                 if (selection != previousSelection) {
                                     val desired = input.exactState?.let { character.states[it] } ?: character.tracks(input.pose.layeredStates)
+                                    val replayOneShot = previousSelection?.third != input.replay && previousSelection?.first == input.pose
                                     previousSelection = selection
                                     for (zone in CharacterZone.entries) {
                                         if (desired[zone] == tracks[zone]?.track) continue
@@ -177,7 +179,7 @@ internal fun LayeredCharacterArt(
                                         else fades.remove(zone)
                                     }
                                     tracks = desired.mapValues { (zone, track) ->
-                                        tracks[zone]?.takeIf { it.track == track } ?: TrackClock(track, now)
+                                        tracks[zone]?.takeIf { it.track == track && !(replayOneShot && !track.loop) } ?: TrackClock(track, now)
                                     }
                                 }
                                 val paths = tracks.mapValues { (_, clock) ->

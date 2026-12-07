@@ -159,6 +159,8 @@ internal fun CharacterArt(
     installedOnly: Boolean = false,
     mouth: MouthShape? = null,
     layeredOnly: Boolean = false,
+    exactState: String? = null,
+    replay: Int = 0,
 ) {
     if (!companionResumed()) return
     val context = LocalContext.current
@@ -181,7 +183,7 @@ internal fun CharacterArt(
     if (installedOnly && !art.hasPack || layeredOnly && art.layered == null) return
     val quality = companionQuality(animate, compact)
     if (art.layered != null && (layeredOnly || pose !in art.overrides)) {
-        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
+        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier, exactState = exactState, replay = replay) }
     } else {
         LegacyCharacterArt(pose, revision, quality != CharacterQuality.Static, modifier)
     }

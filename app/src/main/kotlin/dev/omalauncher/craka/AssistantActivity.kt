@@ -715,7 +715,7 @@ open class AssistantActivity : ComponentActivity() {
             val pose = (if (configure) posePreview else null) ?: if (sleeping) CharacterPose.Sleep else livePose
             if ((characterVisible || configure && posePreview != null) && installedArt) Box(Modifier.fillMaxWidth().height(if (configure) 220.dp else stageHeight), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(), mouth = liveMouth, layeredOnly = true)
+                    CharacterArt(pose, !appearance.reducedMotion, Modifier.matchParentSize(), mouth = liveMouth, layeredOnly = true, replay = reactionTick)
                     Box(
                         Modifier.matchParentSize().pointerInput(gestureThreshold) {
                             var travelled = 0f
@@ -780,19 +780,10 @@ open class AssistantActivity : ComponentActivity() {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val speechPending = voiceBusy || pendingSpeech != null
-                val microphoneAction = when {
-                    hasMicrophoneSession -> R.string.assistant_stop
-                    dialogue && speechPending -> R.string.assistant_voice_mute
-                    else -> R.string.assistant_dictate
-                }
-                Action(stringResource(microphoneAction), Modifier.weight(1f),
-                    enabled = microphoneAvailable && (!dialogue || hasMicrophoneSession || speechPending)) {
-                    if (hasMicrophoneSession && dialogue) endDialogue()
-                    else if (hasMicrophoneSession) stopListening()
-                    else if (dialogue) {
-                        if (speechPending) stopSpeech()
-                    }
+                val microphoneAction = if (dialogue || hasMicrophoneSession) R.string.assistant_stop else R.string.senko_talk
+                Action(stringResource(microphoneAction), Modifier.weight(1f), highlight = dialogue,
+                    enabled = dialogue || hasMicrophoneSession || microphoneAvailable && generation == null && !configure) {
+                    if (dialogue || hasMicrophoneSession) endDialogue()
                     else if (microphoneGranted) { recognitionError = false; voiceIssue = false; dialogue = true }
                     else dialoguePermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -803,18 +794,6 @@ open class AssistantActivity : ComponentActivity() {
                 } else {
                     Action(stringResource(R.string.craka_send), Modifier.weight(1f), highlight = true, enabled = prompt.isNotBlank()) { submit() }
                 }
-            }
-            Action(stringResource(if (dialogue) R.string.assistant_stop else R.string.assistant_start_dialogue),
-                enabled = dialogue || microphoneAvailable && generation == null && !configure, highlight = dialogue) {
-                if (dialogue) endDialogue()
-                else if (microphoneGranted) {
-                    stopListening()
-                    stopSpeech()
-                    conversation.clear()
-                    recognitionError = false
-                    voiceIssue = false
-                    dialogue = true
-                } else dialoguePermission.launch(Manifest.permission.RECORD_AUDIO)
             }
             if (sheetMode) Action(stringResource(R.string.assistant_expand)) {
                 if (dialogue) endDialogue()

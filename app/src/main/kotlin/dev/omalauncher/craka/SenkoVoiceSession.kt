@@ -314,18 +314,18 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh, CharacterPose.Sit, CharacterPose.Cry)) handler.postDelayed(resetPose, 1800)
         mic.text = if (conversationActive || next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
         if (next != CharacterPose.Listen) wave()
-        portraitMotion?.cancel(); portraitMotion = null
-        portrait.translationY = 0f
-        artJob?.cancel()
-        (portrait.drawable as? Animatable)?.stop()
         missingArt.visibility = View.GONE
-        if (!prefs.getBoolean("character_visible", true)) { portrait.visibility = View.GONE; return }
+        if (!prefs.getBoolean("character_visible", true)) {
+            artJob?.cancel(); artJob = null; portrait.setImageDrawable(null); portrait.visibility = View.GONE; return
+        }
         portrait.visibility = View.VISIBLE
+        if (artJob?.isActive == true) return
         artJob = scope.launch {
-            val layered = playNativeLayeredCharacter(app, next, { !runtime.aura.appearance.reducedMotion }, { SenkoPresence.mouth.value }, preferLayered = true) { drawable ->
-                if (visible && pose == next) portrait.setImageDrawable(drawable)
+            val layered = playNativeLayeredCharacter(app, next, { !runtime.aura.appearance.reducedMotion }, { SenkoPresence.mouth.value }, preferLayered = true,
+                currentPose = { pose }) { drawable ->
+                if (visible) portrait.setImageDrawable(drawable)
             }
-            if (layered || !visible || pose != next) return@launch
+            if (layered || !visible) return@launch
             portrait.setImageDrawable(null)
             portrait.visibility = View.GONE
             missingArt.visibility = View.VISIBLE
