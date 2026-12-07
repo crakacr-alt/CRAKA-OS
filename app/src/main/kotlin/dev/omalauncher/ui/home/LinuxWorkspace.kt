@@ -9,6 +9,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import java.io.File
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,7 +118,7 @@ internal fun workspaceCompletions(input: String): List<String> {
 internal fun workspaceHistory(previous: List<String>, command: WorkspaceCommand): List<String> =
     (previous.filterNot { it == command.token } + command.token).takeLast(30)
 
-private data class CliReading(val device: CoreDevice, val batteryTemperature: Float?, val diskTotal: Long, val diskFree: Long)
+private data class CliReading(val device: CoreDevice, val batteryTemperature: Float?, val diskTotal: Long, val diskFree: Long, val cpu: CliCpuSample?)
 
 internal fun cliUsage(used: Long, total: Long): Int? = if (total <= 0 || used !in 0..total) null else (used.toDouble() / total * 100).toInt().coerceIn(0, 100)
 
@@ -121,7 +126,8 @@ private fun cliReading(context: android.content.Context): CliReading {
     val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val raw = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
     val disk = StatFs(context.filesDir.path)
-    return CliReading(coreDevice(context), raw.takeIf { it in -400..1000 }?.div(10f), disk.totalBytes, disk.availableBytes)
+    val cpu = runCatching { File("/proc/stat").bufferedReader().use { parseCliCpu(it.readLine().orEmpty()) } }.getOrNull()
+    return CliReading(coreDevice(context), raw.takeIf { it in -400..1000 }?.div(10f), disk.totalBytes, disk.availableBytes, cpu)
 }
 
 @Composable
@@ -148,11 +154,18 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     var draft by remember { mutableStateOf("") }
     var showHistory by remember { mutableStateOf(false) }
     var showCommands by rememberSaveable { mutableStateOf(true) }
+    var page by rememberSaveable { mutableStateOf(CliPage.System.name) }
     var lastCommand by remember { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
+    var cpuUsage by remember { mutableStateOf<Int?>(null) }
     val reading by produceState<CliReading?>(null, resumed) {
+        var previous: CliCpuSample? = null
+        cpuUsage = null
         while (resumed) {
-            value = withContext(Dispatchers.IO) { runCatching { cliReading(context) }.getOrNull() }
+            val sample = withContext(Dispatchers.IO) { runCatching { cliReading(context) }.getOrNull() }
+            cpuUsage = cliCpuPercent(previous, sample?.cpu)
+            previous = sample?.cpu
+            value = sample
             delay(10_000)
         }
     }
@@ -191,8 +204,8 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
         if (command != WorkspaceCommand.Clear && command != WorkspaceCommand.History) history = workspaceHistory(history, command)
         historyIndex = -1
         when (command) {
-            WorkspaceCommand.Help -> { showCommands = true; feedback = R.string.craka_cli_help_text }
-            WorkspaceCommand.Status -> feedback = status
+            WorkspaceCommand.Help -> { showCommands = true; page = CliPage.Commands.name; feedback = R.string.craka_cli_help_text }
+            WorkspaceCommand.Status -> { page = CliPage.System.name; feedback = status }
             WorkspaceCommand.Terminal -> if (running) runtime.terminal(null, resources.getString(R.string.craka_terminal))
                 else feedback = R.string.craka_cli_start_first
             WorkspaceCommand.Start -> when {
@@ -202,7 +215,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             }
             WorkspaceCommand.Setup -> state.show(SettingsPage.Linux)
             WorkspaceCommand.Files -> runtime.openFiles()
-            WorkspaceCommand.Apps -> state.open()
+            WorkspaceCommand.Apps -> { page = CliPage.Apps.name }
             WorkspaceCommand.Ssh -> tool(CrakaActivity.SERVERS)
             WorkspaceCommand.Monitor -> tool(CrakaActivity.MONITOR)
             WorkspaceCommand.Diagnostics -> tool(CrakaActivity.SYSTEM)
@@ -214,8 +227,8 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             WorkspaceCommand.Git -> tool(CrakaActivity.GIT)
             WorkspaceCommand.Agent -> CrakaActivity.open(context, CrakaActivity.AI, reviewTask = true)
             WorkspaceCommand.Senko -> context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true))
-            WorkspaceCommand.Projects -> { showCommands = true; feedback = R.string.craka_desk_projects_hint }
-            WorkspaceCommand.Clear -> { lastCommand = null; showCommands = false; showHistory = false }
+            WorkspaceCommand.Projects -> { page = CliPage.Projects.name }
+            WorkspaceCommand.Clear -> { lastCommand = null; showCommands = false; showHistory = false; page = CliPage.System.name }
             WorkspaceCommand.History -> showHistory = true
         }
     }
@@ -243,7 +256,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 val data = sample.device
                 val ram = Formatter.formatShortFileSize(context, (data.total - data.available).coerceAtLeast(0))
                 val total = Formatter.formatShortFileSize(context, data.total)
-                CrakaText("CPU  ${data.cpus} cores", color = CliCyan, mono = true, size = 12)
+                CliMeter("CPU", cpuUsage, "${data.cpus} cores")
                 CliMeter("RAM", cliUsage(data.total - data.available, data.total), "$ram / $total")
                 CliMeter("DISK", cliUsage(sample.diskTotal - sample.diskFree, sample.diskTotal), Formatter.formatShortFileSize(context, sample.diskFree) + " free")
                 val battery = data.battery.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
@@ -297,8 +310,56 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                     CrakaText("  $token", color = CliGreen, mono = true, size = 12)
                 }
             }
-            CliCommandRow(WorkspaceCommand.Help) { showCommands = !showCommands }
-            if (showCommands) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                for (tab in CliPage.entries) {
+                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) {
+                        page = tab.name
+                        if (tab == CliPage.Commands) showCommands = true
+                    }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                        CrakaText(if (page == tab.name) "[${tab.token}]" else tab.token, color = if (page == tab.name) CliGreen else CliCyan, mono = true, size = 12, bold = page == tab.name)
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(CliLine))
+            when (page) {
+                CliPage.System.name -> {
+                    CliHeading(R.string.craka_cli_system)
+                    for (command in listOf(WorkspaceCommand.Terminal, WorkspaceCommand.Diagnostics, WorkspaceCommand.Start))
+                        CliCommandRow(command) { execute(command) }
+                    CliHeading(R.string.craka_cli_history)
+                    if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
+                    for (token in history.takeLast(4).asReversed()) {
+                        val command = parseWorkspaceCommand(token) ?: continue
+                        CliCommandRow(command) { execute(command) }
+                    }
+                }
+                CliPage.Processes.name -> CliProcessPanel(runtime, running)
+                CliPage.Apps.name -> {
+                    CliHeading(R.string.craka_apps_short)
+                    for ((index, hit) in recentApps(runtime, 10).withIndex()) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { hit.open(runtime) },
+                            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CrakaText("[${index + 1}]", color = CliGreen, mono = true, size = 13)
+                            CrakaText(hit.label, Modifier.weight(1f), color = CliInk, mono = true, size = 13, maxLines = 2)
+                        }
+                    }
+                    CliKey(stringResource(R.string.craka_all), Modifier.fillMaxWidth()) { state.open() }
+                }
+                CliPage.Projects.name -> {
+                    CliHeading(R.string.craka_desk_projects)
+                    if (projects.isEmpty()) CrakaText(stringResource(R.string.craka_desk_projects_hint), color = CliMuted, mono = true, size = 12)
+                    for (project in projects) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
+                            runtime.terminal("cd -- " + shellQuote("$PROJECT_PATH/$project") + " && exec bash -l", project)
+                        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CrakaText("cd", color = CliGreen, mono = true, bold = true)
+                            CrakaText(project, Modifier.weight(1f), color = CliInk, mono = true, maxLines = 2)
+                        }
+                    }
+                    CliCommandRow(WorkspaceCommand.Git) { execute(WorkspaceCommand.Git) }
+                }
+            }
+            if (page == CliPage.Commands.name && showCommands) {
                 CliHeading(R.string.craka_cli_system)
                 for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Diagnostics, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
                     CliCommandRow(command) { execute(command) }
@@ -329,7 +390,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
 private fun CliHeading(label: Int) {
     Spacer(Modifier.height(10.dp))
     Box(Modifier.fillMaxWidth().height(1.dp).background(CliLine))
-    CrakaText("# " + stringResource(label), color = CliMuted, mono = true, size = 12, bold = true)
+    CrakaText(":: " + stringResource(label), color = CliCyan, mono = true, size = 12, bold = true)
 }
 
 @Composable
@@ -360,5 +421,87 @@ private fun CliMeter(label: String, percent: Int?, details: String, lowIsBad: Bo
             color = color, mono = true, size = 12)
         CrakaText(percent?.let { "$it%" } ?: "—", Modifier.width(40.dp), color = color, mono = true, size = 12)
         CrakaText(details, Modifier.weight(1f), color = CliMuted, mono = true, size = 11, maxLines = 2)
+    }
+}
+
+private enum class CliPage(val token: String) {
+    System("system"), Processes("ps"), Apps("apps"), Projects("git"), Commands("help")
+}
+
+internal data class CliCpuSample(val total: Long, val idle: Long)
+
+internal fun parseCliCpu(line: String): CliCpuSample? {
+    val fields = line.trim().split(Regex("\\s+"))
+    if (fields.firstOrNull() != "cpu") return null
+    val times = fields.drop(1).take(8).map { it.toLongOrNull() ?: return null }
+    if (times.size < 4 || times.any { it < 0 }) return null
+    val total = times.fold(0L) { acc, time -> if (Long.MAX_VALUE - acc < time) return null else acc + time }
+    return CliCpuSample(total, times[3] + (times.getOrNull(4) ?: 0L))
+}
+
+internal fun cliCpuPercent(previous: CliCpuSample?, current: CliCpuSample?): Int? {
+    if (previous == null || current == null || current.total <= previous.total || current.idle < previous.idle) return null
+    val total = current.total - previous.total
+    val idle = current.idle - previous.idle
+    if (idle > total) return null
+    return ((total - idle).toDouble() / total * 100).toInt().coerceIn(0, 100)
+}
+
+internal data class CliProcess(val pid: Int, val rssKiB: Long, val name: String)
+
+internal fun parseCliProcess(line: String): CliProcess? {
+    val parts = line.trim().split(Regex("\\s+"), limit = 3)
+    if (parts.size != 3) return null
+    val pid = parts[0].toIntOrNull()?.takeIf { it > 0 } ?: return null
+    val rss = parts[1].toLongOrNull()?.takeIf { it in 0..Long.MAX_VALUE / 1024 } ?: return null
+    val name = parts[2].filterNot(Char::isISOControl).take(80)
+    if (name.isBlank()) return null
+    return CliProcess(pid, rss, name)
+}
+
+private suspend fun cliProcessSnapshot(runtime: Runtime): List<CliProcess> = withContext(Dispatchers.IO) {
+    val process = runtime.proot.process("timeout -k 1s 5s ps -eo pid=,rss=,comm= --sort=-rss").redirectErrorStream(true).start()
+    try {
+        val rows = process.inputStream.bufferedReader().useLines { lines ->
+            lines.take(300).mapNotNull(::parseCliProcess).take(8).toList()
+        }
+        if (!process.waitFor(7, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0) error("Process snapshot unavailable")
+        rows
+    } finally { if (process.isAlive) process.destroyForcibly() }
+}
+
+@Composable
+private fun CliProcessPanel(runtime: Runtime, running: Boolean) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var rows by remember { mutableStateOf<List<CliProcess>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    CrakaText(":: ps --sort=-rss", color = CliCyan, mono = true, bold = true, size = 13)
+    if (!running) CrakaText(stringResource(R.string.craka_cli_start_first), color = CliMuted, mono = true)
+    else {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CliKey(if (busy) "..." else "refresh", Modifier.weight(1f)) {
+                if (!busy) {
+                    busy = true; failed = false
+                    scope.launch {
+                        try { rows = cliProcessSnapshot(runtime) }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { rows = null; failed = true }
+                        finally { busy = false }
+                    }
+                }
+            }
+            CliKey("btop", Modifier.weight(1f)) { runtime.terminal("btop; exec bash -l", "btop") }
+        }
+        if (failed) CrakaText(stringResource(R.string.craka_cli_process_unavailable), color = CliMuted, mono = true, size = 12)
+        CrakaText("PID       RSS       COMMAND", color = CliMuted, mono = true, size = 12)
+        for (row in rows.orEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                CrakaText(row.pid.toString(), Modifier.width(48.dp), color = CliCyan, mono = true, size = 12)
+                CrakaText(Formatter.formatShortFileSize(context, row.rssKiB * 1024), Modifier.width(66.dp), color = CliMuted, mono = true, size = 12)
+                CrakaText(row.name, Modifier.weight(1f), color = CliInk, mono = true, size = 12, maxLines = 2)
+            }
+        }
     }
 }
