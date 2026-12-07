@@ -114,6 +114,7 @@ private fun senkoPreviewDrawable(context: Context, pose: CharacterPose): android
 @Composable
 internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val revision by characterRevision.collectAsState()
     val available by produceState(emptySet<CharacterPose>(), context, revision) {
         value = withContext(Dispatchers.IO) {
@@ -121,7 +122,7 @@ internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
             else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
         }
     }
-    return pose in available || CharacterPose.Idle in available || context.getDrawable(R.drawable.senko_preview_portrait) != null
+    return pose in available || CharacterPose.Idle in available || resources.getDrawable(R.drawable.senko_preview_portrait, null) != null
 }
 
 private data class CharacterSource(

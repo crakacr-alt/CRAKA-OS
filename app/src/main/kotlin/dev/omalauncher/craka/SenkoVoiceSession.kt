@@ -55,6 +55,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private val language get() = if (ru) "ru-RU" else "en-US"
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val conversation = SenkoConversation()
     private var generation: Job? = null
     private var artJob: Job? = null
     private var recognizer: SpeechRecognizer? = null
@@ -66,7 +67,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private var recognitionJob: Job? = null
     private var portraitMotion: android.animation.ObjectAnimator? = null
     private val resetPose = Runnable {
-        if (visible && pose in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh)) state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+        if (visible && pose in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh, CharacterPose.Sit, CharacterPose.Cry)) state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
     }
     private var visible = false
     private var expanded = false
@@ -208,7 +209,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         details.addView(label(tr("Погода · источник не подключён", "Weather · provider not connected"), 14f, muted).apply { setPadding(0, dp(12), 0, dp(8)) })
         addActions(details, listOf(tr("Проверить голос", "Test voice") to { if (generation == null) { stopRecognition(); responseEmotion = CharacterPose.Idle; speak(app.getString(if (ru) dev.omalauncher.R.string.assistant_preview_ru else dev.omalauncher.R.string.assistant_preview_en)) } }, tr("Настроить голос", "Voice settings") to { openSettings() }))
         addActions(details, listOf(tr("Полный ассистент", "Full assistant") to { openSettings(false) },
-            tr("Озвучка", "Voice") to { spoken = !spoken; prefs.edit().putBoolean("spoken", spoken).apply(); if (!spoken) stopVoice(); reply.text = tr("Озвучка: ", "Voice: ") + spoken }))
+            tr("Озвучка", "Voice") to { spoken = !spoken; prefs.edit().putBoolean("spoken", spoken).apply(); if (!spoken) { stopVoice(); if (pose == CharacterPose.Speak || pose == CharacterPose.Think && generation == null) state(CharacterPose.Idle, tr("ГОТОВА", "READY")) }; reply.text = tr("Озвучка: ", "Voice: ") + spoken }))
         content.addView(details)
         return root
     }
@@ -387,6 +388,10 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
             state(CharacterPose.Think, tr("ПОДКЛЮЧАЮ МИКРОФОН", "STARTING MICROPHONE"))
+            recognitionJob = scope.launch {
+                delay(25_000)
+                if (visible && recognizer === engine) { stopRecognition(); failure(tr("Время распознавания истекло", "Recognition timed out")) }
+            }
         } catch (_: Exception) { stopRecognition(); failure(tr("Микрофон недоступен", "Microphone unavailable")) }
     }
     private fun failure(text: String) { if (visible) { reply.text = text; state(CharacterPose.Error, tr("ОШИБКА", "ERROR")) } }
@@ -404,7 +409,11 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 val command = fastAssistantCommand(text)
                 val result: String
                 if (looksLikeSecret(text)) { failure(tr("Не отправляю секреты в модель", "Secrets are not sent to the model")); return@launch }
-                if (command != null) {
+                val profileCommand = senkoProfileCommand(text)
+                if (profileCommand != null) {
+                    result = senkoApplyProfile(prefs, conversation, profileCommand, ru)
+                    refreshGreeting()
+                } else if (command != null) {
                     if (command == AssistantCommand.Page.Terminal && !runtime.linuxRunning) { failure(tr("Сначала запусти Linux", "Start Linux first")); return@launch }
                     val context = object : ContextWrapper(app) {
                         override fun startActivity(intent: Intent) {
@@ -419,7 +428,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                     val settings = readModelSettings(app)
                     if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
                     result = withTimeout(if (senkoCouncilRequest(text) != null) 210_000L else 90_000L) {
-                        senkoComplete(runtime, app, settings, text, assistantPersona("Senko-san", ru), maxTokens = 512).display(ru)
+                        senkoComplete(runtime, app, settings, text, assistantPersona("Senko-san", ru), maxTokens = 512, conversation = conversation).display(ru)
                     }
                 }
                 if (!visible) return@launch
@@ -510,7 +519,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     override fun onBackPressed() { hide() }
     override fun onHide() {
-        visible = false; portraitMotion?.cancel(); portraitMotion = null; SenkoPresence.clear(this); handler.removeCallbacks(resetPose); handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
+        visible = false; conversation.clear(); portraitMotion?.cancel(); portraitMotion = null; SenkoPresence.clear(this); handler.removeCallbacks(resetPose); handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
         tts?.shutdown(); tts = null
         if (::portrait.isInitialized) { (portrait.drawable as? Animatable)?.stop(); portrait.setImageDrawable(null) }
         super.onHide()
