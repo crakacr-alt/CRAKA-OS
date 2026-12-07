@@ -101,7 +101,7 @@ Use the [project status](PROJECT_STATUS.md), [test report](TEST_REPORT.md), [rel
 | AI-15 · Home integration | Senko-san routing, Home shortcuts and app suggestions for RU/EN keyboard mismatches | Verify voice continuation, invocation, ambiguity and overlay behavior. |
 | AI-16 · Performance and battery | Memory, battery and heat inference guards | Measure latency, sustained load, battery and thermal recovery. |
 | AI-17 · AI Monitor | Local queue, saved project plan and inference samples | Verify diagnostics, latency data and privacy. |
-| AI-18 · Security and permissions | Local-data and endpoint safeguards | Verify approval, revocation, redaction and local-only enforcement. |
+| AI-18 · Security and permissions | Local-data and endpoint safeguards; typed system plan with confirmation and per-step outcomes | Verify approval, revocation, redaction and local-only enforcement. |
 | AI-19 · Personal project integration | Personal configuration isolated | Verify with authorized test accounts and endpoints in Personal. |
 | AI-20 · Open architecture | Published code, docs and separate editions | Verify reproducibility from clean public dependencies. |
 | AI-21 · Testing | CI and physical acceptance scenarios | Run current ARM64 setup, model, voice and end-to-end agent tests. |
