@@ -356,6 +356,9 @@ class AssistantActivity : ComponentActivity() {
         var rememberChat by remember { mutableStateOf(preferences.getBoolean("senko_remember_chat", false)) }
         var useNotes by remember { mutableStateOf(getSharedPreferences("craka-core", MODE_PRIVATE).getBoolean("use_notes", false)) }
         var cloudOptIn by remember { mutableStateOf(preferences.getBoolean("senko_cloud_opt_in", false)) }
+        var automaticCloud by remember { mutableStateOf(preferences.getBoolean("senko_cloud_automatic", false)) }
+        var agentMode by remember { mutableStateOf(senkoMode(preferences)) }
+        var dailyLimit by remember { mutableIntStateOf(senkoCloudLimit(preferences)) }
         var widgetEnabled by remember { mutableStateOf(preferences.getBoolean("senko_widget", true)) }
         var initiative by remember { mutableStateOf(preferences.getBoolean("senko_initiative", true)) }
         var learnHabits by remember { mutableStateOf(preferences.getBoolean("senko_learning", false)) }
@@ -495,8 +498,9 @@ class AssistantActivity : ComponentActivity() {
                 if (spoken || dialogue) speak(answer, language)
                 return
             }
-            val command = fastAssistantCommand(text)
-            if (command == null || command is AssistantCommand.OpenApp) {
+            val explicitRoute = senkoExplicitRoute(text)
+            val command = if (explicitRoute == null) fastAssistantCommand(text) else null
+            if (explicitRoute == null && (command == null || command is AssistantCommand.OpenApp)) {
                 val knownPlan = fastSystemPlan(text)
                 val compound = normalizeAssistantText(text).contains(Regex(" +(?:и|and) +"))
                 if (knownPlan != null || ((command == null || compound) && systemPlanRequest(text) &&
@@ -537,7 +541,7 @@ class AssistantActivity : ComponentActivity() {
                 generation?.start()
                 return
             }
-            if (command == null && assistantWorkspaceRequest(text)) {
+            if (explicitRoute == null && command == null && assistantWorkspaceRequest(text)) {
                 runtime.start()
                 workspace = true
                 return
@@ -551,8 +555,7 @@ class AssistantActivity : ComponentActivity() {
                         val persona = assistantPersona(if (profile == AssistantVoiceProfile.Senko) assistantName else "", replyInRussian) +
                             " " + profile.manner
                         answer = if (settings.onPhone) senkoComplete(runtime, this@AssistantActivity, settings, text, persona, conversation = conversation).display(replyInRussian)
-                        else if (senkoCouncilRequest(text) != null) (if (replyInRussian) "Выбери модель на телефоне для совета." else "Select an on-device model for council.")
-                        else CoreInference.complete(runtime, this@AssistantActivity, settings, listOf(Message("system", persona), Message("user", text)))
+                        else if (replyInRussian) "Выбери модель на телефоне для Senko-san. Сетевые модели остаются в консоли CRAKA AI." else "Select an on-device model for Senko-san. Network models remain in the CRAKA AI console."
                         val emotion = senkoEmotion(text)
                         if (emotion != CharacterPose.Idle) react(emotion)
                         if (spoken || dialogue) speak(answer, language)
@@ -813,10 +816,33 @@ class AssistantActivity : ComponentActivity() {
                         getSharedPreferences("craka-core", MODE_PRIVATE).edit().putBoolean("use_notes", useNotes).apply()
                     }
                     Action(if (russian) "Память: заметки" else "Memory: notes") { memory = true }
-                    CrakaText(if (russian) "Совет ИИ: отправляет только явно запрошенную задачу и локальный ответ в OpenAI API. Возможны расходы. Личные заметки и история не передаются." else "Council: sends only the explicitly requested task and local draft to OpenAI API. Charges may apply. Notes and history are excluded.", size = 12, color = Muted)
+                    CrakaText(if (russian) "Режим AI Core" else "AI Core mode", size = 16, bold = true)
+                    for (mode in SenkoMode.entries) {
+                        Action(mode.name, highlight = agentMode == mode) {
+                            agentMode = mode
+                            preferences.edit().putString("senko_mode", mode.name).apply()
+                            if (mode == SenkoMode.Learning) {
+                                learnHabits = true
+                                preferences.edit().putBoolean("senko_learning", true).apply()
+                            }
+                        }
+                    }
+                    CrakaText(if (russian) "Local — только телефон; Hybrid — локальный ответ и облачная проверка; Council — ещё одна локальная проверка; Auto — выбор по сложности запроса; Learning — локально с изучением категорий команд." else "Local — device only; Hybrid — local draft and cloud review; Council — another local check; Auto — complexity-based routing; Learning — local with command category learning.", size = 12, color = Muted)
+                    CrakaText(if (russian) "Облачная отправка передаёт текущий запрос и черновик в OpenAI API. Возможны расходы. История и заметки не добавляются. Команды «гибрид: ...» и «совет ии: ...» запрашивают облако явно." else "Cloud sends the current request and draft to OpenAI API. Charges may apply. Notes and history are not attached. Use 'hybrid: ...' or 'council: ...' for explicit requests.", size = 12, color = Muted)
                     Action(if (russian) "Облачный совет: $cloudOptIn" else "Cloud council: $cloudOptIn", highlight = cloudOptIn) {
                         cloudOptIn = !cloudOptIn
                         preferences.edit().putBoolean("senko_cloud_opt_in", cloudOptIn).apply()
+                        if (!cloudOptIn) { automaticCloud = false; preferences.edit().putBoolean("senko_cloud_automatic", false).apply() }
+                    }
+                    Action(if (russian) "Автоматическая облачная отправка: $automaticCloud" else "Automatic cloud upload: $automaticCloud", enabled = cloudOptIn, highlight = automaticCloud) {
+                        automaticCloud = !automaticCloud
+                        preferences.edit().putBoolean("senko_cloud_automatic", automaticCloud).apply()
+                    }
+                    val quota = SenkoCloudQuota.status(preferences)
+                    CrakaText(if (russian) "Облачных попыток сегодня (UTC): ${quota.used} / $dailyLimit · до 900 выходных токенов на запрос" else "Cloud attempts today (UTC): ${quota.used} / $dailyLimit · up to 900 output tokens per request", size = 12, color = Muted)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Action("−", Modifier.weight(1f), enabled = dailyLimit > 0) { dailyLimit--; preferences.edit().putInt("senko_cloud_daily_limit", dailyLimit).apply() }
+                        Action("+", Modifier.weight(1f), enabled = dailyLimit < 20) { dailyLimit++; preferences.edit().putInt("senko_cloud_daily_limit", dailyLimit).apply() }
                     }
                     Action(if (russian) "Настройка модели и OpenAI" else "Model and OpenAI setup") { CrakaActivity.open(this@AssistantActivity, CrakaActivity.AI) }
                     Action(if (russian) "Виджет Senko-san: $widgetEnabled" else "Senko-san widget: $widgetEnabled", highlight = widgetEnabled) {
@@ -830,7 +856,10 @@ class AssistantActivity : ComponentActivity() {
                     Action(if (russian) "Учиться привычкам: $learnHabits" else "Learn habits: $learnHabits", highlight = learnHabits) {
                         learnHabits = !learnHabits
                         preferences.edit().putBoolean("senko_learning", learnHabits).apply()
-                        if (!learnHabits) SenkoHabits.clear(preferences)
+                        if (!learnHabits) {
+                            SenkoHabits.clear(preferences)
+                            if (agentMode == SenkoMode.Learning) { agentMode = SenkoMode.Local; preferences.edit().putString("senko_mode", agentMode.name).apply() }
+                        }
                     }
                     CrakaText(if (russian) "Только счётчики категорий успешно выполненных команд, без текста, названий приложений и передачи в облако." else "Only category counts of successful commands; no text, app names or cloud transfer.", size = 12, color = Muted)
                     Action(if (russian) "Сбросить изученные привычки" else "Reset learned habits") { SenkoHabits.clear(preferences) }

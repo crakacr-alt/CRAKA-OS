@@ -40,8 +40,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "io.craka.os.community.preview"
         minSdk = 29
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.6.5-preview"
+        versionCode = 15
+        versionName = "0.6.6-preview"
         ndk { abiFilters += "arm64-v8a" }
     }
 

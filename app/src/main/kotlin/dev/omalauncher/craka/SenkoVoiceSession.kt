@@ -226,7 +226,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (::root.isInitialized) {
             input.setText(""); sheet.requestFocus()
             lastGreeting = ""; refreshGreeting(); reply.text = if (prefs.getBoolean("senko_initiative", true)) senkoHint(app, ru) else tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
-            updateSize(); state(CharacterPose.Idle, tr("КОМАНДЫ ЛОКАЛЬНО", "LOCAL COMMANDS"))
+            updateSize(); state(CharacterPose.Idle, tr("РЕЖИМ ", "MODE ") + senkoMode(prefs).name)
         }
         handler.removeCallbacks(tick); handler.post(tick)
     }
@@ -406,7 +406,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         state(CharacterPose.Think, tr("ДУМАЮ", "THINKING"))
         generation = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val command = fastAssistantCommand(text)
+                val command = if (senkoExplicitRoute(text) == null) fastAssistantCommand(text) else null
                 val result: String
                 if (looksLikeSecret(text)) { failure(tr("Не отправляю секреты в модель", "Secrets are not sent to the model")); return@launch }
                 val profileCommand = senkoProfileCommand(text)
@@ -427,7 +427,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 } else {
                     val settings = readModelSettings(app)
                     if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
-                    result = withTimeout(if (senkoCouncilRequest(text) != null) 210_000L else 90_000L) {
+                    result = withTimeout(if (senkoRoute(senkoMode(prefs), text).wantsCloud) 270_000L else 90_000L) {
                         senkoComplete(runtime, app, settings, text, assistantPersona("Senko-san", ru), maxTokens = 512, conversation = conversation).display(ru)
                     }
                 }
