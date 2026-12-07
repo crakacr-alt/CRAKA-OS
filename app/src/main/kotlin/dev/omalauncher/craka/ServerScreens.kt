@@ -452,7 +452,7 @@ internal fun SftpScreen(store: ProfileStore, profiles: () -> Unit) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(rows, key = { it.name }) { row ->
                     Row(
-                        Modifier.fillMaxWidth().background(Panel, Rounded).clickable(enabled = !busy) {
+                        Modifier.fillMaxWidth().then(if (LocalCrakaCli.current) Modifier.cliChrome(control = true) else Modifier.background(Panel, Rounded)).clickable(enabled = !busy) {
                             if (row.isDirectory) {
                                 request { client -> refresh(withContext(Dispatchers.IO) { open(remoteChild(directory, row.name), client) }) }
                             } else menu = row

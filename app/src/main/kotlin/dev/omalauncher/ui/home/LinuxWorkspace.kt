@@ -1,6 +1,11 @@
 package dev.omalauncher.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -245,74 +250,63 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Column(Modifier.fillMaxWidth().cliChrome().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CrakaText("craka:~> status", color = CliCyan, mono = true, size = 13)
-            CrakaText("CRAKA OS [Linux] " + BuildConfig.VERSION_NAME, color = CliGreen, mono = true, bold = true, size = 17)
-            CrakaText("host  " + Build.MODEL, color = CliInk, mono = true, size = 12)
-            CrakaText("uptime  " + (SystemClock.elapsedRealtime() / 3600000) + "h", color = CliInk, mono = true, size = 12)
-            CrakaText(stringResource(status), color = if (running) CliGreen else CliMuted, mono = true, size = 13)
-            reading?.let { sample ->
-                val data = sample.device
-                val ram = Formatter.formatShortFileSize(context, (data.total - data.available).coerceAtLeast(0))
-                val total = Formatter.formatShortFileSize(context, data.total)
-                CliMeter("CPU", cpuUsage, "${data.cpus} cores")
-                CliMeter("RAM", cliUsage(data.total - data.available, data.total), "$ram / $total")
-                CliMeter("DISK", cliUsage(sample.diskTotal - sample.diskFree, sample.diskTotal), Formatter.formatShortFileSize(context, sample.diskFree) + " free")
-                val battery = data.battery.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
-                val temp = sample.batteryTemperature?.let { "${it}°C" } ?: "—"
-                CliMeter("BAT", data.battery.takeIf { it in 0..100 }, "$battery · $temp", lowIsBad = true)
-            }
-            CrakaText("AI ${loaded ?: "—"} · ${senkoMode(senkoPrefs(context)).name}", color = CliGreen, mono = true, size = 12)
-            }
-            if (senkoWidgetEnabled()) {
-                Spacer(Modifier.height(6.dp))
-                SenkoDesktopWidget(runtime, Modifier.fillMaxWidth(), cli = true)
-            }
-            Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 11)
-            CliHeading(R.string.craka_cli_prompt)
-            lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
-            feedback?.let { CrakaText(stringResource(it), color = CliMuted, mono = true, size = 12) }
-            if (showHistory) {
-                if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
-                for ((index, token) in history.withIndex()) CrakaText("${index + 1}  $token", color = CliInk, mono = true, size = 12)
-            }
-            Row(Modifier.fillMaxWidth().cliChrome(control = true).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CrakaText("craka:~>", color = CliGreen, bold = true, mono = true, size = 13)
-                BasicTextField(input, { if (it.text.length <= 80 && it.text.none(Char::isISOControl)) { input = it; historyIndex = -1 } },
-                    Modifier.weight(1f).heightIn(min = 48.dp).onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) false
-                        else when (event.key) {
-                            Key.Tab -> { complete(); true }
-                            Key.DirectionUp -> { recall(true); true }
-                            Key.DirectionDown -> { recall(false); true }
-                            else -> false
-                        }
-                    },
-                    singleLine = true, textStyle = TextStyle(color = CliInk, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
-                    cursorBrush = SolidColor(CliGreen), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { submit() }),
-                    decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) {
-                        if (input.text.isBlank()) CrakaText("help", color = CliMuted, mono = true, size = 13)
-                        field()
-                    } })
-                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { submit() }.padding(9.dp), contentAlignment = Alignment.Center) {
-                    CrakaText("[↵]", color = CliGreen, mono = true, bold = true, size = 12)
+            if (page == CliPage.System.name) {
+                if (senkoWidgetEnabled()) {
+                    SenkoDesktopWidget(runtime, Modifier.fillMaxWidth(), cli = true)
+                }
+
+                Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (page == CliPage.Commands.name) CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 11)
+                lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
+                feedback?.let { CrakaText(stringResource(it), color = CliMuted, mono = true, size = 12) }
+                if (showHistory) {
+                    if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
+                    for ((index, token) in history.withIndex()) CrakaText("${index + 1}  $token", color = CliInk, mono = true, size = 12)
+                }
+                Row(Modifier.fillMaxWidth().cliChrome(control = true).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CrakaText("craka:~>", color = CliGreen, bold = true, mono = true, size = 13)
+                    BasicTextField(input, { if (it.text.length <= 80 && it.text.none(Char::isISOControl)) { input = it; historyIndex = -1 } },
+                        Modifier.weight(1f).heightIn(min = 48.dp).onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) false
+                            else when (event.key) {
+                                Key.Tab -> { complete(); true }
+                                Key.DirectionUp -> { recall(true); true }
+                                Key.DirectionDown -> { recall(false); true }
+                                else -> false
+                            }
+                        },
+                        singleLine = true, textStyle = TextStyle(color = CliInk, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
+                        cursorBrush = SolidColor(CliGreen), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { submit() }),
+                        decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) {
+                            if (input.text.isBlank()) CrakaText("help", color = CliMuted, mono = true, size = 13)
+                            field()
+                        } })
+                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { submit() }.padding(9.dp), contentAlignment = Alignment.Center) {
+                        CrakaText("[↵]", color = CliGreen, mono = true, bold = true, size = 12)
+                    }
+                }
+                if (page == CliPage.Commands.name || input.text.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CliKey("TAB", Modifier.weight(1f)) { complete() }
+                    CliKey("↑", Modifier.weight(1f)) { recall(true) }
+                    CliKey("↓", Modifier.weight(1f)) { recall(false) }
+                }
+                val suggestions = workspaceCompletions(input.text).take(6)
+                if (suggestions.isNotEmpty()) for (token in suggestions) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { setInput(token) }, contentAlignment = Alignment.CenterStart) {
+                        CrakaText("  $token", color = CliGreen, mono = true, size = 12)
+                    }
+                }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    CliKey("ai", Modifier.weight(1f)) { execute(WorkspaceCommand.Ai) }
+                    CliKey("git", Modifier.weight(1f)) { execute(WorkspaceCommand.Git) }
+                    CliKey("ssh", Modifier.weight(1f)) { execute(WorkspaceCommand.Ssh) }
+                    CliKey("panel", Modifier.weight(1f)) { page = CliPage.Commands.name; showCommands = true }
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CliKey("TAB", Modifier.weight(1f)) { complete() }
-                CliKey("↑", Modifier.weight(1f)) { recall(true) }
-                CliKey("↓", Modifier.weight(1f)) { recall(false) }
-            }
-            val suggestions = workspaceCompletions(input.text).take(6)
-            if (suggestions.isNotEmpty()) for (token in suggestions) {
-                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { setInput(token) }, contentAlignment = Alignment.CenterStart) {
-                    CrakaText("  $token", color = CliGreen, mono = true, size = 12)
-                }
-            }
-            }
-            Row(Modifier.fillMaxWidth().cliChrome().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().cliChrome().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (tab in CliPage.entries) {
                     Box(Modifier.heightIn(min = 48.dp).cliChrome(focused = page == tab.name, control = true).clickable(role = Role.Tab) {
                         page = tab.name
@@ -321,6 +315,100 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                         CrakaText("[${tab.token}]", color = if (page == tab.name) CliGreen else CliCyan, mono = true, size = 12, bold = page == tab.name)
                     }
                 }
+            }
+
+            if (page == CliPage.System.name || page == CliPage.Processes.name) {
+                val data = reading?.device
+                val ramUsed = data?.let { (it.total - it.available).coerceAtLeast(0) }
+                val disk = reading
+                val cpu = cpuUsage
+                val ram = data?.let { cliUsage(it.total - it.available, it.total) }
+                val storage = disk?.let { cliUsage(it.diskTotal - it.diskFree, it.diskTotal) }
+                val bat = data?.battery?.takeIf { it in 0..100 }
+                val ramText = if (ramUsed != null && data != null) Formatter.formatShortFileSize(context, ramUsed) + "/" + Formatter.formatShortFileSize(context, data.total) else "—"
+                val diskText = disk?.let { Formatter.formatShortFileSize(context, it.diskFree) + " free" } ?: "—"
+                val batteryText = disk?.batteryTemperature?.let { "$it°C" } ?: "—"
+                val cpuText = data?.let { "${it.cpus} cores" } ?: "—"
+                Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (page == CliPage.System.name) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CliGauge("CPU", cpu, cpuText, Modifier.weight(1f))
+                            CliGauge("RAM", ram, ramText, Modifier.weight(1f))
+                            CliGauge("DISK", storage, diskText, Modifier.weight(1f))
+                            CliGauge("BAT", bat, batteryText, Modifier.weight(1f), lowIsBad = true)
+                        }
+                    } else {
+                        CliMeter("CPU", cpu, cpuText)
+                        CliMeter("RAM", ram, ramText)
+                        CliMeter("DISK", storage, diskText)
+                        CliMeter("BAT", bat, batteryText, lowIsBad = true)
+                    }
+                }
+                if (page == CliPage.System.name) Column(Modifier.fillMaxWidth().cliChrome().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    CrakaText("system@craka:~$ status", color = CliCyan, mono = true, size = 12)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Image(painterResource(R.drawable.ic_craka_app), contentDescription = null, modifier = Modifier.size(54.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CrakaText("OS  CRAKA OS " + BuildConfig.VERSION_NAME, color = CliInk, mono = true, size = 12)
+                            CrakaText("host  " + Build.MODEL, color = CliInk, mono = true, size = 12)
+                            CrakaText("kernel  " + System.getProperty("os.version").orEmpty(), color = CliInk, mono = true, size = 11, maxLines = 2)
+                            CrakaText("uptime  " + (SystemClock.elapsedRealtime() / 3600000) + "h", color = CliInk, mono = true, size = 12)
+                            CrakaText(stringResource(status), color = if (running) CliGreen else CliMuted, mono = true, size = 12)
+                            CrakaText("AI ${loaded ?: "—"} · ${senkoMode(senkoPrefs(context)).name}", color = CliGreen, mono = true, size = 11, maxLines = 2)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (color in listOf(Color(0xFFFF7391), Color(0xFFA8F478), Color(0xFFEAC66F), CliCyan, Color(0xFFA6A1EF), CliGreen)) {
+                            Box(Modifier.width(20.dp).height(7.dp).background(color))
+                        }
+                    }
+                }
+            }
+            if (page != CliPage.System.name && page != CliPage.Processes.name) {
+                Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (page == CliPage.Commands.name) CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 11)
+                lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
+                feedback?.let { CrakaText(stringResource(it), color = CliMuted, mono = true, size = 12) }
+                if (showHistory) {
+                    if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
+                    for ((index, token) in history.withIndex()) CrakaText("${index + 1}  $token", color = CliInk, mono = true, size = 12)
+                }
+                Row(Modifier.fillMaxWidth().cliChrome(control = true).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CrakaText("craka:~>", color = CliGreen, bold = true, mono = true, size = 13)
+                    BasicTextField(input, { if (it.text.length <= 80 && it.text.none(Char::isISOControl)) { input = it; historyIndex = -1 } },
+                        Modifier.weight(1f).heightIn(min = 48.dp).onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) false
+                            else when (event.key) {
+                                Key.Tab -> { complete(); true }
+                                Key.DirectionUp -> { recall(true); true }
+                                Key.DirectionDown -> { recall(false); true }
+                                else -> false
+                            }
+                        },
+                        singleLine = true, textStyle = TextStyle(color = CliInk, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
+                        cursorBrush = SolidColor(CliGreen), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { submit() }),
+                        decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) {
+                            if (input.text.isBlank()) CrakaText("help", color = CliMuted, mono = true, size = 13)
+                            field()
+                        } })
+                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { submit() }.padding(9.dp), contentAlignment = Alignment.Center) {
+                        CrakaText("[↵]", color = CliGreen, mono = true, bold = true, size = 12)
+                    }
+                }
+                if (page == CliPage.Commands.name || input.text.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CliKey("TAB", Modifier.weight(1f)) { complete() }
+                    CliKey("↑", Modifier.weight(1f)) { recall(true) }
+                    CliKey("↓", Modifier.weight(1f)) { recall(false) }
+                }
+                val suggestions = workspaceCompletions(input.text).take(6)
+                if (suggestions.isNotEmpty()) for (token in suggestions) {
+                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { setInput(token) }, contentAlignment = Alignment.CenterStart) {
+                        CrakaText("  $token", color = CliGreen, mono = true, size = 12)
+                    }
+                }
+                }
+
             }
             Column(Modifier.fillMaxWidth().cliChrome().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             when (page) {
@@ -413,16 +501,41 @@ private fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
     }
 }
 
+private fun metricColor(percent: Int?, lowIsBad: Boolean): Color = when {
+    percent == null -> CliMuted
+    (lowIsBad && percent <= 15) || (!lowIsBad && percent >= 90) -> Color(0xFFFF7391)
+    (lowIsBad && percent <= 30) || (!lowIsBad && percent >= 70) -> Color(0xFFEAC66F)
+    else -> CliGreen
+}
+
+@Composable
+private fun CliGauge(label: String, percent: Int?, details: String, modifier: Modifier, lowIsBad: Boolean = false) {
+    val color = metricColor(percent, lowIsBad)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.widthIn(max = 70.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(4.dp)) {
+                val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(CliLine, -90f, 360f, false, style = stroke)
+                if (percent != null) drawArc(color, -90f, percent.coerceIn(0, 100) * 3.6f, false, style = stroke)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CrakaText(label, color = CliCyan, mono = true, size = 11)
+                CrakaText(percent?.let { "$it%" } ?: "—", color = color, mono = true, size = 14, bold = true)
+            }
+        }
+        CrakaText(details, color = CliMuted, mono = true, size = 10, maxLines = 2)
+    }
+}
+
 @Composable
 private fun CliMeter(label: String, percent: Int?, details: String, lowIsBad: Boolean = false) {
-    val warning = percent != null && (if (lowIsBad) percent <= 15 else percent >= 90)
-    val color = if (warning) Color(0xFFFF7391) else CliGreen
-    val blocks = percent?.let { it / 10 }
+    val color = metricColor(percent, lowIsBad)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CrakaText(label, Modifier.width(38.dp), color = CliCyan, mono = true, size = 12)
-        CrakaText(if (blocks == null) "[----------]" else "[" + "#".repeat(blocks) + "-".repeat(10 - blocks) + "]",
-            color = color, mono = true, size = 12)
         CrakaText(percent?.let { "$it%" } ?: "—", Modifier.width(40.dp), color = color, mono = true, size = 12)
+        Box(Modifier.weight(1f).height(5.dp).background(CliLine)) {
+            if (percent != null) Box(Modifier.fillMaxWidth(percent.coerceIn(0, 100) / 100f).height(5.dp).background(color))
+        }
         CrakaText(details, Modifier.weight(1f), color = CliMuted, mono = true, size = 11, maxLines = 2)
     }
 }
@@ -450,7 +563,7 @@ internal fun cliCpuPercent(previous: CliCpuSample?, current: CliCpuSample?): Int
     return ((total - idle).toDouble() / total * 100).toInt().coerceIn(0, 100)
 }
 
-internal data class CliProcess(val pid: Int, val rssKiB: Long, val name: String)
+internal data class CliProcess(val pid: Int, val rssKiB: Long, val name: String, val cpuAverage: Double? = null)
 
 internal fun parseCliProcess(line: String): CliProcess? {
     val parts = line.trim().split(Regex("\\s+"), limit = 3)
@@ -462,11 +575,22 @@ internal fun parseCliProcess(line: String): CliProcess? {
     return CliProcess(pid, rss, name)
 }
 
+internal fun parseCliProcessCpu(line: String, cores: Int): CliProcess? {
+    val fields = line.trim().split(Regex("\\s+"), limit = 4)
+    if (fields.size != 4) return null
+    val process = parseCliProcess(fields[0] + " " + fields[1] + " " + fields[3]) ?: return null
+    val usage = fields[2].toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 && cores > 0 && it <= cores * 100.0 }
+    return process.copy(cpuAverage = usage?.div(cores))
+}
+
 private suspend fun cliProcessSnapshot(runtime: Runtime): List<CliProcess> = withContext(Dispatchers.IO) {
-    val process = runtime.proot.process("timeout -k 1s 5s ps -eo pid=,rss=,comm= --sort=-rss").redirectErrorStream(true).start()
+    val process = runtime.proot.process("timeout -k 1s 5s env LC_ALL=C ps -eo pid=,rss=,pcpu=,comm= --sort=-rss").redirectErrorStream(true).start()
     try {
         val rows = process.inputStream.bufferedReader().useLines { lines ->
-            lines.take(300).mapNotNull(::parseCliProcess).take(8).toList()
+            val rows = mutableListOf<CliProcess>()
+            val cores = java.lang.Runtime.getRuntime().availableProcessors()
+            for (line in lines) if (rows.size < 8) parseCliProcessCpu(line, cores)?.let(rows::add)
+            rows
         }
         if (!process.waitFor(7, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0) error("Process snapshot unavailable")
         rows
@@ -498,12 +622,13 @@ private fun CliProcessPanel(runtime: Runtime, running: Boolean) {
             CliKey("btop", Modifier.weight(1f)) { runtime.terminal("btop; exec bash -l", "btop") }
         }
         if (failed) CrakaText(stringResource(R.string.craka_cli_process_unavailable), color = CliMuted, mono = true, size = 12)
-        CrakaText("PID       RSS       COMMAND", color = CliMuted, mono = true, size = 12)
+        CrakaText("PID     COMMAND       CPU avg   RAM", color = CliMuted, mono = true, size = 11)
         for (row in rows.orEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 CrakaText(row.pid.toString(), Modifier.width(48.dp), color = CliCyan, mono = true, size = 12)
-                CrakaText(Formatter.formatShortFileSize(context, row.rssKiB * 1024), Modifier.width(66.dp), color = CliMuted, mono = true, size = 12)
                 CrakaText(row.name, Modifier.weight(1f), color = CliInk, mono = true, size = 12, maxLines = 2)
+                CrakaText(row.cpuAverage?.let { String.format(java.util.Locale.ROOT, "%.1f%%", it) } ?: "—", Modifier.width(55.dp), color = CliCyan, mono = true, size = 11)
+                CrakaText(Formatter.formatShortFileSize(context, row.rssKiB * 1024), Modifier.width(62.dp), color = CliMuted, mono = true, size = 11)
             }
         }
     }

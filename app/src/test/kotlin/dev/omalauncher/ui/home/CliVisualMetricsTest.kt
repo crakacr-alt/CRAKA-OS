@@ -22,4 +22,9 @@ class CliVisualMetricsTest {
         assertEquals(CliProcess(23, 1024L, "bash"), parseCliProcess(" 23  1024 bash"))
         assertNull(parseCliProcess("ps: permission denied"))
     }
+    @Test fun processCpuIsNormalizedAndRejectsImpossibleSamples() {
+        assertEquals(25.0, parseCliProcessCpu("23 1024 200.0 bash", 8)?.cpuAverage ?: -1.0, 0.001)
+        assertNull(parseCliProcessCpu("23 1024 10000.0 bash", 8)?.cpuAverage)
+        assertNull(parseCliProcessCpu("23 1024 NaN bash", 8)?.cpuAverage)
+    }
 }

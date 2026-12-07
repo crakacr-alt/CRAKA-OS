@@ -95,6 +95,9 @@ internal fun GitWorkspace(runtime: Runtime) {
     var url by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var statusLines by remember { mutableStateOf(emptyList<String>()) }
+    var logLines by remember { mutableStateOf(emptyList<String>()) }
 
     fun request(action: suspend () -> Unit) {
         if (busy) return
@@ -144,6 +147,20 @@ internal fun GitWorkspace(runtime: Runtime) {
                         CrakaText(project.directory, size = 17, bold = true)
                         CrakaText(project.branch, mono = true, color = Mint, size = 12)
                         CrakaText(stringResource(R.string.craka_git_changes, project.changes), color = Muted)
+                        Action("git status / log", Modifier.fillMaxWidth(), enabled = !busy, highlight = selected == project.directory) {
+                            selected = project.directory; statusLines = emptyList(); logLines = emptyList()
+                            request {
+                                val path = shellQuote(project.path)
+                                statusLines = git(runtime.proot, "-C $path --no-optional-locks status --short --branch")
+                                logLines = git(runtime.proot, "-C $path --no-pager log --oneline -5")
+                            }
+                        }
+                        if (selected == project.directory) {
+                            CrakaText("craka:~$ git status --short --branch", color = CliCyan, mono = true, size = 12)
+                            for (line in statusLines) CrakaText(line, color = if (line.startsWith("##")) Mint else Ink, mono = true, size = 12)
+                            CrakaText("craka:~$ git log --oneline -5", color = CliCyan, mono = true, size = 12)
+                            for (line in logLines) CrakaText(line, color = Ink, mono = true, size = 12)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Action(stringResource(R.string.craka_files)) { runtime.openFiles(project.path) }
                             Action(stringResource(R.string.craka_terminal_short)) {
