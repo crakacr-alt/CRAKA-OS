@@ -77,6 +77,10 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private var expanded = false
     private var pose = CharacterPose.Idle
     private var spoken = false
+    private var conversationActive = false
+    private val resumeConversation = Runnable {
+        if (visible && conversationActive && generation == null && recognizer == null && parakeet == null) listen()
+    }
     private var responseEmotion = CharacterPose.Idle
     private var lastGreeting = ""
     private lateinit var root: FrameLayout
@@ -85,6 +89,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private lateinit var status: TextView
     private lateinit var reply: TextView
     private lateinit var portrait: ImageView
+    private lateinit var missingArt: TextView
     private lateinit var input: EditText
     private lateinit var waveform: LinearLayout
     private lateinit var details: LinearLayout
@@ -167,7 +172,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         header.addView(action("⚙") { openSettings() }.apply { contentDescription = tr("Настройки Senko-san", "Senko-san settings") }, LinearLayout.LayoutParams(dp(48), -2))
         header.addView(action("×") { hide() }.apply { contentDescription = tr("Закрыть", "Close") }, LinearLayout.LayoutParams(dp(48), -2))
         content.addView(header)
-        val hero = row()
+        val hero = col()
         val words = col()
         title = label("", 23f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }
         reply = label("", 15f, muted).apply { setTextIsSelectable(true) }
@@ -176,36 +181,42 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         repeat(15) { waveform.addView(View(app).apply { background = bg(cyan, radius = 3) },
             LinearLayout.LayoutParams(dp(3), dp(3)).apply { marginEnd = dp(3) }) }
         words.addView(waveform, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
-        hero.addWeighted(words)
         portrait = ImageView(app).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = app.getString(dev.omalauncher.R.string.assistant_title)
             setOnClickListener { if (generation == null && recognizer == null && parakeet == null && pose !in setOf(CharacterPose.Speak, CharacterPose.Think)) state(CharacterPose.Play, tr("РАДА ТЕБЕ", "GLAD TO SEE YOU")) }
         }
-        hero.addView(portrait, LinearLayout.LayoutParams(dp(124), dp(150)))
+        hero.addView(portrait, LinearLayout.LayoutParams(-1, dp(280)))
+        missingArt = action(tr("Импортировать персонажа", "Import character pack")) { openSettings() }.apply { visibility = View.GONE }
+        hero.addView(missingArt)
+        hero.addView(words, LinearLayout.LayoutParams(-1, -2))
         content.addView(hero)
         val entry = row()
         input = EditText(app).apply {
             hint = tr("Чем помочь?", "How can I help?"); setHintTextColor(muted); setTextColor(white)
             textSize = 14f; typeface = android.graphics.Typeface.MONOSPACE; maxLines = 3; minHeight = dp(48); setPadding(dp(12), dp(8), dp(8), dp(8))
             background = bg(Color.rgb(13, 28, 42), Color.rgb(42, 94, 107))
+            setOnFocusChangeListener { _, focused -> if (focused && conversationActive) stopWork() }
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, id, _ ->
                 if (id == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) { submit(text.toString()); true } else false
             }
         }
         entry.addWeighted(input)
-        mic = action("🎙") { if (recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak || pose == CharacterPose.Think) stopWork() else listen() }
+        mic = action("🎙") {
+            if (conversationActive || recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak || pose == CharacterPose.Think) stopWork()
+            else { conversationActive = true; sheet.requestFocus(); listen() }
+        }
         mic.contentDescription = tr("Микрофон или остановка", "Microphone or stop")
         entry.addView(mic, LinearLayout.LayoutParams(dp(56), -2).apply { marginStart = dp(6) })
         entry.addView(action("➤") { submit(input.text.toString()) }.apply { contentDescription = tr("Отправить", "Send") }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(6) })
-        content.addView(entry)
-        addActions(content, listOf(tr("Настройки", "Settings") to { submit("open settings") },
+        sheet.addView(entry)
+        details = col().apply { visibility = View.GONE }
+        addActions(details, listOf(tr("Настройки", "Settings") to { submit("open settings") },
             tr("Фонарик +", "Torch on") to { submit("turn on flashlight") },
             tr("Фонарик −", "Torch off") to { submit("turn off flashlight") }))
-        addActions(content, listOf("Linux" to { submit("open linux") },
+        addActions(details, listOf("Linux" to { submit("open linux") },
             tr("Терминал", "Terminal") to { submit("open terminal") },
             tr("Файлы", "Files") to { submit("open files") }))
-        details = col().apply { visibility = View.GONE }
         metrics = label("", 14f).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = bg(Color.rgb(20, 42, 54), Color.rgb(41, 92, 102)) }
         details.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         details.addView(label(tr("Медиаплеер · системные команды", "Media · system commands"), 14f, cyan))
@@ -215,12 +226,16 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         addActions(details, listOf(tr("Полный ассистент", "Full assistant") to { openSettings(false) },
             tr("Озвучка", "Voice") to { spoken = !spoken; prefs.edit().putBoolean("spoken", spoken).apply(); if (!spoken) { stopVoice(); if (pose == CharacterPose.Speak || pose == CharacterPose.Think && generation == null) state(CharacterPose.Idle, tr("ГОТОВА", "READY")) }; reply.text = tr("Озвучка: ", "Voice: ") + spoken }))
         content.addView(details)
+        root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (visible && (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)) updateSize()
+        }
         return root
     }
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         visible = true; expanded = false; spoken = prefs.getBoolean("spoken", false)
+        conversationActive = false
         window?.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
@@ -232,6 +247,10 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             input.setText(""); sheet.requestFocus()
             lastGreeting = ""; refreshGreeting(); reply.text = if (prefs.getBoolean("senko_initiative", true)) senkoHint(app, ru) else tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
             updateSize(); state(CharacterPose.Idle, tr("РЕЖИМ ", "MODE ") + senkoMode(prefs).name)
+            if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                conversationActive = true
+                handler.postDelayed(resumeConversation, 350)
+            }
         }
         handler.removeCallbacks(tick); handler.post(tick)
     }
@@ -255,7 +274,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         expand.text = if (expanded) tr("⌄  Свернуть", "⌄  Collapse") else tr("⌃  Развернуть", "⌃  Expand")
         val height = if (root.height > 0) root.height else app.resources.displayMetrics.heightPixels
         val width = if (root.width > 0) root.width else app.resources.displayMetrics.widthPixels
-        val target = (height * if (expanded) .90f else .56f).toInt()
+        val target = (height * if (expanded) .95f else .79f).toInt()
+        portrait.layoutParams = LinearLayout.LayoutParams(-1, (target * .54f).toInt().coerceIn(dp(100), dp(440)))
         sheet.layoutParams = FrameLayout.LayoutParams(minOf(width, dp(560)), target, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
         val sc = sheet.getChildAt(1)
         sc.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
@@ -292,34 +312,23 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         handler.removeCallbacks(resetPose)
         pose = next; SenkoPresence.publish(this, next); status.text = "● SENKO-SAN · " + text
         if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh, CharacterPose.Sit, CharacterPose.Cry)) handler.postDelayed(resetPose, 1800)
-        mic.text = if (next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
+        mic.text = if (conversationActive || next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
         if (next != CharacterPose.Listen) wave()
         portraitMotion?.cancel(); portraitMotion = null
         portrait.translationY = 0f
         artJob?.cancel()
         (portrait.drawable as? Animatable)?.stop()
+        missingArt.visibility = View.GONE
         if (!prefs.getBoolean("character_visible", true)) { portrait.visibility = View.GONE; return }
         portrait.visibility = View.VISIBLE
         artJob = scope.launch {
-            val animate = nativeSenkoQuality(app, !runtime.aura.appearance.reducedMotion) != CharacterQuality.Static
-            val layered = playNativeLayeredCharacter(app, next, { !runtime.aura.appearance.reducedMotion }, { SenkoPresence.mouth.value }) { drawable ->
+            val layered = playNativeLayeredCharacter(app, next, { !runtime.aura.appearance.reducedMotion }, { SenkoPresence.mouth.value }, preferLayered = true) { drawable ->
                 if (visible && pose == next) portrait.setImageDrawable(drawable)
             }
             if (layered || !visible || pose != next) return@launch
-            val drawable = withContext(Dispatchers.IO) {
-                assistantCharacterDrawable(app, next, animate) ?: assistantCharacterDrawable(app, next, false)
-            }
-            if (!visible || pose != next) return@launch
-            portrait.setImageDrawable(drawable)
-            portrait.visibility = if (drawable == null) View.GONE else View.VISIBLE
-            (drawable as? Animatable)?.start()
-            if (drawable !is Animatable && animate) {
-                portraitMotion = android.animation.ObjectAnimator.ofFloat(portrait, "translationY", 0f, -dp(if (next == CharacterPose.Play || next == CharacterPose.Laugh) 5 else 2).toFloat(), 0f).apply {
-                    duration = if (next == CharacterPose.Play || next == CharacterPose.Laugh) 650L else 3400L
-                    repeatCount = if (next == CharacterPose.Play || next == CharacterPose.Laugh) 1 else android.animation.ValueAnimator.INFINITE
-                    start()
-                }
-            }
+            portrait.setImageDrawable(null)
+            portrait.visibility = View.GONE
+            missingArt.visibility = View.VISIBLE
         }
     }
     private fun stopVoice() {
@@ -336,6 +345,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         val speech = parakeet; parakeet = null; speech?.cancel()
     }
     private fun stopWork() {
+        conversationActive = false
+        handler.removeCallbacks(resumeConversation)
         generation?.cancel(); generation = null; stopRecognition(); stopVoice()
         if (visible) state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
     }
@@ -349,6 +360,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (!visible || generation != null || recognizer != null || parakeet != null) return
         stopVoice()
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            conversationActive = false
             reply.text = tr("Разреши микрофон в настройках Senko-san (⚙).", "Grant microphone access in Senko-san settings (⚙).")
             return
         }
@@ -413,12 +425,24 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             }
         } catch (_: Exception) { stopRecognition(); failure(tr("Микрофон недоступен", "Microphone unavailable")) }
     }
-    private fun failure(text: String) { if (visible) { reply.text = text; state(CharacterPose.Error, tr("ОШИБКА", "ERROR")) } }
+    private fun failure(text: String) {
+        conversationActive = false
+        handler.removeCallbacks(resumeConversation)
+        if (visible) { reply.text = text; state(CharacterPose.Error, tr("ОШИБКА", "ERROR")) }
+    }
+    private fun voiceFinished() {
+        state(responseEmotion, tr("ГОТОВА", "READY"))
+        if (conversationActive && visible) {
+            handler.removeCallbacks(resumeConversation)
+            handler.postDelayed(resumeConversation, 450)
+        }
+    }
     private fun submit(raw: String, fromVoice: Boolean = false) {
         val text = raw.trim().take(1800)
         if (!visible || text.isBlank()) return
         if (isAssistantDialogueStop(text)) { stopWork(); return }
         if (generation != null) return
+        if (!fromVoice) { conversationActive = false; handler.removeCallbacks(resumeConversation) }
         stopRecognition(); stopVoice()
         input.setText("")
         input.windowToken?.let { app.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it, 0) }
@@ -501,7 +525,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 if ((!completed || runtime.speaker.problem != null || !played) && !played)
                     speakAndroid(spokenText, chosenLanguage, profile, soft, ticket)
                 else if (!completed || runtime.speaker.problem != null) failure(tr("Голос прерван", "Voice interrupted"))
-                else state(responseEmotion, tr("ГОТОВА", "READY"))
+                else voiceFinished()
             }
             return
         }
@@ -552,8 +576,12 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                             }
                         }
                     }
-                    override fun onDone(id: String?) = update(responseEmotion, tr("ГОТОВА", "READY"))
-                    @Deprecated("Android callback") override fun onError(id: String?) = update(CharacterPose.Error, tr("ОШИБКА ГОЛОСА", "VOICE ERROR"))
+                    override fun onDone(id: String?) { handler.post {
+                        if (visible && ticket == voiceTicket) { androidMouthJob?.cancel(); androidMouthJob = null; voiceFinished() }
+                    } }
+                    @Deprecated("Android callback") override fun onError(id: String?) { handler.post {
+                        if (visible && ticket == voiceTicket) failure(tr("Ошибка голоса", "Voice error"))
+                    } }
                     override fun onStop(id: String?, interrupted: Boolean) = update(CharacterPose.Idle, tr("ГОТОВА", "READY"))
                 })
                 if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, ticket.toString()) != TextToSpeech.SUCCESS)

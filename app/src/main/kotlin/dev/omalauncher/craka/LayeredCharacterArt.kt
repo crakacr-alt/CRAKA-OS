@@ -38,9 +38,9 @@ import kotlinx.coroutines.flow.produceIn
 import kotlin.math.roundToInt
 
 internal enum class CharacterQuality(val maxSide: Int, val minFrameMs: Long, val cacheBytes: Int) {
-    Static(256, Long.MAX_VALUE, 512 * 1024),
-    Reduced(384, 67, 3 * 1024 * 1024),
-    Full(768, 16, 8 * 1024 * 1024),
+    Static(768, Long.MAX_VALUE, 4 * 1024 * 1024),
+    Reduced(512, 67, 4 * 1024 * 1024),
+    Full(1024, 16, 16 * 1024 * 1024),
 }
 
 @Composable

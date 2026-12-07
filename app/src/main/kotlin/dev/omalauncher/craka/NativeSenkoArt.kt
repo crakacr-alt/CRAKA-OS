@@ -62,20 +62,23 @@ private class NativeCharacterFrame(
 internal fun nativeSenkoQuality(context: Context, animate: Boolean): CharacterQuality {
     if (!animate || !ValueAnimator.areAnimatorsEnabled()) return CharacterQuality.Static
     val device = coreDevice(context)
-    return if (device.saver || device.thermal >= PowerManager.THERMAL_STATUS_MODERATE ||
-        device.battery in 0..15 || device.lowMemory) CharacterQuality.Static else CharacterQuality.Reduced
+    return when {
+        device.saver || device.thermal >= PowerManager.THERMAL_STATUS_MODERATE || device.battery in 0..15 || device.lowMemory -> CharacterQuality.Static
+        device.thermal >= PowerManager.THERMAL_STATUS_LIGHT || device.battery in 16..25 -> CharacterQuality.Reduced
+        else -> CharacterQuality.Full
+    }
 }
 
 internal suspend fun playNativeLayeredCharacter(context: Context, pose: CharacterPose,
-    animate: () -> Boolean, mouth: () -> MouthShape?, publish: (Drawable) -> Unit): Boolean {
-    if (characterFile(context, pose).isFile) return false
+    animate: () -> Boolean, mouth: () -> MouthShape?, preferLayered: Boolean = false, publish: (Drawable) -> Unit): Boolean {
+    if (!preferLayered && characterFile(context, pose).isFile) return false
     return try {
         withContext(Dispatchers.IO) {
             characterPack(context).open()?.use { zip ->
                 val manifest = zip.manifest()
                 if (manifest.getInt("schema_version") != 2) return@withContext false
                 val character = parseLayeredCharacter(manifest)
-                val cache = object : LruCache<String, Bitmap>(CharacterQuality.Reduced.cacheBytes) {
+                val cache = object : LruCache<String, Bitmap>(CharacterQuality.Full.cacheBytes) {
                     override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
                 }
                 var quality = CharacterQuality.Static
