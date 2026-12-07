@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.omalauncher.R
 import dev.omalauncher.Runtime
+import dev.omalauncher.craka.SenkoDesktopWidget
+import dev.omalauncher.craka.senkoWidgetEnabled
 import dev.omalauncher.craka.CompanionIndicator
 import dev.omalauncher.craka.companionPose
 import dev.omalauncher.craka.CrakaActivity
@@ -167,6 +169,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             Modifier.widthIn(max = 1120.dp).fillMaxWidth().verticalScroll(scrollState).padding(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {
+            if (senkoWidgetEnabled()) SenkoDesktopWidget(runtime, Modifier.fillMaxWidth())
             if (wide) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
