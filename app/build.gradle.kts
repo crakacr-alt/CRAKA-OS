@@ -37,7 +37,7 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = "io.craka.os.community"
+        applicationId = "io.craka.os.community.preview"
         minSdk = 29
         targetSdk = 37
         versionCode = 10
