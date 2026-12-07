@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -37,7 +38,11 @@ class AssistantOverlay : Service() {
     private val scope = CoroutineScope(Dispatchers.Main)
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            button?.visibility = if (intent.action == Intent.ACTION_SCREEN_OFF || keyguard.isKeyguardLocked) View.INVISIBLE else View.VISIBLE
+            button?.let { view ->
+                val shown = intent.action != Intent.ACTION_SCREEN_OFF && !keyguard.isKeyguardLocked
+                view.visibility = if (shown) View.VISIBLE else View.INVISIBLE
+                (view.drawable as? android.graphics.drawable.Animatable)?.let { if (shown) it.start() else it.stop() }
+            }
         }
     }
 
@@ -98,8 +103,8 @@ class AssistantOverlay : Service() {
             setPadding(size / 8, size / 8, size / 8, size / 8)
             visibility = if (keyguard.isKeyguardLocked) View.INVISIBLE else View.VISIBLE
             setOnClickListener {
-                if (!keyguard.isKeyguardLocked) startActivity(Intent(this@AssistantOverlay, AssistantActivity::class.java)
-                    .putExtra(AssistantActivity.COMPACT, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                if (!keyguard.isKeyguardLocked) startActivity(senkoConversationIntent(this@AssistantOverlay)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         }
         var x = 0f
@@ -137,20 +142,22 @@ class AssistantOverlay : Service() {
         manager.addView(bubble, frame)
         button = bubble
         scope.launch {
-            characterRevision.collectLatest {
+            combine(characterRevision, SenkoPresence.pose) { _, pose -> pose }.collectLatest { pose ->
                 val art = withContext(Dispatchers.IO) {
                     if (prefs.getBoolean("character_visible", true))
-                        assistantCharacterDrawable(this@AssistantOverlay, CharacterPose.Idle, false)
+                        assistantCharacterDrawable(this@AssistantOverlay, pose, !getSystemService(android.os.PowerManager::class.java).isPowerSaveMode && !(application as dev.omalauncher.App).runtime.aura.appearance.reducedMotion)
                     else null
                 }
+                (bubble.drawable as? android.graphics.drawable.Animatable)?.stop()
                 if (art == null) bubble.setImageResource(R.drawable.ic_craka_tile) else bubble.setImageDrawable(art)
+                if (bubble.visibility == View.VISIBLE) (art as? android.graphics.drawable.Animatable)?.start()
             }
         }
     }
 
     override fun onDestroy() {
         scope.cancel()
-        button?.let { runCatching { manager.removeView(it) } }
+        button?.let { (it.drawable as? android.graphics.drawable.Animatable)?.stop(); runCatching { manager.removeView(it) } }
         unregisterReceiver(screen)
         super.onDestroy()
     }

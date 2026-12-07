@@ -1,0 +1,11 @@
+<resources>
+    <string name="assistant_plan_device">Consultar estado del dispositivo</string>
+    <string name="assistant_plan_wifi">Abrir ajustes de Wi-Fi</string>
+    <string name="assistant_plan_dim">Bajar el brillo unos 10 puntos porcentuales</string>
+    <string name="assistant_plan_brighten">Subir el brillo unos 10 puntos porcentuales</string>
+    <string name="assistant_plan_halve">Reducir el ajuste de brillo a la mitad</string>
+    <string name="assistant_plan_status_completed">Completado</string>
+    <string name="assistant_plan_status_failed">Fallido</string>
+    <string name="assistant_plan_status_cancelled">Cancelado</string>
+    <string name="assistant_plan_status_skipped">Omitido</string>
+</resources>

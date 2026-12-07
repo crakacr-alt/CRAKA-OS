@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,6 +48,9 @@ internal enum class CharacterPose(val label: Int) {
         Walk -> listOf("walk", "walk_right", "interact")
         Laugh -> listOf(packState, "emotion")
         Jump, Sit, Play -> listOf(packState, "interact")
+        Eat -> listOf("eat", "tea")
+        Study -> listOf("study", "read", "work")
+        Fall -> listOf("fall", "error")
         else -> listOf(packState)
     }
 
@@ -60,7 +64,7 @@ internal enum class CharacterPose(val label: Int) {
 
 internal val characterRevision = MutableStateFlow(0)
 
-private fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
+internal fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
 
 private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
     ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
@@ -74,7 +78,7 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
 internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
     return runCatching {
         val exact = characterFile(context, pose)
-        if (!exact.isFile && !animate) {
+        if (!exact.isFile) {
             layeredCharacterPoster(context, pose)?.let { return android.graphics.drawable.BitmapDrawable(context.resources, it) }
         }
         val clip = if (exact.isFile) null else characterPack(context).clip(pose.packState)
@@ -88,12 +92,48 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
         else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
         ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
-    }.getOrNull()
+    }.getOrNull() ?: senkoPreviewDrawable(context, pose)
+}
+
+private fun senkoPreviewDrawable(context: Context, pose: CharacterPose): android.graphics.drawable.Drawable? {
+    val index = when (pose) {
+        CharacterPose.Listen, CharacterPose.Sleep -> 1
+        CharacterPose.Think, CharacterPose.Read, CharacterPose.Study, CharacterPose.Write -> 2
+        CharacterPose.Speak -> 3
+        CharacterPose.Laugh, CharacterPose.Play, CharacterPose.Jump -> 4
+        else -> 0
+    }
+    if (index != 0) {
+        val frame = runCatching {
+            val sheet = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.senko_preview_faces)
+            require(sheet.width == 320 && sheet.height == 48)
+            android.graphics.Bitmap.createBitmap(sheet, index * 64, 0, 64, 48)
+        }.getOrNull()
+        if (frame != null) return android.graphics.drawable.BitmapDrawable(context.resources, frame)
+    }
+    return context.getDrawable(R.drawable.senko_preview_portrait)
+}
+
+@Composable
+internal fun layeredCompanionInstalled(): Boolean {
+    val context = LocalContext.current
+    val revision by characterRevision.collectAsState()
+    val installed by produceState(false, context, revision) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { characterPack(context).open()?.use { zip ->
+                val manifest = zip.manifest()
+                if (manifest.getInt("schema_version") != 2) false
+                else { parseLayeredCharacter(manifest); true }
+            } ?: false }.getOrDefault(false)
+        }
+    }
+    return installed
 }
 
 @Composable
 internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val revision by characterRevision.collectAsState()
     val available by produceState(emptySet<CharacterPose>(), context, revision) {
         value = withContext(Dispatchers.IO) {
@@ -101,7 +141,7 @@ internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
             else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
         }
     }
-    return pose in available || CharacterPose.Idle in available
+    return pose in available || CharacterPose.Idle in available || resources.getDrawable(R.drawable.senko_preview_portrait, null) != null
 }
 
 private data class CharacterSource(
@@ -118,6 +158,9 @@ internal fun CharacterArt(
     compact: Boolean = false,
     installedOnly: Boolean = false,
     mouth: MouthShape? = null,
+    layeredOnly: Boolean = false,
+    exactState: String? = null,
+    replay: Int = 0,
 ) {
     if (!companionResumed()) return
     val context = LocalContext.current
@@ -137,12 +180,12 @@ internal fun CharacterArt(
         }
     }
     val art = source ?: return
-    if (installedOnly && !art.hasPack) return
+    if (installedOnly && !art.hasPack || layeredOnly && art.layered == null) return
     val quality = companionQuality(animate, compact)
-    if (art.layered != null && pose !in art.overrides) {
-        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
+    if (art.layered != null && (layeredOnly || pose !in art.overrides)) {
+        key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier, exactState = exactState, replay = replay) }
     } else {
-        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier)
+        LegacyCharacterArt(pose, revision, quality != CharacterQuality.Static, modifier)
     }
 }
 
@@ -160,7 +203,7 @@ internal fun CompanionIndicator(runtime: Runtime, pose: CharacterPose) {
     val label = stringResource(R.string.assistant_title)
     CharacterArt(pose, !runtime.aura.appearance.reducedMotion,
         Modifier.size(36.dp).semantics { contentDescription = label }.clickable {
-            context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true))
+            context.startActivity(senkoConversationIntent(context))
         }, compact = true, installedOnly = true)
 }
 
@@ -188,7 +231,13 @@ private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Bool
     if (image == null) return
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-        update = { it.setImageDrawable(image) }, modifier = modifier,
+        update = { view ->
+            if (view.drawable !== image) {
+                (view.drawable as? Animatable)?.stop()
+                view.setImageDrawable(image)
+            }
+            if (animate && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) (image as? Animatable)?.start()
+        }, modifier = modifier,
     )
 }
 
@@ -205,6 +254,21 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
     val present = remember(pose, revision) { characterFile(context, pose).isFile }
     val pack = remember(context) { characterPack(context) }
     val hasPack = remember(pack, revision) { pack.installed }
+    val layeredPreview by key(pack, revision) {
+        produceState<LayeredCharacter?>(null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { pack.open()?.use { zip ->
+                    val manifest = zip.manifest()
+                    if (manifest.getInt("schema_version") == 2) parseLayeredCharacter(manifest) else null
+                } }.getOrNull()
+            }
+        }
+    }
+    var showPackPreview by remember(revision) { mutableStateOf(false) }
+    var selectedState by remember(revision) { mutableIntStateOf(0) }
+    var secretTaps by remember(revision) { mutableIntStateOf(0) }
+    var lastSecretTap by remember(revision) { mutableLongStateOf(0L) }
+    var showSecret by remember(revision) { mutableStateOf(false) }
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && !busy) {
             busy = true
@@ -256,7 +320,26 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
         }
     }
     SurfaceCard(Modifier.fillMaxWidth()) {
-        CrakaText(stringResource(R.string.assistant_character), size = 17, bold = true)
+        val privatePack = layeredPreview?.takeIf { it.hasPrivateEasterEgg() }
+        val secretTrigger = if (privatePack != null && !busy) Modifier.clickable {
+            val now = android.os.SystemClock.elapsedRealtime()
+            secretTaps = if (now - lastSecretTap <= 1500L) secretTaps + 1 else 1
+            lastSecretTap = now
+            if (secretTaps >= 7) {
+                secretTaps = 0
+                showSecret = true
+            }
+        } else Modifier
+        CrakaText(stringResource(R.string.assistant_character), modifier = secretTrigger, size = 17, bold = true)
+        if (showSecret && privatePack != null && !busy && companionResumed()) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showSecret = false }) {
+                SurfaceCard(Modifier.fillMaxWidth()) {
+                    LayeredCharacterArt(privatePack, CharacterPose.Idle, null, CharacterQuality.Static,
+                        Modifier.fillMaxWidth().height(360.dp).clickable { showSecret = false }, exactState = PRIVATE_COMPANION_STATE)
+                    Action(stringResource(R.string.craka_close)) { showSecret = false }
+                }
+            }
+        }
         Action(stringResource(if (visible) R.string.character_pack_hide else R.string.character_pack_show), onClick = toggleVisible)
         Action(stringResource(R.string.assistant_character_pose, stringResource(pose.label)), enabled = !busy) {
             pose = CharacterPose.entries[(pose.ordinal + 1) % CharacterPose.entries.size]
@@ -276,6 +359,38 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
         if (present) Action(stringResource(R.string.assistant_character_remove), enabled = !busy) {
             error = !characterFile(context, pose).delete()
             changed()
+        }
+        val layered = layeredPreview
+        if (hasPack && layered != null) {
+            Action(stringResource(if (showPackPreview) R.string.character_preview_close else R.string.character_preview_open), enabled = !busy) {
+                showPackPreview = !showPackPreview
+                if (showPackPreview) preview(null)
+            }
+            if (showPackPreview) {
+                val names = layered.previewStateNames()
+                val index = selectedState.coerceIn(0, names.lastIndex)
+                val state = names[index]
+                CrakaText(stringResource(R.string.character_preview_index, index + 1, names.size, state))
+                if (companionResumed()) {
+                    val quality = companionQuality(true, false)
+                    key(revision, state, quality) {
+                        LayeredCharacterArt(layered, CharacterPose.Idle, null, quality,
+                            Modifier.fillMaxWidth().height(220.dp), exactState = state)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.weight(1f)) {
+                        Action(stringResource(R.string.character_preview_previous)) {
+                            selectedState = (index - 1 + names.size) % names.size
+                        }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        Action(stringResource(R.string.character_preview_next)) {
+                            selectedState = (index + 1) % names.size
+                        }
+                    }
+                }
+            }
         }
         Action(stringResource(R.string.assistant_character_live)) { preview(null) }
         if (error) CrakaText(stringResource(R.string.assistant_character_error), color = Pink)
