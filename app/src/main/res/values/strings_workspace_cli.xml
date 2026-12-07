@@ -13,4 +13,10 @@
     <string name="craka_chat_hide_tools">Hide tools</string>
     <string name="craka_cli_clear">Clear workspace output</string>
     <string name="craka_cli_history">Command history</string>
+    <string name="craka_monitor_title">Server monitor</string>
+    <string name="craka_monitor_intro">Choose a saved Linux server, then request a read-only status check. No background polling.</string>
+    <string name="craka_monitor_refresh">Read status</string>
+    <string name="craka_monitor_failed">Status check failed. Verify the pinned host key, credentials and connection.</string>
+    <string name="craka_monitor_result">Checked %1$s · exit %2$d</string>
+    <string name="craka_cli_opencode">OpenCode terminal</string>
 </resources>

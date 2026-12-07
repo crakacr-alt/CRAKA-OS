@@ -13,4 +13,10 @@
     <string name="craka_chat_hide_tools">Скрыть инструменты</string>
     <string name="craka_cli_clear">Очистить вывод панели</string>
     <string name="craka_cli_history">История команд</string>
+    <string name="craka_monitor_title">Мониторинг серверов</string>
+    <string name="craka_monitor_intro">Выбери сохранённый Linux-сервер и запроси состояние. Только чтение, без фоновых запросов.</string>
+    <string name="craka_monitor_refresh">Проверить состояние</string>
+    <string name="craka_monitor_failed">Не удалось получить состояние. Проверь отпечаток ключа, данные входа и соединение.</string>
+    <string name="craka_monitor_result">Проверено %1$s · код %2$d</string>
+    <string name="craka_cli_opencode">Терминал OpenCode</string>
 </resources>

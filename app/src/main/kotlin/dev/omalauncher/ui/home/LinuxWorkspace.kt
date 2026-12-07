@@ -72,6 +72,8 @@ internal enum class WorkspaceCommand(val token: String, val label: Int) {
     Files("files", R.string.craka_files),
     Apps("apps", R.string.craka_apps_short),
     Ssh("ssh", R.string.craka_servers),
+    Monitor("monitor", R.string.craka_monitor_title),
+    OpenCode("opencode", R.string.craka_cli_opencode),
     Sftp("sftp", R.string.craka_sftp),
     Network("network", R.string.craka_network),
     Infra("infra", R.string.craka_desk_docker),
@@ -88,7 +90,6 @@ internal fun parseWorkspaceCommand(input: String): WorkspaceCommand? {
     val token = input.trim().lowercase(java.util.Locale.ROOT)
     return WorkspaceCommand.entries.firstOrNull { it.token == token } ?: when (token) {
         "system" -> WorkspaceCommand.Status
-        "opencode" -> WorkspaceCommand.Agent
         else -> null
     }
 }
@@ -96,7 +97,7 @@ internal fun parseWorkspaceCommand(input: String): WorkspaceCommand? {
 internal fun workspaceCompletions(input: String): List<String> {
     val prefix = input.trim().lowercase(java.util.Locale.ROOT)
     if (prefix.isEmpty() || prefix.any(Char::isWhitespace)) return emptyList()
-    return (WorkspaceCommand.entries.map { it.token } + listOf("system", "opencode"))
+    return (WorkspaceCommand.entries.map { it.token } + listOf("system"))
         .filter { it.startsWith(prefix) }.sorted()
 }
 
@@ -191,6 +192,8 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             WorkspaceCommand.Files -> runtime.openFiles()
             WorkspaceCommand.Apps -> state.open()
             WorkspaceCommand.Ssh -> tool(CrakaActivity.SERVERS)
+            WorkspaceCommand.Monitor -> tool(CrakaActivity.MONITOR)
+            WorkspaceCommand.OpenCode -> if (running) runtime.terminal("exec opencode", "OpenCode") else feedback = R.string.craka_cli_start_first
             WorkspaceCommand.Sftp -> tool(CrakaActivity.FILES)
             WorkspaceCommand.Network -> tool(CrakaActivity.NETWORK)
             WorkspaceCommand.Infra -> tool(CrakaActivity.INFRA)
@@ -282,10 +285,10 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
                     CliCommandRow(command) { execute(command) }
                 CliHeading(R.string.craka_desk_services)
-                for (command in listOf(WorkspaceCommand.Ssh, WorkspaceCommand.Sftp, WorkspaceCommand.Network, WorkspaceCommand.Infra))
+                for (command in listOf(WorkspaceCommand.Ssh, WorkspaceCommand.Sftp, WorkspaceCommand.Monitor, WorkspaceCommand.Network, WorkspaceCommand.Infra))
                     CliCommandRow(command) { execute(command) }
                 CliHeading(R.string.craka_ai)
-                for (command in listOf(WorkspaceCommand.Ai, WorkspaceCommand.Agent, WorkspaceCommand.Senko)) CliCommandRow(command) { execute(command) }
+                for (command in listOf(WorkspaceCommand.Ai, WorkspaceCommand.Agent, WorkspaceCommand.OpenCode, WorkspaceCommand.Senko)) CliCommandRow(command) { execute(command) }
                 CliHeading(R.string.craka_desk_projects)
                 if (running && resumed && projects.isNotEmpty()) for (project in projects) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {

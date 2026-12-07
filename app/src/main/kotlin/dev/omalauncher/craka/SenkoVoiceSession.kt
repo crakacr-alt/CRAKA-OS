@@ -420,7 +420,15 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 val result: String
                 if (looksLikeSecret(text)) { failure(tr("Не отправляю секреты в модель", "Secrets are not sent to the model")); return@launch }
                 val profileCommand = senkoProfileCommand(text)
-                if (profileCommand != null) {
+                val developerTool = developerToolRequest(text)
+                if (developerTool != null) {
+                    val context = object : ContextWrapper(app) {
+                        override fun startActivity(intent: Intent) { app.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    CrakaActivity.open(context, developerTool.route)
+                    hide()
+                    return@launch
+                } else if (profileCommand != null) {
                     result = senkoApplyProfile(prefs, conversation, profileCommand, ru)
                     refreshGreeting()
                 } else if (command != null) {

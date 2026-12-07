@@ -18,7 +18,7 @@ class WorkspaceCommandTest {
         assertEquals(listOf("opencode"), workspaceCompletions("open"))
         assertTrue(workspaceCompletions("ssh host").isEmpty())
         assertEquals(WorkspaceCommand.Status, parseWorkspaceCommand("system"))
-        assertEquals(WorkspaceCommand.Agent, parseWorkspaceCommand("opencode"))
+        assertEquals(WorkspaceCommand.OpenCode, parseWorkspaceCommand("opencode"))
         assertEquals(listOf("files", "ssh"), workspaceHistory(listOf("ssh", "files"), WorkspaceCommand.Ssh))
     }
 }

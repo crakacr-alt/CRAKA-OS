@@ -61,6 +61,7 @@ class CrakaActivity : ComponentActivity() {
         runtime.start()
         val store = ProfileStore.get(this)
         val title = when (tool) {
+            MONITOR -> R.string.craka_monitor_title
             SERVERS -> R.string.craka_servers
             SSH -> R.string.craka_ssh
             FILES -> R.string.craka_sftp
@@ -83,6 +84,7 @@ class CrakaActivity : ComponentActivity() {
                     CrakaText(stringResource(title), size = 22, bold = true, maxLines = 1)
                 }
                 when (tool) {
+                    MONITOR -> ServerMonitorScreen(store) { open(this@CrakaActivity, SERVERS) }
                     SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
@@ -112,6 +114,7 @@ class CrakaActivity : ComponentActivity() {
         (tool == SSH && runtime.keyboard.target != null && runtime.keyboard.handle(event)) || super.dispatchKeyEvent(event)
 
     companion object {
+        internal const val MONITOR = "server_monitor"
         internal const val SERVERS = "servers"
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"

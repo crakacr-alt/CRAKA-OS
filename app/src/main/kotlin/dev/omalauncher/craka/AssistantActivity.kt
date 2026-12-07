@@ -498,6 +498,14 @@ class AssistantActivity : ComponentActivity() {
                 if (spoken || dialogue) speak(answer, language)
                 return
             }
+            developerToolRequest(text)?.let { tool ->
+                prompt = ""
+                answer = try {
+                    CrakaActivity.open(this@AssistantActivity, tool.route)
+                    getString(R.string.assistant_done)
+                } catch (_: Exception) { getString(R.string.assistant_unavailable) }
+                return
+            }
             val explicitRoute = senkoExplicitRoute(text)
             val command = if (explicitRoute == null) fastAssistantCommand(text) else null
             if (explicitRoute == null && (command == null || command is AssistantCommand.OpenApp)) {
