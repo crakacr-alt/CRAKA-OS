@@ -157,8 +157,6 @@ def build(plan_path, output, draft=False):
         for state, layers in states.items():
             if state == default or layers["body"] != baseline["body"]:
                 continue
-            # Reuse an existing default layer only when this state explicitly requests
-            # an unavailable alternative on the same body. Omitted zones stay omitted.
             for zone in plan["states"][state]:
                 if zone not in layers and zone in baseline:
                     layers[zone] = baseline[zone]
@@ -196,7 +194,6 @@ def build(plan_path, output, draft=False):
         "states": states, "tracks": tracks, "regions": regions, "visemes": visemes,
         "blend_ms": blend, "assets": {path: hashlib.sha256(data).hexdigest() for path, data in assets.items()},
     }
-    # The runtime requires a rest shape only if the optional visemes object is present.
     if not visemes:
         manifest.pop("visemes")
     raw = (json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n").encode()
