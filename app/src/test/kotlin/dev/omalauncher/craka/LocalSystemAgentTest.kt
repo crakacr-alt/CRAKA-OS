@@ -17,7 +17,9 @@ class LocalSystemAgentTest {
 
     @Test fun explicitPrefix() {
         assertEquals("create widget", localAgentRequest("/agent create widget"))
-        assertNull(localAgentRequest("create widget"))
+        assertEquals("create widget", localAgentRequest("create widget"))
+        assertEquals("создай виджет часов", localAgentRequest("создай виджет часов"))
+        assertNull(localAgentRequest("how to create widget"))
     }
 
     @Test fun newDraftNeverOverwritesOrInstalls() {
@@ -29,6 +31,21 @@ class LocalSystemAgentTest {
         assertEquals(2, projectDirectories(home).size)
         assertTrue(projectDirectories(home).all { java.io.File(it, "draft.owl").readText() == source })
         assertFalse(java.io.File(home, ".config").exists())
+    }
+
+    @Test fun projectReadRejectsTraversalAndHiddenFiles() {
+        val home = folder.newFolder()
+        val project = projectDirectory(home, "demo", create = true)
+        java.io.File(project, "main.kt").writeText("fun main() = Unit")
+        assertEquals("fun main() = Unit", readAgentProjectSource(home, "demo/main.kt"))
+        assertTrue(runCatching { readAgentProjectSource(home, "demo/../main.kt") }.isFailure)
+        assertTrue(runCatching { readAgentProjectSource(home, "demo/.env") }.isFailure)
+    }
+
+    @Test fun invalidOwlNeverCreatesProject() {
+        val home = folder.newFolder()
+        assertTrue(runCatching { createAgentOwlDraft(home, "widget \"bad\" {") }.isFailure)
+        assertTrue(projectDirectories(home).isEmpty())
     }
 
     @Test fun loopStopsRepeatedTool() = runBlocking {

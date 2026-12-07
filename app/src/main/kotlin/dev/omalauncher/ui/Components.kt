@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -355,8 +357,10 @@ fun BracketAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Box(modifier.clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp)) {
-        BasicText("[ $label ]", style = Mono.copy(color = color))
+    BoxWithConstraints(modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clickable(onClick = onClick)
+        .padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+        BasicText(if (maxWidth < 100.dp) "[$label]" else "[ $label ]",
+            style = Mono.copy(color = color), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
