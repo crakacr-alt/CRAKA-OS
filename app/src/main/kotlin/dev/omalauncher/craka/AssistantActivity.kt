@@ -680,7 +680,9 @@ class AssistantActivity : ComponentActivity() {
                     sleeping = true
                 }
             }
+            val liveMouth = if (speaking) if (localReply) runtime.speaker.localMouth else systemMouth else null
             LaunchedEffect(livePose, resumed) { if (resumed) SenkoPresence.publish(this@AssistantActivity, livePose) else SenkoPresence.clear(this@AssistantActivity) }
+            LaunchedEffect(livePose, liveMouth, resumed) { if (resumed) SenkoPresence.publishMouth(this@AssistantActivity, liveMouth) }
             DisposableEffect(Unit) { onDispose { SenkoPresence.clear(this@AssistantActivity) } }
             val pose = (if (configure) posePreview else null) ?: if (sleeping) CharacterPose.Sleep else livePose
             if ((characterVisible || configure && posePreview != null) && characterArtworkAvailable(pose)) Box(Modifier.fillMaxWidth().height(if (compactRequest && !configure) 132.dp else 180.dp), contentAlignment = Alignment.Center) {

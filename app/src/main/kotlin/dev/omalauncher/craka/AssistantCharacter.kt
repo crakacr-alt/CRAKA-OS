@@ -61,7 +61,7 @@ internal enum class CharacterPose(val label: Int) {
 
 internal val characterRevision = MutableStateFlow(0)
 
-private fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
+internal fun characterFile(context: Context, pose: CharacterPose) = File(context.filesDir, "assistant-character/${pose.name}.image")
 
 private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
     ImageDecoder.createSource(ByteBuffer.wrap(bytes)),

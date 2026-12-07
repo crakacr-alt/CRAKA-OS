@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.Runtime
+import dev.omalauncher.voice.MouthShape
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
@@ -33,9 +34,18 @@ internal fun senkoPrefs(context: Context) = context.getSharedPreferences("craka-
 
 internal object SenkoPresence {
     val pose = MutableStateFlow(CharacterPose.Idle)
+    val mouth = MutableStateFlow<MouthShape?>(null)
     private var owner: Any? = null
-    fun publish(source: Any, value: CharacterPose) { owner = source; pose.value = value }
-    fun clear(source: Any) { if (owner === source) { owner = null; pose.value = CharacterPose.Idle } }
+    fun publish(source: Any, value: CharacterPose) {
+        if (owner !== source || value != CharacterPose.Speak) mouth.value = null
+        owner = source; pose.value = value
+    }
+    fun publishMouth(source: Any, value: MouthShape?) {
+        if (owner === source && pose.value == CharacterPose.Speak) mouth.value = value
+    }
+    fun clear(source: Any) {
+        if (owner === source) { owner = null; mouth.value = null; pose.value = CharacterPose.Idle }
+    }
 }
 
 internal fun senkoEmotion(text: String): CharacterPose {
@@ -187,6 +197,7 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
     val context = LocalContext.current
     val prefs = senkoPrefs(context)
     val pose by SenkoPresence.pose.collectAsState()
+    val mouth by SenkoPresence.mouth.collectAsState()
     val resumed = companionResumed()
     var title by remember { mutableStateOf("") }
     var subtitle by remember { mutableStateOf("") }
@@ -197,15 +208,15 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
     val quality = companionQuality(!runtime.aura.appearance.reducedMotion, true)
     var floatUp by remember { mutableStateOf(false) }
     val movement by animateFloatAsState(if (floatUp && quality != CharacterQuality.Static) -3f else 0f, tween(900), label = "Senko idle motion")
-    LaunchedEffect(resumed, pose, quality) {
+    LaunchedEffect(resumed, pose, quality, gestureTick) {
         idlePose = CharacterPose.Idle; floatUp = false
         if (!resumed || pose != CharacterPose.Idle || quality == CharacterQuality.Static) return@LaunchedEffect
-        var i = 0
+        val started = android.os.SystemClock.elapsedRealtime()
         while (true) {
-            floatUp = !floatUp
+            val elapsed = (android.os.SystemClock.elapsedRealtime() - started) / 1000
+            idlePose = senkoIdlePose(elapsed, Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
+            floatUp = idlePose == CharacterPose.Idle && !floatUp
             delay(1800)
-            i++
-            idlePose = when { i % 36 == 0 -> CharacterPose.Sleep; i % 16 == 0 -> CharacterPose.Sit; else -> CharacterPose.Idle }
         }
     }
     LaunchedEffect(gestureTick) { delay(1600); gesturePose = null }
@@ -236,7 +247,7 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
             if (characterArtworkAvailable(visiblePose)) CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
                 Modifier.size(78.dp).graphicsLayer { translationY = movement }.pointerInput(Unit) {
                     detectTapGestures(onTap = { gesturePose = CharacterPose.Play; gestureTick++ }, onDoubleTap = { gesturePose = CharacterPose.Jump; gestureTick++ }, onLongPress = { gesturePose = CharacterPose.Laugh; gestureTick++ })
-                }, compact = true)
+                }, compact = true, mouth = mouth)
             else CrakaText("🦊", size = 38)
         }
         Column(Modifier.weight(1f)) {

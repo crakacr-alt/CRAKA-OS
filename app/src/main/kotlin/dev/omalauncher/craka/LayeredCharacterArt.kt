@@ -57,16 +57,21 @@ internal fun companionResumed(): Boolean {
 internal fun companionQuality(animate: Boolean, compact: Boolean): CharacterQuality {
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
-    val quality by produceState(CharacterQuality.Static, animate, compact, power, lowRam) {
+    val resumed = companionResumed()
+    val memory = remember(context) { context.getSystemService(ActivityManager::class.java) }
+    val battery = remember(context) { context.getSystemService(android.os.BatteryManager::class.java) }
+    val quality by produceState(CharacterQuality.Static, animate, compact, resumed, power, memory, battery) {
         value = CharacterQuality.Static
-        if (!animate) return@produceState
+        if (!animate || !resumed) return@produceState
+        val info = ActivityManager.MemoryInfo()
         while (true) {
             val heat = power.currentThermalStatus
+            memory.getMemoryInfo(info)
+            val batteryPercent = battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
             value = when {
                 !ValueAnimator.areAnimatorsEnabled() || power.isPowerSaveMode ||
-                    heat >= PowerManager.THERMAL_STATUS_MODERATE -> CharacterQuality.Static
-                compact || lowRam || heat >= PowerManager.THERMAL_STATUS_LIGHT -> CharacterQuality.Reduced
+                    heat >= PowerManager.THERMAL_STATUS_MODERATE || batteryPercent in 0..15 || info.lowMemory -> CharacterQuality.Static
+                compact || memory.isLowRamDevice || heat >= PowerManager.THERMAL_STATUS_LIGHT || batteryPercent in 16..25 -> CharacterQuality.Reduced
                 else -> CharacterQuality.Full
             }
             delay(1000)
@@ -84,7 +89,7 @@ internal fun validateCharacterFrame(bytes: ByteArray, path: String, width: Int, 
     }.recycle()
 }
 
-private fun decodeFrame(zip: ZipFile, path: String, character: LayeredCharacter, maxSide: Int): Bitmap {
+internal fun decodeFrame(zip: ZipFile, path: String, character: LayeredCharacter, maxSide: Int): Bitmap {
     val bytes = zip.readEntry(path, CharacterAssetLimit)
     val region = character.region(path)
     return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->

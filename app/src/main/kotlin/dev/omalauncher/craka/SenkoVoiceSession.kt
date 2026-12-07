@@ -33,6 +33,9 @@ import android.widget.*
 import dev.omalauncher.App
 import dev.omalauncher.voice.ParakeetModel
 import dev.omalauncher.voice.Speech
+import dev.omalauncher.voice.MouthShape
+import dev.omalauncher.voice.speechShapes
+import dev.omalauncher.voice.mouthCues
 import java.util.Calendar
 import java.util.Locale
 import kotlinx.coroutines.*
@@ -58,6 +61,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private val conversation = SenkoConversation()
     private var generation: Job? = null
     private var artJob: Job? = null
+    private var androidMouthJob: Job? = null
     private var recognizer: SpeechRecognizer? = null
     private var parakeet: Speech? = null
     private var tts: TextToSpeech? = null
@@ -282,7 +286,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (!visible || !::status.isInitialized) return
         handler.removeCallbacks(resetPose)
         pose = next; SenkoPresence.publish(this, next); status.text = "● SENKO-SAN · " + text
-        if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh)) handler.postDelayed(resetPose, 1800)
+        if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh, CharacterPose.Sit, CharacterPose.Cry)) handler.postDelayed(resetPose, 1800)
         mic.text = if (next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
         if (next != CharacterPose.Listen) wave()
         portraitMotion?.cancel(); portraitMotion = null
@@ -292,15 +296,19 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (!prefs.getBoolean("character_visible", true)) { portrait.visibility = View.GONE; return }
         portrait.visibility = View.VISIBLE
         artJob = scope.launch {
+            val animate = nativeSenkoQuality(app, !runtime.aura.appearance.reducedMotion) != CharacterQuality.Static
+            val layered = playNativeLayeredCharacter(app, next, { !runtime.aura.appearance.reducedMotion }, { SenkoPresence.mouth.value }) { drawable ->
+                if (visible && pose == next) portrait.setImageDrawable(drawable)
+            }
+            if (layered || !visible || pose != next) return@launch
             val drawable = withContext(Dispatchers.IO) {
-                assistantCharacterDrawable(app, next, !runtime.aura.appearance.reducedMotion)
-                    ?: assistantCharacterDrawable(app, next, false)
+                assistantCharacterDrawable(app, next, animate) ?: assistantCharacterDrawable(app, next, false)
             }
             if (!visible || pose != next) return@launch
             portrait.setImageDrawable(drawable)
             portrait.visibility = if (drawable == null) View.GONE else View.VISIBLE
             (drawable as? Animatable)?.start()
-            if (drawable !is Animatable && !runtime.aura.appearance.reducedMotion && !app.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            if (drawable !is Animatable && animate) {
                 portraitMotion = android.animation.ObjectAnimator.ofFloat(portrait, "translationY", 0f, -dp(if (next == CharacterPose.Play || next == CharacterPose.Laugh) 5 else 2).toFloat(), 0f).apply {
                     duration = if (next == CharacterPose.Play || next == CharacterPose.Laugh) 650L else 3400L
                     repeatCount = if (next == CharacterPose.Play || next == CharacterPose.Laugh) 1 else android.animation.ValueAnimator.INFINITE
@@ -311,6 +319,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     private fun stopVoice() {
         voiceTicket++; voiceJob?.cancel(); voiceJob = null
+        androidMouthJob?.cancel(); androidMouthJob = null
+        SenkoPresence.publishMouth(this, null)
         if (localVoiceOwned) runtime.speaker.stop()
         localVoiceOwned = false
         tts?.stop()
@@ -461,7 +471,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                         if (runtime.speaker.localPlayback) {
                             if (!played) state(CharacterPose.Speak, tr("ГОВОРЮ · SUPERTONIC", "SPEAKING · SUPERTONIC"))
                             played = true
-                            wave(if (runtime.speaker.localMouth == dev.omalauncher.voice.MouthShape.Rest) 2f else 6f)
+                            SenkoPresence.publishMouth(this@SenkoVoiceSession, runtime.speaker.localMouth)
+                            wave(if (runtime.speaker.localMouth == MouthShape.Rest) 2f else 6f)
                         }
                         delay(75)
                     }
@@ -500,9 +511,30 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 engine.setPitch(senkoVoicePitch(profile, soft)); engine.setSpeechRate(senkoVoiceRate(profile, soft))
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    private fun update(p: CharacterPose, s: String) { handler.post { if (visible && ticket == voiceTicket) state(p, s) } }
+                    private fun update(p: CharacterPose, s: String) { handler.post { if (visible && ticket == voiceTicket) {
+                        if (p != CharacterPose.Speak) { androidMouthJob?.cancel(); androidMouthJob = null }
+                        state(p, s)
+                    } } }
                     override fun onStart(id: String?) = update(CharacterPose.Speak, tr("ГОВОРЮ · ANDROID", "SPEAKING · ANDROID"))
-                    override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) { handler.post { if (visible && ticket == voiceTicket) wave(5f) } }
+                    override fun onRangeStart(id: String?, start: Int, end: Int, frame: Int) {
+                        handler.post {
+                            if (visible && ticket == voiceTicket && start in 0 until text.length && end in (start + 1)..text.length) {
+                                wave(5f)
+                                androidMouthJob?.cancel()
+                                val shapes = speechShapes(text.substring(start, end), chosenLanguage)
+                                val duration = (shapes.sumOf { it.weight } * 32 / senkoVoiceRate(profile, soft)).toInt().coerceIn(45, 1200)
+                                androidMouthJob = scope.launch {
+                                    val began = android.os.SystemClock.uptimeMillis()
+                                    for ((at, shape) in mouthCues(shapes, duration)) {
+                                        delay((began + at - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
+                                        if (visible && ticket == voiceTicket) SenkoPresence.publishMouth(this@SenkoVoiceSession, shape)
+                                    }
+                                    delay((began + duration - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0))
+                                    SenkoPresence.publishMouth(this@SenkoVoiceSession, MouthShape.Rest)
+                                }
+                            }
+                        }
+                    }
                     override fun onDone(id: String?) = update(responseEmotion, tr("ГОТОВА", "READY"))
                     @Deprecated("Android callback") override fun onError(id: String?) = update(CharacterPose.Error, tr("ОШИБКА ГОЛОСА", "VOICE ERROR"))
                     override fun onStop(id: String?, interrupted: Boolean) = update(CharacterPose.Idle, tr("ГОТОВА", "READY"))
