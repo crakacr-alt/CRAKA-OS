@@ -48,6 +48,9 @@ internal enum class CharacterPose(val label: Int) {
         Walk -> listOf("walk", "walk_right", "interact")
         Laugh -> listOf(packState, "emotion")
         Jump, Sit, Play -> listOf(packState, "interact")
+        Eat -> listOf("eat", "tea")
+        Study -> listOf("study", "read", "work")
+        Fall -> listOf("fall", "error")
         else -> listOf(packState)
     }
 
