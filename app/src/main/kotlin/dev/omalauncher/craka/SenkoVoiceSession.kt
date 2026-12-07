@@ -8,7 +8,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.GradientDrawable
@@ -28,7 +27,6 @@ import android.text.format.Formatter
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
@@ -127,7 +125,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 intArrayOf(Color.rgb(12, 27, 38), Color.rgb(15, 23, 37), Color.rgb(8, 41, 49))).apply {
                 cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.rgb(44, 113, 127))
             }
-            setPadding(dp(14), dp(8), dp(14), dp(12)); isClickable = true
+            setPadding(dp(14), dp(8), dp(14), dp(12)); isClickable = true; isFocusableInTouchMode = true
         }
         root.addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         expand = action(tr("⌃  Развернуть", "⌃  Expand")) { toggle() }
@@ -181,7 +179,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             }
         }
         entry.addWeighted(input)
-        mic = action("MIC") { if (recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak) stopWork() else listen() }
+        mic = action("MIC") { if (recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak || pose == CharacterPose.Think) stopWork() else listen() }
         mic.contentDescription = tr("Микрофон или остановка", "Microphone or stop")
         entry.addView(mic, LinearLayout.LayoutParams(dp(56), -2).apply { marginStart = dp(6) })
         entry.addView(action("➤") { submit(input.text.toString()) }.apply { contentDescription = tr("Отправить", "Send") }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(6) })
@@ -361,7 +359,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         if (!visible || text.isBlank() || generation != null) return
         stopRecognition(); stopVoice()
         input.setText("")
-        app.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
+        input.windowToken?.let { app.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it, 0) }
         state(CharacterPose.Think, tr("ДУМАЮ", "THINKING"))
         generation = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -376,7 +374,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                         }
                     }
                     val action = executeAssistantAction(context, runtime, command)
-                    if (!action.success) { failure(action.message); return@launch }
+                    if (!action.completed) { failure(action.message); return@launch }
                     result = action.message
                 } else {
                     val settings = readModelSettings(app)
