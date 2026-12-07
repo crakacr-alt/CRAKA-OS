@@ -1,9 +1,9 @@
 package dev.omalauncher.craka
 
-import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
@@ -17,29 +17,18 @@ import java.util.Locale
 class CrakaVoiceInteraction : VoiceInteractionService()
 
 class CrakaVoiceSessionService : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession = CrakaVoiceSession(this)
-}
-
-private class CrakaVoiceSession(private val app: Context) : VoiceInteractionSession(app) {
-    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
-        super.onPrepareShow(args, showFlags)
-        setUiEnabled(false)
-        setDisabledShowContext(SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT)
-    }
-
-    override fun onShow(args: Bundle?, showFlags: Int) {
-        super.onShow(args, showFlags)
-        val intent = Intent(app, AssistantActivity::class.java).setAction(Intent.ACTION_ASSIST)
-            .putExtra(AssistantActivity.COMPACT, true)
-        if (Build.VERSION.SDK_INT >= 34) startAssistantActivity(intent, Bundle()) else startVoiceActivity(intent)
-    }
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession = SenkoVoiceSession(this)
 }
 
 class CrakaRecognitionService : RecognitionService() {
     private var active: Speech? = null
     private var callback: Callback? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var timeout: Runnable? = null
+    private fun clearTimeout() { timeout?.let(handler::removeCallbacks); timeout = null }
 
     override fun onStartListening(recognizerIntent: Intent, listener: Callback) {
+        if (active != null) { listener.error(SpeechRecognizer.ERROR_RECOGNIZER_BUSY); return }
         val locale = recognizerIntent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.let(Locale::forLanguageTag)
             ?: Locale.getDefault()
         if (!ParakeetModel.used(this, locale)) {
@@ -51,6 +40,7 @@ class CrakaRecognitionService : RecognitionService() {
         active = speech
         speech.start(hold = false, quietStop = 1700, waitStop = 10_000) { text ->
             if (active === speech) {
+                clearTimeout()
                 active = null
                 callback = null
                 if (text.isBlank()) runCatching { listener.error(SpeechRecognizer.ERROR_NO_MATCH) }
@@ -60,7 +50,17 @@ class CrakaRecognitionService : RecognitionService() {
         if (speech.error != null) {
             reset()
             listener.error(SpeechRecognizer.ERROR_AUDIO)
-        } else listener.readyForSpeech(Bundle())
+        } else {
+            listener.readyForSpeech(Bundle())
+            if (active === speech) {
+                timeout = Runnable {
+                    if (active === speech) {
+                        reset()
+                        runCatching { listener.error(SpeechRecognizer.ERROR_SPEECH_TIMEOUT) }
+                    }
+                }.also { handler.postDelayed(it, 25_000) }
+            }
+        }
     }
 
     override fun onStopListening(listener: Callback) {
@@ -77,8 +77,10 @@ class CrakaRecognitionService : RecognitionService() {
     }
 
     private fun reset() {
-        active?.cancel()
+        clearTimeout()
+        val previous = active
         active = null
         callback = null
+        previous?.cancel()
     }
 }

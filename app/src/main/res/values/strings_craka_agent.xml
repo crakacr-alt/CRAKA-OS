@@ -1,0 +1,14 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="craka_agent_terminal">OpenCode agent</string>
+    <string name="craka_mcp_manage">MCP servers</string>
+    <string name="craka_mcp_notice">Add trusted HTTPS or localhost HTTP endpoints without credentials in the URL. Select servers for this session only. Remote tools may receive task data; authenticate in OpenCode /mcps and review each tool request. Local stdio processes are not supported here yet.</string>
+    <string name="craka_mcp_name">Name (letters, digits, - and _)</string>
+    <string name="craka_mcp_url">HTTPS or localhost MCP endpoint</string>
+    <string name="craka_mcp_add">Add server</string>
+    <string name="craka_mcp_remove">Remove</string>
+    <string name="craka_mcp_launch">Start selected MCP session</string>
+    <string name="craka_mcp_import_hint">Paste MCP JSON (HTTPS or localhost)</string>
+    <string name="craka_mcp_import">Import configuration</string>
+    <string name="craka_mcp_import_failed">Invalid or unsupported configuration.</string>
+    <string name="craka_mcp_import_result">Added: %1$d · skipped: %2$d</string>
+</resources>

@@ -27,6 +27,29 @@ class LayeredCharacterTest {
         assertEquals(listOf("laugh", "emotion"), CharacterPose.Laugh.layeredStates)
         assertEquals(listOf("walk", "walk_right", "interact"), CharacterPose.Walk.layeredStates)
         assertEquals(listOf("play", "interact"), CharacterPose.Play.layeredStates)
+        assertEquals(listOf("eat", "tea"), CharacterPose.Eat.layeredStates)
+        assertEquals(listOf("study", "read", "work"), CharacterPose.Study.layeredStates)
+        assertEquals(listOf("fall", "error"), CharacterPose.Fall.layeredStates)
+    }
+
+    @Test fun previewEnumeratesEveryDeclaredStateWithoutInventingAliases() {
+        val data = manifest()
+        val states = data.getJSONObject("states")
+        states.put("wave", JSONObject().put("body", "still"))
+        states.put("appear", JSONObject().put("body", "still"))
+        val character = parseLayeredCharacter(data)
+        assertEquals(listOf("idle", "appear", "talk", "wave"), character.previewStateNames())
+        assertEquals(setOf(CharacterZone.Body), character.states.getValue("wave").keys)
+    }
+
+    @Test fun independentHandsAreOptionalAndOrderedBeforeEffects() {
+        val data = manifest()
+        data.getJSONObject("states").getJSONObject("idle").put("hands", "talking")
+        val character = parseLayeredCharacter(data)
+        assertEquals(listOf(mouth, body), character.tracks(listOf("idle")).getValue(CharacterZone.Hands).frames)
+        assertTrue(CharacterZone.Hands.ordinal > CharacterZone.Body.ordinal)
+        assertTrue(CharacterZone.Hands.ordinal < CharacterZone.Effects.ordinal)
+        assertFalse(CharacterZone.Hands in parseLayeredCharacter(manifest()).tracks(listOf("idle")))
     }
 
     @Test fun samplesTheTrackClockAndHoldsTheLastFrameOfOneShots() {

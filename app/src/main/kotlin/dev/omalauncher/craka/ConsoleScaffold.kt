@@ -2,7 +2,6 @@ package dev.omalauncher.craka
 
 import android.content.Context
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,14 +61,14 @@ internal fun ConsoleInput(
 ) {
     BasicTextField(
         text, { update(it.take(MAX_AGENT_TASK)) },
-        modifier.background(ConsoleSurface).border(1.dp, ConsoleEdge).heightIn(min = 45.dp, max = 120.dp),
-        textStyle = TextStyle(color = Ink, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 19.sp),
+        modifier.cliChrome(optical = false).heightIn(min = 48.dp, max = 120.dp),
+        textStyle = TextStyle(color = Ink, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 21.sp),
         cursorBrush = SolidColor(Mint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { submit() }),
         decorationBox = { input ->
             Box(Modifier.fillMaxWidth().padding(11.dp), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) CrakaText(placeholder, color = Muted, mono = true, size = 12)
+                if (text.isEmpty()) CrakaText(placeholder, color = Muted, size = 13)
                 input()
             }
         },

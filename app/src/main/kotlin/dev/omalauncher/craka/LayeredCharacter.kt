@@ -10,7 +10,7 @@ private const val MaxPackAssets = 12_000
 private val framePath = Regex("frames/(?:[a-zA-Z0-9_-]{1,48}/){0,4}[a-zA-Z0-9_-]{1,80}\\.(png|webp)")
 
 internal enum class CharacterZone {
-    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Effects,
+    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Hands, Effects,
 }
 
 internal data class CharacterTrack(val frames: List<String>, val fps: Int, val loop: Boolean) {
@@ -41,6 +41,8 @@ internal data class LayeredCharacter(
     val visemes: Map<String, String> = emptyMap(),
     val blendMs: Map<CharacterZone, Int> = emptyMap(),
 ) {
+    fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState }.sorted()
+
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
