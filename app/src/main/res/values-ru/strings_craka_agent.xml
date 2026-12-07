@@ -1,13 +1,13 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="craka_agent_terminal">Агент OpenCode</string>
     <string name="craka_mcp_manage">MCP-серверы</string>
-    <string name="craka_mcp_notice">Добавляй только доверенные HTTPS-адреса без ключей в URL. Выбери серверы только для этого сеанса. Внешние инструменты могут получить данные задачи; авторизуйся в OpenCode /mcps и проверяй каждый запрос. Локальные процессы stdio пока не поддерживаются.</string>
-    <string name="craka_mcp_name">Имя (строчные буквы и цифры)</string>
-    <string name="craka_mcp_url">HTTPS-адрес MCP</string>
+    <string name="craka_mcp_notice">Добавляй доверенные HTTPS-адреса или HTTP на localhost, без ключей в URL. Выбери серверы только для этого сеанса. Внешние инструменты могут получить данные задачи; авторизуйся в OpenCode /mcps и проверяй каждый запрос. Локальные процессы stdio пока не поддерживаются.</string>
+    <string name="craka_mcp_name">Имя (буквы, цифры, - и _)</string>
+    <string name="craka_mcp_url">HTTPS или localhost MCP</string>
     <string name="craka_mcp_add">Добавить сервер</string>
     <string name="craka_mcp_remove">Удалить</string>
     <string name="craka_mcp_launch">Запустить выбранный MCP-сеанс</string>
-    <string name="craka_mcp_import_hint">Вставь JSON MCP (только HTTPS-серверы)</string>
+    <string name="craka_mcp_import_hint">Вставь JSON MCP (HTTPS или localhost)</string>
     <string name="craka_mcp_import">Импорт конфигурации</string>
     <string name="craka_mcp_import_failed">Некорректная или неподдерживаемая конфигурация.</string>
     <string name="craka_mcp_import_result">Добавлено: %1$d · пропущено: %2$d</string>

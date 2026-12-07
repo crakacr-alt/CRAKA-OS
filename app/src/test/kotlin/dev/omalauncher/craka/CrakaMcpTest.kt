@@ -11,6 +11,8 @@ class CrakaMcpTest {
         assertFalse(remote.config().getBoolean("codemode"))
         assertNull(parseCrakaMcpRemote("bad*", "https://example.org/mcp"))
         assertNull(parseCrakaMcpRemote("docs", "http://example.org/mcp"))
+        assertNotNull(parseCrakaMcpRemote("my-server", "http://127.0.0.1:8080/mcp"))
+        assertNull(parseCrakaMcpRemote("docs", "http://192.168.1.2/mcp"))
         assertNull(parseCrakaMcpRemote("docs", "https://user:pass@example.org/mcp"))
         assertNull(parseCrakaMcpRemote("docs", "https://example.org/mcp?token=secret"))
     }

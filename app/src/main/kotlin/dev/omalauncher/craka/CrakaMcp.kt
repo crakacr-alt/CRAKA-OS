@@ -19,9 +19,10 @@ internal const val MAX_CRAKA_MCP = 8
 
 internal data class CrakaMcpRemote(val name: String, val url: String) {
     init {
-        require(name.matches(Regex("mcp_[a-z][a-z0-9]{0,23}")))
+        require(name.matches(Regex("mcp_[a-z][a-z0-9_-]{0,23}")))
         val uri = URI(url)
-        require(url.length <= 2048 && uri.scheme == "https" && uri.host != null &&
+        val loopback = uri.host?.lowercase(java.util.Locale.ROOT) in setOf("localhost", "127.0.0.1", "[::1]", "::1")
+        require(url.length <= 2048 && (uri.scheme == "https" || uri.scheme == "http" && loopback) && uri.host != null &&
             uri.userInfo == null && uri.query == null && uri.fragment == null && !looksLikeSecret(url))
     }
     fun config() = JSONObject().put("type", "remote").put("url", url).put("codemode", false)
@@ -29,7 +30,7 @@ internal data class CrakaMcpRemote(val name: String, val url: String) {
 }
 
 internal fun parseCrakaMcpRemote(name: String, url: String): CrakaMcpRemote? = runCatching {
-    CrakaMcpRemote("mcp_" + name.trim(), url.trim())
+    CrakaMcpRemote("mcp_" + name.trim().lowercase(java.util.Locale.ROOT), url.trim())
 }.getOrNull()
 
 internal data class CrakaMcpImport(val remotes: List<CrakaMcpRemote>, val skipped: Int)
