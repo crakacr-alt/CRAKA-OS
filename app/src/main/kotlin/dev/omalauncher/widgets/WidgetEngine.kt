@@ -1179,7 +1179,7 @@ class WidgetEngine(
             theme…); `--device=<name>` picks one when there are several.
             """.trimIndent() + "\n"
 
-        internal fun agentGuide(limits: BuildLimits) = AGENT_GUIDE + limits.guide
+        internal fun agentGuide(limits: BuildLimits) = AGENT_GUIDE + "\n## CRAKA OS\n" + dev.omalauncher.craka.crakaSystemKnowledge + "\n" + limits.guide
 
         private fun agentGuideCopy(limits: BuildLimits) =
             agentGuide(limits).replaceFirst(

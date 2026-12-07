@@ -96,7 +96,7 @@ class AssistantActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         compactRequest = intent.getBooleanExtra(COMPACT, false)
-        setContent { Assistant() }
+        setContent { androidx.compose.runtime.CompositionLocalProvider(LocalCrakaCli provides true) { Assistant() } }
     }
 
     override fun onNewIntent(intent: Intent) {

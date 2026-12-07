@@ -87,11 +87,11 @@ internal fun Action(
     val cli = LocalCrakaCli.current
     Box(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .then(if (cli) Modifier.cliChrome(focused = highlight && enabled, control = true) else Modifier.clip(ControlShape).background(if (highlight) SelectedControl else Panel).border(1.dp, if (enabled && highlight) Mint.copy(alpha = .58f) else Line, ControlShape))
+            .then(if (cli) Modifier else Modifier.clip(ControlShape).background(if (highlight) SelectedControl else Panel).border(1.dp, if (enabled && highlight) Mint.copy(alpha = .58f) else Line, ControlShape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        CrakaText(if (cli) "[ $text ]" else text, color = if (!enabled) Muted else if (cli) CliAccent else Ink, size = 13, bold = !cli || highlight, maxLines = 2)
+        CrakaText(if (cli) "[ $text ]" else text, color = if (!enabled) Muted else if (cli && highlight) CliAccent else Ink, size = 13, bold = !cli || highlight, maxLines = 2)
     }
 }

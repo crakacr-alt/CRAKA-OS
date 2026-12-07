@@ -75,7 +75,7 @@ class CrakaActivity : ComponentActivity() {
             INFRA -> R.string.craka_auto_infra
             else -> R.string.craka_settings
         }
-        val cli = tool in setOf(SERVERS, SSH, FILES, NETWORK, GIT, INFRA, MONITOR, SYSTEM)
+        val cli = true
         setContent {
             CompositionLocalProvider(LocalCrakaCli provides cli) {
             CliGlassHost(runtime, cli) {
