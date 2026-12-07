@@ -42,6 +42,7 @@ extensions.configure<ApplicationExtension> {
         targetSdk = 37
         versionCode = 22
         versionName = "0.9.5-preview"
+        testInstrumentationRunner = "dev.omalauncher.review.ScreenCaptureInstrumentation"
         ndk { abiFilters += "arm64-v8a" }
     }
 

@@ -100,6 +100,16 @@ jobs:
           cp "$apk" preview-evidence/
           printf '%s\n' "$GITHUB_SHA" > preview-evidence/source-sha.txt
           (cd preview-evidence && sha256sum ./*.apk > SHA256SUMS)
+      - name: Build screen-review test APK
+        if: success()
+        run: ./gradlew :app:assembleFossDebugAndroidTest
+      - name: Upload screen-review test APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-screen-review-${{ github.sha }}
+          path: app/build/outputs/apk/androidTest/foss/debug/*.apk
+          if-no-files-found: error
       - name: Upload debug preview APK (not compatible release signing)
         if: success()
         uses: actions/upload-artifact@v7
