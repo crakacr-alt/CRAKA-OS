@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">CRAKA OS</string>
+    <string name="craka_preview_app_name" translatable="false">CRAKA OS Preview</string>
     <string name="wallpaper_label">Omarchy</string>
     <string name="wallpaper_description">The current Omarchy theme background. System colors follow the theme.</string>
     <!-- Names of the app's windows in Recents. -->

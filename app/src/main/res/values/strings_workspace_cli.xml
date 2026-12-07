@@ -1,0 +1,23 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="craka_cli_help">Show commands</string>
+    <string name="craka_cli_status">System status</string>
+    <string name="craka_cli_intro">Workspace command menu. Open terminal for a real Linux shell.</string>
+    <string name="craka_cli_help_text">Available commands are listed above. Tap any command or type its exact name.</string>
+    <string name="craka_cli_start_first">Start Linux before opening the terminal.</string>
+    <string name="craka_cli_unknown">Unknown workspace command. Use help or open the real terminal.</string>
+    <string name="craka_cli_system">System</string>
+    <string name="craka_cli_prompt">Command prompt</string>
+    <string name="craka_cli_run">Run</string>
+    <string name="craka_chat_welcome">What are we working on?</string>
+    <string name="craka_chat_tools">Tools</string>
+    <string name="craka_chat_hide_tools">Hide tools</string>
+    <string name="craka_cli_clear">Clear workspace output</string>
+    <string name="craka_cli_history">Command history</string>
+    <string name="craka_monitor_title">Server monitor</string>
+    <string name="craka_monitor_intro">Choose a saved Linux server, then request a read-only status check. No background polling.</string>
+    <string name="craka_monitor_refresh">Read status</string>
+    <string name="craka_monitor_failed">Status check failed. Verify the pinned host key, credentials and connection.</string>
+    <string name="craka_monitor_result">Checked %1$s · exit %2$d</string>
+    <string name="craka_cli_opencode">OpenCode terminal</string>
+    <string name="craka_cli_process_unavailable">Process snapshot unavailable. Open btop or check Linux.</string>
+</resources>
