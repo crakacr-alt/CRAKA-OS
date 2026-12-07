@@ -245,6 +245,9 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
     }
     var showPackPreview by remember(revision) { mutableStateOf(false) }
     var selectedState by remember(revision) { mutableIntStateOf(0) }
+    var secretTaps by remember(revision) { mutableIntStateOf(0) }
+    var lastSecretTap by remember(revision) { mutableLongStateOf(0L) }
+    var showSecret by remember(revision) { mutableStateOf(false) }
     val packPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null && !busy) {
             busy = true
@@ -296,7 +299,26 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
         }
     }
     SurfaceCard(Modifier.fillMaxWidth()) {
-        CrakaText(stringResource(R.string.assistant_character), size = 17, bold = true)
+        val privatePack = layeredPreview?.takeIf { it.hasPrivateEasterEgg() }
+        val secretTrigger = if (privatePack != null && !busy) Modifier.clickable {
+            val now = android.os.SystemClock.elapsedRealtime()
+            secretTaps = if (now - lastSecretTap <= 1500L) secretTaps + 1 else 1
+            lastSecretTap = now
+            if (secretTaps >= 7) {
+                secretTaps = 0
+                showSecret = true
+            }
+        } else Modifier
+        CrakaText(stringResource(R.string.assistant_character), modifier = secretTrigger, size = 17, bold = true)
+        if (showSecret && privatePack != null && !busy) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showSecret = false }) {
+                SurfaceCard(Modifier.fillMaxWidth()) {
+                    LayeredCharacterArt(privatePack, CharacterPose.Idle, null, CharacterQuality.Static,
+                        Modifier.fillMaxWidth().height(360.dp).clickable { showSecret = false }, exactState = PRIVATE_COMPANION_STATE)
+                    Action(stringResource(R.string.craka_close)) { showSecret = false }
+                }
+            }
+        }
         Action(stringResource(if (visible) R.string.character_pack_hide else R.string.character_pack_show), onClick = toggleVisible)
         Action(stringResource(R.string.assistant_character_pose, stringResource(pose.label)), enabled = !busy) {
             pose = CharacterPose.entries[(pose.ordinal + 1) % CharacterPose.entries.size]

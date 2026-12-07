@@ -7,6 +7,7 @@ internal const val LayeredPackLimit = 512 * 1024 * 1024
 internal const val LayeredManifestLimit = 4 * 1024 * 1024
 private const val ExpandedPackLimit = 768 * 1024 * 1024
 private const val MaxPackAssets = 12_000
+internal const val PRIVATE_COMPANION_STATE = "private_easter_egg"
 private val framePath = Regex("frames/(?:[a-zA-Z0-9_-]{1,48}/){0,4}[a-zA-Z0-9_-]{1,80}\\.(png|webp)")
 
 internal enum class CharacterZone {
@@ -41,7 +42,10 @@ internal data class LayeredCharacter(
     val visemes: Map<String, String> = emptyMap(),
     val blendMs: Map<CharacterZone, Int> = emptyMap(),
 ) {
-    fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState }.sorted()
+    fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState && it != PRIVATE_COMPANION_STATE }.sorted()
+
+    fun hasPrivateEasterEgg(): Boolean = PRIVATE_COMPANION_STATE in states &&
+        PRIVATE_COMPANION_STATE != defaultState && PRIVATE_COMPANION_STATE != fallback
 
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 

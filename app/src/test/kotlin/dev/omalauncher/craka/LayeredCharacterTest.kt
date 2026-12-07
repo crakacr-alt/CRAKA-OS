@@ -42,6 +42,18 @@ class LayeredCharacterTest {
         assertEquals(setOf(CharacterZone.Body), character.states.getValue("wave").keys)
     }
 
+    @Test fun privateEasterEggIsNotPartOfNormalPreview() {
+        val data = manifest()
+        assertFalse(parseLayeredCharacter(data).hasPrivateEasterEgg())
+        data.getJSONObject("states").put(PRIVATE_COMPANION_STATE, JSONObject().put("body", "still"))
+        val character = parseLayeredCharacter(data)
+        assertTrue(character.hasPrivateEasterEgg())
+        assertFalse(PRIVATE_COMPANION_STATE in character.previewStateNames())
+        assertEquals(setOf(CharacterZone.Body), character.states.getValue(PRIVATE_COMPANION_STATE).keys)
+        data.put("fallback", PRIVATE_COMPANION_STATE)
+        assertFalse(parseLayeredCharacter(data).hasPrivateEasterEgg())
+    }
+
     @Test fun independentHandsAreOptionalAndOrderedBeforeEffects() {
         val data = manifest()
         data.getJSONObject("states").getJSONObject("idle").put("hands", "talking")
