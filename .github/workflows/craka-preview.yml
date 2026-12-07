@@ -80,10 +80,30 @@ jobs:
             app/build/reports/
             owl/build/reports/
           if-no-files-found: warn
+      - name: Verify preview APK and write install evidence
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/foss/debug/*.apk)
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          mkdir -p preview-evidence
+          unzip -tq "$apk"
+          "$tools/apksigner" verify --print-certs "$apk" > preview-evidence/certificate.txt
+          "$tools/aapt" dump badging "$apk" > preview-evidence/badging.txt
+          grep -q "^package: name='io.craka.os.community.preview' versionCode='27' versionName='0.9.10-preview'" preview-evidence/badging.txt
+          cp "$apk" preview-evidence/
+          printf '%s\n' "$GITHUB_SHA" > preview-evidence/source-sha.txt
+          (cd preview-evidence && sha256sum ./*.apk > SHA256SUMS)
       - name: Upload debug preview APK (not compatible release signing)
         if: success()
         uses: actions/upload-artifact@v7
         with:
           name: craka-preview-${{ github.sha }}
-          path: app/build/outputs/apk/foss/debug/*.apk
+          path: preview-evidence/
           if-no-files-found: error

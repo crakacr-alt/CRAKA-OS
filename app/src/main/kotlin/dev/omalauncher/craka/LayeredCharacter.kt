@@ -7,10 +7,11 @@ internal const val LayeredPackLimit = 512 * 1024 * 1024
 internal const val LayeredManifestLimit = 4 * 1024 * 1024
 private const val ExpandedPackLimit = 768 * 1024 * 1024
 private const val MaxPackAssets = 12_000
+internal const val PRIVATE_COMPANION_STATE = "private_easter_egg"
 private val framePath = Regex("frames/(?:[a-zA-Z0-9_-]{1,48}/){0,4}[a-zA-Z0-9_-]{1,80}\\.(png|webp)")
 
 internal enum class CharacterZone {
-    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Effects,
+    Tail, Body, Clothes, Hair, Ears, Face, Eyes, Mouth, Hands, Effects,
 }
 
 internal data class CharacterTrack(val frames: List<String>, val fps: Int, val loop: Boolean) {
@@ -41,11 +42,15 @@ internal data class LayeredCharacter(
     val visemes: Map<String, String> = emptyMap(),
     val blendMs: Map<CharacterZone, Int> = emptyMap(),
 ) {
+    fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState && it != PRIVATE_COMPANION_STATE }.sorted()
+
+    fun hasPrivateEasterEgg(): Boolean = PRIVATE_COMPANION_STATE in states
+
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
         (statesToTry + if (statesToTry == listOf("idle")) defaultState else fallback)
-            .firstNotNullOf { states[it] }
+            .firstNotNullOf { state -> states[state].takeUnless { state == PRIVATE_COMPANION_STATE } }
 }
 
 internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
@@ -119,6 +124,7 @@ internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
     val defaultState = manifest.getString("default_state")
     val fallback = manifest.optString("fallback", defaultState)
     require(defaultState in states && fallback in states)
+    require(defaultState != PRIVATE_COMPANION_STATE && fallback != PRIVATE_COMPANION_STATE)
     val blendMs = manifest.optJSONObject("blend_ms")?.let { durations ->
         durations.keys().asSequence().associate { zone ->
             val duration = durations.getInt(zone)

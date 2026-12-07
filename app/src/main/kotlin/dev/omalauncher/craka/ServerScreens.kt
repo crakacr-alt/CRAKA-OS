@@ -67,6 +67,11 @@ internal fun ProfileScreen(store: ProfileStore, open: (String) -> Unit) {
                         CrakaText(stringResource(R.string.craka_edit_profile_first), size = 12, color = Muted)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Action(stringResource(R.string.craka_ssh), enabled = profile.connectable) { store.select(profile.id); open(CrakaActivity.SSH) }
+                        Action(stringResource(R.string.craka_sftp), enabled = profile.connectable) { store.select(profile.id); open(CrakaActivity.FILES) }
+                    }
+                    Action(stringResource(R.string.craka_monitor_title), Modifier.fillMaxWidth(), enabled = profile.connectable) { store.select(profile.id); open(CrakaActivity.MONITOR) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Action(stringResource(R.string.craka_choose), enabled = profile.id != active) { store.select(profile.id) }
                         Action(stringResource(R.string.craka_edit)) { edit = profile }
                         Action(stringResource(R.string.craka_remove)) { removing = profile }
@@ -447,7 +452,7 @@ internal fun SftpScreen(store: ProfileStore, profiles: () -> Unit) {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(rows, key = { it.name }) { row ->
                     Row(
-                        Modifier.fillMaxWidth().background(Panel, Rounded).clickable(enabled = !busy) {
+                        Modifier.fillMaxWidth().then(if (LocalCrakaCli.current) Modifier.cliChrome(control = true) else Modifier.background(Panel, Rounded)).clickable(enabled = !busy) {
                             if (row.isDirectory) {
                                 request { client -> refresh(withContext(Dispatchers.IO) { open(remoteChild(directory, row.name), client) }) }
                             } else menu = row

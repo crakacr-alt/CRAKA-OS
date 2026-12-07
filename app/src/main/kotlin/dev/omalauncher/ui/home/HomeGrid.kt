@@ -91,6 +91,7 @@ private class Grid(
     portraitRows: Int? = null,
     used: Int = 0,
     val per: Int = 1,
+    val insetFaces: Boolean = false,
 ) {
     val height = height
 
@@ -112,7 +113,8 @@ private class Grid(
     fun rect(
         item: HomeItem,
         c: Cell,
-    ) = if (item.isFace) IntRect(0, 0, width, height) else rect(c)
+    ) = if (item.isFace && insetFaces) IntRect(pad.left.coerceIn(0, width), pad.top.coerceIn(0, height), (width - pad.right).coerceIn(pad.left.coerceIn(0, width), width), (height - pad.bottom).coerceIn(pad.top.coerceIn(0, height), height))
+        else if (item.isFace) IntRect(0, 0, width, height) else rect(c)
 
     private fun rect(
         x0: Int,
@@ -277,6 +279,7 @@ internal fun HomeGrid(
     compactRows: Boolean = false,
     side: HomeSide? = null,
     per: Int = 1,
+    insetFaces: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -326,12 +329,12 @@ internal fun HomeGrid(
         }
         val cols = layout.columns
         val grid =
-            remember(width, height, gap, pad, cols, turned, windowSize, used, per) {
-                Grid(width, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, used, per)
+            remember(width, height, gap, pad, cols, turned, windowSize, used, per, insetFaces) {
+                Grid(width, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, used, per, insetFaces)
             }
         val wide =
             remember(grid, constraints.maxWidth) {
-                if (per == 1) grid else Grid(constraints.maxWidth, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, grid.rows)
+                if (per == 1) grid else Grid(constraints.maxWidth, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, grid.rows, insetFaces = insetFaces)
             }
         if (!turned) SideEffect { layout.setPortraitRows(windowSize, grid.rows) }
         SideEffect {

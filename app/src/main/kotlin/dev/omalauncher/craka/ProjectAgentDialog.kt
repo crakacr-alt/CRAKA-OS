@@ -50,6 +50,8 @@ internal fun ProjectAgentDialog(
     run: (String, String, Boolean) -> Unit,
     repair: (String, String) -> Unit,
     repairTracked: (ProjectQueueItem, String) -> Unit,
+    runMcp: (String, String, List<CrakaMcpRemote>) -> Unit,
+    localModel: Boolean,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -59,6 +61,7 @@ internal fun ProjectAgentDialog(
     var name by remember { mutableStateOf("") }
     var localError by remember { mutableStateOf(false) }
     var cloudSettings by remember { mutableStateOf(false) }
+    var mcpOpen by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var checkTask by remember { mutableStateOf<Job?>(null) }
     var checkChoice by remember { mutableStateOf<ProjectCheck?>(null) }
@@ -338,6 +341,11 @@ internal fun ProjectAgentDialog(
             val canRun = ready && project in projects && task.isNotBlank() && !locked
             Action(stringResource(R.string.craka_auto_local), Modifier.fillMaxWidth(), highlight = true, enabled = canRun) {
                 run(project, task.trim(), false)
+            }
+            Action(stringResource(R.string.craka_mcp_manage), Modifier.fillMaxWidth(), enabled = !locked) { mcpOpen = true }
+            if (mcpOpen) CrakaMcpDialog(canRun && localModel, { mcpOpen = false }) { servers ->
+                mcpOpen = false
+                runMcp(project, task.trim(), servers)
             }
             CrakaText(stringResource(R.string.craka_auto_source), color = Muted, size = 12)
             Action(stringResource(R.string.craka_auto_cloud), Modifier.fillMaxWidth(), enabled = canRun) {

@@ -26,7 +26,7 @@ internal fun saveCloudPlanner(context: Context, settings: CloudPlannerSettings) 
     }
 }
 
-internal fun cloudProjectPlan(settings: CloudPlannerSettings, task: String): String {
+internal fun cloudProjectPlan(settings: CloudPlannerSettings, task: String, instructions: String = "Draft a concrete implementation plan for a local coding assistant. Keep it self-contained and use the user's language. Include scope, small implementation steps and acceptance checks. Stay within ordinary software development. Do not fetch resources or request credentials.", maxOutputTokens: Int = 2500): String {
     require(settings.valid && task.isNotBlank() && task.length <= MAX_AGENT_TASK)
     val connection = URI("https://api.openai.com/v1/responses").toURL().openConnection() as HttpsURLConnection
     try {
@@ -38,8 +38,8 @@ internal fun cloudProjectPlan(settings: CloudPlannerSettings, task: String): Str
         connection.setRequestProperty("Authorization", "Bearer " + settings.key)
         connection.setRequestProperty("Content-Type", "application/json")
         val response = JSONObject().put("model", settings.model).put("input", task).put("store", false)
-            .put("instructions", "Draft a concrete implementation plan for a local coding assistant. Keep it self-contained and use the user's language. Include scope, small implementation steps and acceptance checks. Stay within ordinary software development. Do not fetch resources or request credentials.")
-            .put("max_output_tokens", 2500).toString().encodeToByteArray()
+            .put("instructions", instructions)
+            .put("max_output_tokens", maxOutputTokens.coerceIn(128, 2500)).toString().encodeToByteArray()
         connection.setFixedLengthStreamingMode(response.size)
         connection.outputStream.use { it.write(response) }
         val status = connection.responseCode

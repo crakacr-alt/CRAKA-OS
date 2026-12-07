@@ -1,0 +1,5 @@
+reference/*
+source/*
+*.zip
+!reference/.gitkeep
+!source/.gitkeep
