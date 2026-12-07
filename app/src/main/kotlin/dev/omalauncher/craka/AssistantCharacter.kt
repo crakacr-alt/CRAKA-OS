@@ -235,12 +235,14 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
     val present = remember(pose, revision) { characterFile(context, pose).isFile }
     val pack = remember(context) { characterPack(context) }
     val hasPack = remember(pack, revision) { pack.installed }
-    val layeredPreview by produceState<LayeredCharacter?>(null, pack, revision) {
-        value = withContext(Dispatchers.IO) {
-            runCatching { pack.open()?.use { zip ->
-                val manifest = zip.manifest()
-                if (manifest.getInt("schema_version") == 2) parseLayeredCharacter(manifest) else null
-            } }.getOrNull()
+    val layeredPreview by key(pack, revision) {
+        produceState<LayeredCharacter?>(null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { pack.open()?.use { zip ->
+                    val manifest = zip.manifest()
+                    if (manifest.getInt("schema_version") == 2) parseLayeredCharacter(manifest) else null
+                } }.getOrNull()
+            }
         }
     }
     var showPackPreview by remember(revision) { mutableStateOf(false) }
@@ -310,7 +312,7 @@ internal fun CharacterSettings(visible: Boolean, toggleVisible: () -> Unit, prev
             }
         } else Modifier
         CrakaText(stringResource(R.string.assistant_character), modifier = secretTrigger, size = 17, bold = true)
-        if (showSecret && privatePack != null && !busy) {
+        if (showSecret && privatePack != null && !busy && companionResumed()) {
             androidx.compose.ui.window.Dialog(onDismissRequest = { showSecret = false }) {
                 SurfaceCard(Modifier.fillMaxWidth()) {
                     LayeredCharacterArt(privatePack, CharacterPose.Idle, null, CharacterQuality.Static,

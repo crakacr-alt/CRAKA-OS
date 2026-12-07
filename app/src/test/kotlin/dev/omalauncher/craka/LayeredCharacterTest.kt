@@ -45,13 +45,20 @@ class LayeredCharacterTest {
     @Test fun privateEasterEggIsNotPartOfNormalPreview() {
         val data = manifest()
         assertFalse(parseLayeredCharacter(data).hasPrivateEasterEgg())
-        data.getJSONObject("states").put(PRIVATE_COMPANION_STATE, JSONObject().put("body", "still"))
+        data.getJSONObject("states").put(PRIVATE_COMPANION_STATE, JSONObject().put("body", "talking"))
         val character = parseLayeredCharacter(data)
         assertTrue(character.hasPrivateEasterEgg())
         assertFalse(PRIVATE_COMPANION_STATE in character.previewStateNames())
         assertEquals(setOf(CharacterZone.Body), character.states.getValue(PRIVATE_COMPANION_STATE).keys)
-        data.put("fallback", PRIVATE_COMPANION_STATE)
-        assertFalse(parseLayeredCharacter(data).hasPrivateEasterEgg())
+        assertEquals(character.tracks(listOf("idle")), character.tracks(listOf(PRIVATE_COMPANION_STATE)))
+    }
+
+    @Test fun privateEasterEggCannotBeTheDefaultOrFallback() {
+        for (field in listOf("default_state", "fallback")) {
+            val data = manifest().put(field, PRIVATE_COMPANION_STATE)
+            data.getJSONObject("states").put(PRIVATE_COMPANION_STATE, JSONObject().put("body", "still"))
+            assertThrows(IllegalArgumentException::class.java) { parseLayeredCharacter(data) }
+        }
     }
 
     @Test fun independentHandsAreOptionalAndOrderedBeforeEffects() {

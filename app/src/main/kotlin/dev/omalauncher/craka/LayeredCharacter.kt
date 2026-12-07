@@ -44,14 +44,13 @@ internal data class LayeredCharacter(
 ) {
     fun previewStateNames(): List<String> = listOf(defaultState) + states.keys.filter { it != defaultState && it != PRIVATE_COMPANION_STATE }.sorted()
 
-    fun hasPrivateEasterEgg(): Boolean = PRIVATE_COMPANION_STATE in states &&
-        PRIVATE_COMPANION_STATE != defaultState && PRIVATE_COMPANION_STATE != fallback
+    fun hasPrivateEasterEgg(): Boolean = PRIVATE_COMPANION_STATE in states
 
     fun region(path: String) = regions[path] ?: CharacterRegion(0, 0, width, height)
 
     fun tracks(statesToTry: List<String>): Map<CharacterZone, CharacterTrack> =
         (statesToTry + if (statesToTry == listOf("idle")) defaultState else fallback)
-            .firstNotNullOf { states[it] }
+            .firstNotNullOf { state -> states[state].takeUnless { state == PRIVATE_COMPANION_STATE } }
 }
 
 internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
@@ -125,6 +124,7 @@ internal fun parseLayeredCharacter(manifest: JSONObject): LayeredCharacter {
     val defaultState = manifest.getString("default_state")
     val fallback = manifest.optString("fallback", defaultState)
     require(defaultState in states && fallback in states)
+    require(defaultState != PRIVATE_COMPANION_STATE && fallback != PRIVATE_COMPANION_STATE)
     val blendMs = manifest.optJSONObject("blend_ms")?.let { durations ->
         durations.keys().asSequence().associate { zone ->
             val duration = durations.getInt(zone)
