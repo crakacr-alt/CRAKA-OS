@@ -12,6 +12,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.text.format.Formatter
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +43,13 @@ import dev.omalauncher.craka.SenkoDesktopWidget
 import dev.omalauncher.craka.senkoWidgetEnabled
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
+import dev.omalauncher.craka.AssistantActivity
+import dev.omalauncher.craka.CoreDevice
+import dev.omalauncher.craka.CorePhoneEngine
+import dev.omalauncher.craka.coreDevice
+import dev.omalauncher.craka.senkoMode
+import dev.omalauncher.craka.senkoPrefs
+import kotlinx.coroutines.delay
 import dev.omalauncher.craka.PROJECT_PATH
 import dev.omalauncher.craka.projectDirectories
 import dev.omalauncher.linux.shellQuote
@@ -58,11 +78,37 @@ internal enum class WorkspaceCommand(val token: String, val label: Int) {
     Ai("ai", R.string.craka_desk_open_console),
     Git("git", R.string.craka_git),
     Agent("agent", R.string.craka_auto_open),
+    Senko("senko", R.string.assistant_title),
+    Projects("projects", R.string.craka_desk_projects),
+    Clear("clear", R.string.craka_cli_clear),
+    History("history", R.string.craka_cli_history),
 }
 
 internal fun parseWorkspaceCommand(input: String): WorkspaceCommand? {
     val token = input.trim().lowercase(java.util.Locale.ROOT)
-    return WorkspaceCommand.entries.firstOrNull { it.token == token }
+    return WorkspaceCommand.entries.firstOrNull { it.token == token } ?: when (token) {
+        "system" -> WorkspaceCommand.Status
+        "opencode" -> WorkspaceCommand.Agent
+        else -> null
+    }
+}
+
+internal fun workspaceCompletions(input: String): List<String> {
+    val prefix = input.trim().lowercase(java.util.Locale.ROOT)
+    if (prefix.isEmpty() || prefix.any(Char::isWhitespace)) return emptyList()
+    return (WorkspaceCommand.entries.map { it.token } + listOf("system", "opencode"))
+        .filter { it.startsWith(prefix) }.sorted()
+}
+
+internal fun workspaceHistory(previous: List<String>, command: WorkspaceCommand): List<String> =
+    (previous.filterNot { it == command.token } + command.token).takeLast(30)
+
+private data class CliReading(val device: CoreDevice, val batteryTemperature: Float?)
+
+private fun cliReading(context: android.content.Context): CliReading {
+    val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val raw = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+    return CliReading(coreDevice(context), raw.takeIf { it in -400..1000 }?.div(10f))
 }
 
 @Composable
@@ -82,8 +128,42 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             runCatching { projectDirectories(runtime.proot.home).take(4).map { it.name } }.getOrDefault(emptyList())
         }
     }
-    var input by remember { mutableStateOf("") }
+    var input by remember { mutableStateOf(TextFieldValue("")) }
     var feedback by remember { mutableStateOf<Int?>(null) }
+    var history by remember { mutableStateOf(emptyList<String>()) }
+    var historyIndex by remember { mutableIntStateOf(-1) }
+    var draft by remember { mutableStateOf("") }
+    var showHistory by remember { mutableStateOf(false) }
+    var showCommands by rememberSaveable { mutableStateOf(true) }
+    var lastCommand by remember { mutableStateOf<String?>(null) }
+    val focus = LocalFocusManager.current
+    val reading by produceState<CliReading?>(null, resumed) {
+        while (resumed) {
+            value = withContext(Dispatchers.IO) { runCatching { cliReading(context) }.getOrNull() }
+            delay(10_000)
+        }
+    }
+    val loaded by CorePhoneEngine.loaded.collectAsState()
+    fun setInput(value: String) { input = TextFieldValue(value, TextRange(value.length)) }
+    fun complete() {
+        val matches = workspaceCompletions(input.text)
+        if (matches.size == 1) setInput(matches.single())
+        else if (matches.size > 1) {
+            val common = matches.reduce { a, b -> a.commonPrefixWith(b) }
+            if (common.length > input.text.trim().length) setInput(common)
+        }
+    }
+    fun recall(older: Boolean) {
+        if (history.isEmpty()) return
+        if (older) {
+            if (historyIndex == -1) { draft = input.text; historyIndex = history.lastIndex }
+            else historyIndex = (historyIndex - 1).coerceAtLeast(0)
+            setInput(history[historyIndex])
+        } else if (historyIndex != -1) {
+            if (historyIndex == history.lastIndex) { historyIndex = -1; setInput(draft) }
+            else { historyIndex++; setInput(history[historyIndex]) }
+        }
+    }
     val status = when {
         running -> R.string.craka_desk_running
         phase == LinuxPhase.Stopped -> R.string.craka_desk_stopped
@@ -93,8 +173,12 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     fun tool(route: String) = CrakaActivity.open(context, route)
     fun execute(command: WorkspaceCommand) {
         feedback = null
+        showHistory = false
+        lastCommand = command.token
+        if (command != WorkspaceCommand.Clear && command != WorkspaceCommand.History) history = workspaceHistory(history, command)
+        historyIndex = -1
         when (command) {
-            WorkspaceCommand.Help -> feedback = R.string.craka_cli_help_text
+            WorkspaceCommand.Help -> { showCommands = true; feedback = R.string.craka_cli_help_text }
             WorkspaceCommand.Status -> feedback = status
             WorkspaceCommand.Terminal -> if (running) runtime.terminal(null, resources.getString(R.string.craka_terminal))
                 else feedback = R.string.craka_cli_start_first
@@ -113,11 +197,17 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
             WorkspaceCommand.Ai -> tool(CrakaActivity.AI)
             WorkspaceCommand.Git -> tool(CrakaActivity.GIT)
             WorkspaceCommand.Agent -> CrakaActivity.open(context, CrakaActivity.AI, reviewTask = true)
+            WorkspaceCommand.Senko -> context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true))
+            WorkspaceCommand.Projects -> { showCommands = true; feedback = R.string.craka_desk_projects_hint }
+            WorkspaceCommand.Clear -> { lastCommand = null; showCommands = false; showHistory = false }
+            WorkspaceCommand.History -> showHistory = true
         }
     }
     fun submit() {
-        val command = parseWorkspaceCommand(input)
-        input = ""
+        if (input.text.isBlank()) return
+        val command = parseWorkspaceCommand(input.text)
+        setInput("")
+        focus.clearFocus()
         if (command == null) feedback = R.string.craka_cli_unknown else execute(command)
     }
 
@@ -130,47 +220,86 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
         ) {
             CrakaText("CRAKA OS / ARCH LINUX ARM", color = CliGreen, mono = true, bold = true, size = 17)
             CrakaText(stringResource(status), color = if (running) CliGreen else CliMuted, mono = true, size = 13)
+            reading?.let { sample ->
+                val data = sample.device
+                val ram = Formatter.formatShortFileSize(context, (data.total - data.available).coerceAtLeast(0))
+                val total = Formatter.formatShortFileSize(context, data.total)
+                CrakaText("RAM $ram / $total · CPU ${data.cpus} cores", color = CliInk, mono = true, size = 12)
+                val battery = data.battery.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
+                val temp = sample.batteryTemperature?.let { "${it}°C" } ?: "—"
+                CrakaText("BAT $battery · BAT TEMP $temp", color = CliInk, mono = true, size = 12)
+            }
+            CrakaText("AI ${loaded ?: "—"} · ${senkoMode(senkoPrefs(context)).name}", color = CliGreen, mono = true, size = 12)
             CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 12)
             if (senkoWidgetEnabled()) {
                 Spacer(Modifier.height(6.dp))
                 SenkoDesktopWidget(runtime, Modifier.fillMaxWidth(), cli = true)
             }
-            CliHeading(R.string.craka_cli_system)
-            for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
-                CliCommandRow(command) { execute(command) }
-            CliHeading(R.string.craka_desk_services)
-            for (command in listOf(WorkspaceCommand.Ssh, WorkspaceCommand.Sftp, WorkspaceCommand.Network, WorkspaceCommand.Infra))
-                CliCommandRow(command) { execute(command) }
-            CliHeading(R.string.craka_ai)
-            for (command in listOf(WorkspaceCommand.Ai, WorkspaceCommand.Agent)) CliCommandRow(command) { execute(command) }
-            CliHeading(R.string.craka_desk_projects)
-            if (running && resumed && projects.isNotEmpty()) for (project in projects) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
-                    val path = shellQuote("$PROJECT_PATH/$project")
-                    runtime.terminal("cd -- $path && exec bash -l", project)
-                }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CrakaText("cd", color = CliGreen, mono = true, bold = true)
-                    CrakaText(project, Modifier.weight(1f), color = CliInk, mono = true, maxLines = 2)
-                }
-            } else CrakaText(stringResource(R.string.craka_desk_projects_hint), color = CliMuted, mono = true, size = 12)
-            CliCommandRow(WorkspaceCommand.Git) { execute(WorkspaceCommand.Git) }
             CliHeading(R.string.craka_cli_prompt)
+            lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
             feedback?.let { CrakaText(stringResource(it), color = CliMuted, mono = true, size = 12) }
+            if (showHistory) {
+                if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
+                for ((index, token) in history.withIndex()) CrakaText("${index + 1}  $token", color = CliInk, mono = true, size = 12)
+            }
             Row(Modifier.fillMaxWidth().border(1.dp, CliLine).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CrakaText("craka:~>", color = CliGreen, bold = true, mono = true, size = 13)
-                BasicTextField(input, { input = it.take(80).filterNot(Char::isISOControl) }, Modifier.weight(1f).heightIn(min = 48.dp),
+                BasicTextField(input, { if (it.text.length <= 80 && it.text.none(Char::isISOControl)) { input = it; historyIndex = -1 } },
+                    Modifier.weight(1f).heightIn(min = 48.dp).onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) false
+                        else when (event.key) {
+                            Key.Tab -> { complete(); true }
+                            Key.DirectionUp -> { recall(true); true }
+                            Key.DirectionDown -> { recall(false); true }
+                            else -> false
+                        }
+                    },
                     singleLine = true, textStyle = TextStyle(color = CliInk, fontFamily = FontFamily.Monospace, fontSize = 14.sp),
                     cursorBrush = SolidColor(CliGreen), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { submit() }),
                     decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) {
-                        if (input.isBlank()) CrakaText("help", color = CliMuted, mono = true, size = 13)
+                        if (input.text.isBlank()) CrakaText("help", color = CliMuted, mono = true, size = 13)
                         field()
                     } })
                 Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { submit() }.padding(9.dp), contentAlignment = Alignment.Center) {
                     CrakaText(stringResource(R.string.craka_cli_run), color = CliGreen, mono = true, bold = true, size = 12)
                 }
             }
-            CliCommandRow(WorkspaceCommand.Help) { execute(WorkspaceCommand.Help) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CliKey("TAB", Modifier.weight(1f)) { complete() }
+                CliKey("↑", Modifier.weight(1f)) { recall(true) }
+                CliKey("↓", Modifier.weight(1f)) { recall(false) }
+            }
+            val suggestions = workspaceCompletions(input.text).take(6)
+            if (suggestions.isNotEmpty()) for (token in suggestions) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { setInput(token) }, contentAlignment = Alignment.CenterStart) {
+                    CrakaText("  $token", color = CliGreen, mono = true, size = 12)
+                }
+            }
+            CliCommandRow(WorkspaceCommand.Help) { showCommands = !showCommands }
+            if (showCommands) {
+                CliHeading(R.string.craka_cli_system)
+                for (command in listOf(WorkspaceCommand.Status, WorkspaceCommand.Terminal, WorkspaceCommand.Start, WorkspaceCommand.Setup, WorkspaceCommand.Files, WorkspaceCommand.Apps))
+                    CliCommandRow(command) { execute(command) }
+                CliHeading(R.string.craka_desk_services)
+                for (command in listOf(WorkspaceCommand.Ssh, WorkspaceCommand.Sftp, WorkspaceCommand.Network, WorkspaceCommand.Infra))
+                    CliCommandRow(command) { execute(command) }
+                CliHeading(R.string.craka_ai)
+                for (command in listOf(WorkspaceCommand.Ai, WorkspaceCommand.Agent, WorkspaceCommand.Senko)) CliCommandRow(command) { execute(command) }
+                CliHeading(R.string.craka_desk_projects)
+                if (running && resumed && projects.isNotEmpty()) for (project in projects) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) {
+                        val path = shellQuote("$PROJECT_PATH/$project")
+                        runtime.terminal("cd -- $path && exec bash -l", project)
+                    }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CrakaText("cd", color = CliGreen, mono = true, bold = true)
+                        CrakaText(project, Modifier.weight(1f), color = CliInk, mono = true, maxLines = 2)
+                    }
+                } else CrakaText(stringResource(R.string.craka_desk_projects_hint), color = CliMuted, mono = true, size = 12)
+                CliCommandRow(WorkspaceCommand.Git) { execute(WorkspaceCommand.Git) }
+                CliCommandRow(WorkspaceCommand.History) { execute(WorkspaceCommand.History) }
+                CliCommandRow(WorkspaceCommand.Clear) { execute(WorkspaceCommand.Clear) }
+            }
         }
     }
 }
@@ -188,5 +317,13 @@ private fun CliCommandRow(command: WorkspaceCommand, run: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         CrakaText("> " + command.token, Modifier.widthIn(min = 90.dp, max = 116.dp), color = CliGreen, mono = true, size = 13, bold = true)
         CrakaText(stringResource(command.label), Modifier.weight(1f), color = CliInk, mono = true, size = 12, maxLines = 3)
+    }
+}
+
+@Composable
+private fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
+    Box(modifier.heightIn(min = 48.dp).border(1.dp, CliLine).clickable(role = Role.Button, onClick = action),
+        contentAlignment = Alignment.Center) {
+        CrakaText(label, color = CliGreen, mono = true, size = 13)
     }
 }

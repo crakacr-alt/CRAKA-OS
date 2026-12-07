@@ -11,4 +11,6 @@
     <string name="craka_chat_welcome">Чем займёмся?</string>
     <string name="craka_chat_tools">Инструменты</string>
     <string name="craka_chat_hide_tools">Скрыть инструменты</string>
+    <string name="craka_cli_clear">Очистить вывод панели</string>
+    <string name="craka_cli_history">История команд</string>
 </resources>

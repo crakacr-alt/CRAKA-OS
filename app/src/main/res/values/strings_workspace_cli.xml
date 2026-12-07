@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="craka_cli_help">Show commands</string>
     <string name="craka_cli_status">System status</string>
     <string name="craka_cli_intro">Workspace command menu. Open terminal for a real Linux shell.</string>
@@ -11,4 +11,6 @@
     <string name="craka_chat_welcome">What are we working on?</string>
     <string name="craka_chat_tools">Tools</string>
     <string name="craka_chat_hide_tools">Hide tools</string>
+    <string name="craka_cli_clear">Clear workspace output</string>
+    <string name="craka_cli_history">Command history</string>
 </resources>
