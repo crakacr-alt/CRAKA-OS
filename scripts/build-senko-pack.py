@@ -152,6 +152,16 @@ def build(plan_path, output, draft=False):
     default = ident(plan.get("default_state", "idle"))
     fallback = ident(plan.get("fallback", default))
     check(default in states and fallback in states, "Draw the mandatory idle body first")
+    if draft:
+        baseline = states[default]
+        for state, layers in states.items():
+            if state == default or layers["body"] != baseline["body"]:
+                continue
+            # Reuse an existing default layer only when this state explicitly requests
+            # an unavailable alternative on the same body. Omitted zones stay omitted.
+            for zone in plan["states"][state]:
+                if zone not in layers and zone in baseline:
+                    layers[zone] = baseline[zone]
     used_tracks = {track for layers in states.values() for track in layers.values()}
     if not draft:
         check(used_tracks == set(tracks), "Unused tracks")

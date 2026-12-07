@@ -221,7 +221,8 @@
       },
       "fps": 8,
       "loop": false,
-      "optional": true
+      "optional": true,
+      "allow_blank": true
     },
     "sit_body": {
       "zone": "body",

@@ -85,6 +85,18 @@ class PackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_build(True)
 
+    def test_draft_reuses_same_body_layers_only(self):
+        self.hands()
+        self.plan["states"]["idle"]["hands"] = "hands"
+        self.plan["tracks"]["wave"] = dict(self.plan["tracks"]["hands"], source="source/wave.png")
+        self.plan["states"]["play"]["hands"] = "wave"
+        self.plan["states"]["sleep"] = {"body": "body"}
+        self.run_build(True)
+        with zipfile.ZipFile(self.output) as pack:
+            states = json.loads(pack.read("manifest.json"))["states"]
+            self.assertEqual(states["play"]["hands"], "hands")
+            self.assertNotIn("hands", states["sleep"])
+
     def test_mouth_sheet_names(self):
         self.hands()
         self.plan["viseme_sheet"] = {
