@@ -182,11 +182,13 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, bore
     CompositionLocalProvider(LocalHomeCovered provides covered, LocalBackdrop provides backdrop) {
         HomeScreen(runtime, state, Modifier.fillMaxSize().placedWhile { !workspace }, visible = !workspace)
         if (workspace && !panelShown && !runtime.terminals.typing && state.pulled == null && runtime.widgets.openScreen == null) {
-            LinuxWorkspace(
-                runtime, state,
-                Modifier.safePadding().imePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + workspaceBarRoom),
-                scrollState = workspaceScroll,
-            )
+            CompositionLocalProvider(dev.omalauncher.craka.LocalCrakaCli provides true) {
+                LinuxWorkspace(
+                    runtime, state,
+                    Modifier.safePadding().imePadding().padding(top = DesktopHeaderSpace, bottom = BorealisDockRoom + workspaceBarRoom),
+                    scrollState = workspaceScroll,
+                )
+            }
         }
     }
 

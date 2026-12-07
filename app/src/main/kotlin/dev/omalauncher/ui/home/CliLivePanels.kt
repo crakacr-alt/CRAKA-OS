@@ -123,8 +123,10 @@ private suspend fun fetchCliWeather(city: String): CliWeather = withContext(Disp
 
 @Composable
 internal fun CliWeatherPanel(resumed: Boolean) {
-    var city by rememberSaveable { mutableStateOf("") }
-    var requestedCity by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("craka-cli-weather", android.content.Context.MODE_PRIVATE) }
+    var city by rememberSaveable { mutableStateOf(prefs.getString("city", "").orEmpty()) }
+    var requestedCity by remember { mutableStateOf(prefs.getString("city", "").orEmpty()) }
     var revision by remember { mutableIntStateOf(0) }
     var data by remember { mutableStateOf<CliWeather?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -152,8 +154,14 @@ internal fun CliWeatherPanel(resumed: Boolean) {
                 singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 13.sp, fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(CliAccent),
                 decorationBox = { field -> Box { if (city.isBlank()) CrakaText(stringResource(R.string.craka_cli_weather_city), color = Muted, size = 12); field() } })
             Action(if (loading) "..." else "refresh", enabled = !loading && city.isNotBlank()) {
-                requestedCity = city.trim(); data = null; revision++
+                requestedCity = city.trim()
+                prefs.edit().putString("city", requestedCity).apply()
+                data = null; revision++
             }
+        }
+        if (requestedCity.isNotBlank()) Action(stringResource(R.string.craka_cli_weather_disable), Modifier.fillMaxWidth()) {
+            requestedCity = ""; city = ""; data = null; error = false; loading = false
+            prefs.edit().remove("city").apply()
         }
         CrakaText(stringResource(R.string.craka_cli_weather_privacy), color = Muted, size = 10)
     }

@@ -170,6 +170,8 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     val reading by produceState<CliReading?>(null, resumed, page) {
         var previous: CliCpuSample? = null
         cpuUsage = null
+        cpuHistory = emptyList()
+        ramHistory = emptyList()
         while (resumed && page in listOf(CliPage.System.name, CliPage.Processes.name)) {
             val sample = withContext(Dispatchers.IO) { runCatching { cliReading(context) }.getOrNull() }
             cpuUsage = cliCpuPercent(previous, sample?.cpu)

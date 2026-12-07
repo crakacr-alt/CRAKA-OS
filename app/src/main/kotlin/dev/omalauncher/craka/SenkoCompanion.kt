@@ -251,14 +251,14 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
         glass != null -> Modifier.clip(shape).workspaceLens(glass, Color(0xB0102533)).border(1.dp, Color(0x9951C8D1), shape)
         else -> Modifier.clip(shape).background(Color(0xFF102533)).border(1.dp, Color(0x9951C8D1), shape)
     }
-    Row(modifier.height(if (cli) 120.dp else 92.dp).clipToBounds().then(surface)
+    Row(modifier.then(if (cli) Modifier.heightIn(min = 120.dp) else Modifier.height(92.dp)).clipToBounds().then(surface)
         .clickable { context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)) }
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f)) {
             CrakaText("● Senko-san", size = 12, color = if (cli) Color(0xFF91F1B5) else Color(0xFF53DDE7), bold = true, mono = cli)
             CrakaText(title, size = if (cli) 15 else 13, bold = true, maxLines = if (cli) 2 else 1, mono = cli)
-            CrakaText(subtitle, size = 11, color = Muted, maxLines = 2, mono = cli)
+            CrakaText(subtitle, size = 11, color = Muted, maxLines = if (cli) 2 else 1, mono = cli)
             val signal = if (pose == CharacterPose.Speak && mouth != null && mouth != MouthShape.Rest) maxOf(level, .45f) else level
             SenkoDesktopWave(signal, pose)
         }

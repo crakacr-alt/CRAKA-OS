@@ -90,7 +90,7 @@ private suspend fun cloneProject(proot: Proot, source: CloneSource) {
 private data class RemoteGitRepo(val name: String, val updated: String, val visibility: String)
 
 private suspend fun remoteGitRepos(proot: Proot): List<RemoteGitRepo> = withContext(Dispatchers.IO) {
-    val process = proot.process("timeout -k 1s 12s env GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh repo list --limit 20 --json nameWithOwner,updatedAt,visibility").start()
+    val process = proot.process("timeout -k 1s 12s env GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh repo list --limit 20 --json nameWithOwner,updatedAt,visibility").redirectErrorStream(true).start()
     try {
         val output = StringBuilder()
         process.inputStream.bufferedReader().useLines { lines ->

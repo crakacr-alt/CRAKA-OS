@@ -29,4 +29,5 @@
     <string name="craka_cli_weather_error">Weather unavailable. Try again.</string>
     <string name="craka_cli_weather_privacy">Refresh sends the chosen city to wttr.in; no GPS. Updates every 30 minutes while open.</string>
     <string name="craka_cli_gh_error">GitHub unavailable. Check gh installation and sign-in.</string>
+    <string name="craka_cli_weather_disable">Disable weather updates</string>
 </resources>
