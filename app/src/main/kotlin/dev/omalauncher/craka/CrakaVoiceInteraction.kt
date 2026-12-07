@@ -1,8 +1,6 @@
 package dev.omalauncher.craka
 
-import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
@@ -17,22 +15,7 @@ import java.util.Locale
 class CrakaVoiceInteraction : VoiceInteractionService()
 
 class CrakaVoiceSessionService : VoiceInteractionSessionService() {
-    override fun onNewSession(args: Bundle?): VoiceInteractionSession = CrakaVoiceSession(this)
-}
-
-private class CrakaVoiceSession(private val app: Context) : VoiceInteractionSession(app) {
-    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
-        super.onPrepareShow(args, showFlags)
-        setUiEnabled(false)
-        setDisabledShowContext(SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT)
-    }
-
-    override fun onShow(args: Bundle?, showFlags: Int) {
-        super.onShow(args, showFlags)
-        val intent = Intent(app, AssistantActivity::class.java).setAction(Intent.ACTION_ASSIST)
-            .putExtra(AssistantActivity.COMPACT, true)
-        if (Build.VERSION.SDK_INT >= 34) startAssistantActivity(intent, Bundle()) else startVoiceActivity(intent)
-    }
+    override fun onNewSession(args: Bundle?): VoiceInteractionSession = SenkoVoiceSession(this)
 }
 
 class CrakaRecognitionService : RecognitionService() {

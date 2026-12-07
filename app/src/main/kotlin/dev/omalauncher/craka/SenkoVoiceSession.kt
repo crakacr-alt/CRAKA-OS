@@ -1,0 +1,438 @@
+package dev.omalauncher.craka
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.ActivityManager
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.GradientDrawable
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.provider.Settings
+import android.service.voice.VoiceInteractionSession
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.text.format.Formatter
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.widget.*
+import dev.omalauncher.App
+import dev.omalauncher.voice.ParakeetModel
+import dev.omalauncher.voice.Speech
+import java.util.Calendar
+import java.util.Locale
+import kotlinx.coroutines.*
+
+internal fun senkoGreeting(hour: Int, name: String, ru: Boolean): String {
+    val greeting = when (hour) {
+        in 5..11 -> if (ru) "Доброе утро" else "Good morning"
+        in 12..17 -> if (ru) "Добрый день" else "Good afternoon"
+        in 18..22 -> if (ru) "Добрый вечер" else "Good evening"
+        else -> if (ru) "Доброй ночи" else "Good night"
+    }
+    return greeting + (if (name.isBlank()) "" else ", " + name.trim()) + "!"
+}
+
+/** A real VoiceInteractionSession window; no Activity is launched on invocation. */
+@SuppressLint("SetTextI18n")
+internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSession(app) {
+    private val prefs = app.getSharedPreferences("craka-assistant", Context.MODE_PRIVATE)
+    private val runtime get() = (app.applicationContext as App).runtime
+    private val ru get() = prefs.getBoolean("russian", Locale.getDefault().language == "ru")
+    private val language get() = if (ru) "ru-RU" else "en-US"
+    private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var generation: Job? = null
+    private var artJob: Job? = null
+    private var recognizer: SpeechRecognizer? = null
+    private var parakeet: Speech? = null
+    private var tts: TextToSpeech? = null
+    private var voiceTicket = 0L
+    private var visible = false
+    private var expanded = false
+    private var pose = CharacterPose.Idle
+    private var spoken = false
+    private var lastGreeting = ""
+    private lateinit var root: FrameLayout
+    private lateinit var sheet: LinearLayout
+    private lateinit var title: TextView
+    private lateinit var status: TextView
+    private lateinit var reply: TextView
+    private lateinit var portrait: ImageView
+    private lateinit var input: EditText
+    private lateinit var waveform: LinearLayout
+    private lateinit var details: LinearLayout
+    private lateinit var metrics: TextView
+    private lateinit var mic: TextView
+    private lateinit var expand: TextView
+    private val cyan = Color.rgb(32, 213, 231)
+    private val white = Color.rgb(244, 247, 251)
+    private val muted = Color.rgb(167, 180, 199)
+    private fun tr(r: String, e: String) = if (ru) r else e
+    private fun dp(n: Int) = (n * app.resources.displayMetrics.density + .5f).toInt()
+    private fun bg(fill: Int, border: Int = 0, radius: Int = 16) = GradientDrawable().apply {
+        setColor(fill); cornerRadius = dp(radius).toFloat()
+        if (border != 0) setStroke(dp(1), border)
+    }
+    private fun label(text: String, size: Float = 14f, color: Int = white) = TextView(app).apply {
+        this.text = text; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
+    }
+    private fun col() = LinearLayout(app).apply { orientation = LinearLayout.VERTICAL }
+    private fun row() = LinearLayout(app).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun LinearLayout.addWeighted(v: View) = addView(v, LinearLayout.LayoutParams(0, -2, 1f))
+    private fun action(text: String, onTap: () -> Unit) = label(text, 13f).apply {
+        gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = bg(Color.rgb(23, 35, 53), Color.rgb(39, 78, 91))
+        isClickable = true; isFocusable = true; setOnClickListener { onTap() }
+    }
+    private fun addActions(parent: LinearLayout, items: List<Pair<String, () -> Unit>>) {
+        val line = row()
+        items.forEachIndexed { index, item ->
+            val lp = LinearLayout.LayoutParams(0, -2, 1f)
+            if (index > 0) lp.marginStart = dp(6)
+            line.addView(action(item.first, item.second), lp)
+        }
+        parent.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+    }
+
+    override fun onPrepareShow(args: Bundle?, showFlags: Int) {
+        super.onPrepareShow(args, showFlags)
+        setUiEnabled(true)
+        setDisabledShowContext(SHOW_WITH_ASSIST or SHOW_WITH_SCREENSHOT)
+    }
+
+    override fun onCreateContentView(): View {
+        root = FrameLayout(app).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { hide() }
+        }
+        sheet = col().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(12, 27, 38), Color.rgb(15, 23, 37), Color.rgb(8, 41, 49))).apply {
+                cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.rgb(44, 113, 127))
+            }
+            setPadding(dp(14), dp(8), dp(14), dp(12)); isClickable = true
+        }
+        root.addView(sheet, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        expand = action(tr("⌃  Развернуть", "⌃  Expand")) { toggle() }
+        var down = 0f
+        expand.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { down = event.rawY; false }
+                MotionEvent.ACTION_UP -> {
+                    val delta = event.rawY - down
+                    if (kotlin.math.abs(delta) > dp(35)) {
+                        if (delta < 0 && !expanded || delta > 0 && expanded) toggle()
+                        else if (delta > 0) hide()
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
+        sheet.addView(expand)
+        val scroll = ScrollView(app).apply { isFillViewport = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        val content = col()
+        scroll.addView(content)
+        sheet.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+        val header = row()
+        status = label("● SENKO-SAN", 12f, cyan)
+        header.addWeighted(status)
+        header.addView(action("⚙") { openSettings() }.apply { contentDescription = tr("Настройки Senko-san", "Senko-san settings") }, LinearLayout.LayoutParams(dp(48), -2))
+        header.addView(action("×") { hide() }.apply { contentDescription = tr("Закрыть", "Close") }, LinearLayout.LayoutParams(dp(48), -2))
+        content.addView(header)
+        val hero = row()
+        val words = col()
+        title = label("", 23f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }
+        reply = label("", 15f, muted).apply { setTextIsSelectable(true) }
+        words.addView(title); words.addView(reply)
+        waveform = row()
+        repeat(15) { waveform.addView(View(app).apply { background = bg(cyan, radius = 3) },
+            LinearLayout.LayoutParams(dp(3), dp(3)).apply { marginEnd = dp(3) }) }
+        words.addView(waveform, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
+        hero.addWeighted(words)
+        portrait = ImageView(app).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Senko-san" }
+        hero.addView(portrait, LinearLayout.LayoutParams(dp(124), dp(150)))
+        content.addView(hero)
+        val entry = row()
+        input = EditText(app).apply {
+            hint = tr("Чем помочь?", "How can I help?"); setHintTextColor(muted); setTextColor(white)
+            textSize = 15f; maxLines = 3; minHeight = dp(48); setPadding(dp(12), dp(8), dp(8), dp(8))
+            background = bg(Color.rgb(13, 28, 42), Color.rgb(42, 94, 107))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
+            setOnEditorActionListener { _, id, _ ->
+                if (id == android.view.inputmethod.EditorInfo.IME_ACTION_SEND) { submit(text.toString()); true } else false
+            }
+        }
+        entry.addWeighted(input)
+        mic = action("MIC") { if (recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak) stopWork() else listen() }
+        mic.contentDescription = tr("Микрофон или остановка", "Microphone or stop")
+        entry.addView(mic, LinearLayout.LayoutParams(dp(56), -2).apply { marginStart = dp(6) })
+        entry.addView(action("➤") { submit(input.text.toString()) }.apply { contentDescription = tr("Отправить", "Send") }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(6) })
+        content.addView(entry)
+        addActions(content, listOf(tr("Настройки", "Settings") to { submit("open settings") },
+            tr("Фонарик +", "Torch on") to { submit("turn on flashlight") },
+            tr("Фонарик −", "Torch off") to { submit("turn off flashlight") }))
+        addActions(content, listOf("Linux" to { submit("open linux") },
+            tr("Терминал", "Terminal") to { submit("open terminal") },
+            tr("Файлы", "Files") to { submit("open files") }))
+        details = col().apply { visibility = View.GONE }
+        metrics = label("", 14f).apply { setPadding(dp(12), dp(12), dp(12), dp(12)); background = bg(Color.rgb(20, 42, 54), Color.rgb(41, 92, 102)) }
+        details.addView(metrics, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        details.addView(label(tr("Медиаплеер · системные команды", "Media · system commands"), 14f, cyan))
+        addActions(details, listOf("⏮" to { submit("previous track") }, "▶" to { submit("play music") }, "Ⅱ" to { submit("pause music") }, "⏭" to { submit("next track") }))
+        details.addView(label(tr("Погода · источник не подключён", "Weather · provider not connected"), 14f, muted).apply { setPadding(0, dp(12), 0, dp(8)) })
+        addActions(details, listOf(tr("Полный ассистент", "Full assistant") to { openSettings(false) },
+            tr("Озвучка", "Voice") to { spoken = !spoken; prefs.edit().putBoolean("spoken", spoken).apply(); if (!spoken) stopVoice(); reply.text = tr("Озвучка: ", "Voice: ") + spoken }))
+        content.addView(details)
+        return root
+    }
+
+    override fun onShow(args: Bundle?, showFlags: Int) {
+        super.onShow(args, showFlags)
+        visible = true; expanded = false; spoken = prefs.getBoolean("spoken", false)
+        window?.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+            setLayout(-1, -1)
+        }
+        if (::root.isInitialized) {
+            input.setText(""); sheet.requestFocus()
+            lastGreeting = ""; refreshGreeting(); reply.text = tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
+            updateSize(); state(CharacterPose.Idle, tr("КОМАНДЫ ЛОКАЛЬНО", "LOCAL COMMANDS"))
+        }
+        handler.removeCallbacks(tick); handler.post(tick)
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!visible || !::root.isInitialized) return
+            refreshGreeting()
+            if (expanded) refreshMetrics()
+            handler.postDelayed(this, 2000)
+        }
+    }
+
+    private fun refreshGreeting() {
+        val next = senkoGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), prefs.getString("user_name", "").orEmpty(), ru)
+        if (next != lastGreeting) { title.text = next; lastGreeting = next }
+    }
+    private fun toggle() { expanded = !expanded; updateSize() }
+    private fun updateSize() {
+        details.visibility = if (expanded) View.VISIBLE else View.GONE
+        expand.text = if (expanded) tr("⌄  Свернуть", "⌄  Collapse") else tr("⌃  Развернуть", "⌃  Expand")
+        val height = if (root.height > 0) root.height else app.resources.displayMetrics.heightPixels
+        val width = if (root.width > 0) root.width else app.resources.displayMetrics.widthPixels
+        val target = (height * if (expanded) .90f else .56f).toInt()
+        sheet.layoutParams = FrameLayout.LayoutParams(minOf(width, dp(560)), target, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        val sc = sheet.getChildAt(1)
+        sc.layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        if (expanded) refreshMetrics()
+    }
+    private fun refreshMetrics() {
+        val info = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+        val disk = StatFs(app.filesDir.path)
+        val battery = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+        val ram = if (info.totalMem > 0) (100 * (info.totalMem - info.availMem) / info.totalMem).toString() + "%" else "—"
+        val storage = Formatter.formatFileSize(app, disk.availableBytes)
+        val charge = if (level >= 0 && scale > 0) (100 * level / scale).toString() + "%" else "—"
+        metrics.text = tr("Нагрузка системы", "System load") + "\nRAM " + ram + "  ·  " +
+            tr("Свободно", "Free") + " " + storage + "\n" + tr("АКБ", "Battery") + " " + charge +
+            (if (temp != Int.MIN_VALUE) "  ·  " + (temp / 10f) + " °C" else "")
+    }
+    private fun wave(rms: Float = 0f) {
+        for (i in 0 until waveform.childCount) {
+            val bar = waveform.getChildAt(i)
+            val h = if (rms <= 0f) 3 else (3 + rms.coerceIn(0f, 12f) * (1f + (7 - kotlin.math.abs(7 - i)) / 5f)).toInt()
+            bar.layoutParams = (bar.layoutParams as LinearLayout.LayoutParams).apply { height = dp(h.coerceAtMost(34)) }
+        }
+    }
+    private fun state(next: CharacterPose, text: String) {
+        if (!visible || !::status.isInitialized) return
+        pose = next; status.text = "● SENKO-SAN · " + text
+        mic.text = if (next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "MIC"
+        if (next != CharacterPose.Listen) wave()
+        artJob?.cancel()
+        (portrait.drawable as? Animatable)?.stop()
+        if (!prefs.getBoolean("character_visible", true)) { portrait.visibility = View.GONE; return }
+        portrait.visibility = View.VISIBLE
+        artJob = scope.launch {
+            val drawable = withContext(Dispatchers.IO) {
+                assistantCharacterDrawable(app, next, !runtime.aura.appearance.reducedMotion)
+                    ?: assistantCharacterDrawable(app, next, false)
+            }
+            if (!visible || pose != next) return@launch
+            portrait.setImageDrawable(drawable)
+            portrait.visibility = if (drawable == null) View.GONE else View.VISIBLE
+            (drawable as? Animatable)?.start()
+        }
+    }
+    private fun stopVoice() {
+        voiceTicket++; tts?.stop()
+    }
+    private fun stopRecognition() {
+        val old = recognizer; recognizer = null; old?.cancel(); old?.destroy()
+        val speech = parakeet; parakeet = null; speech?.cancel()
+    }
+    private fun stopWork() {
+        generation?.cancel(); generation = null; stopRecognition(); stopVoice()
+        if (visible) state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+    }
+    private fun openSettings(configure: Boolean = true) {
+        stopWork()
+        val intent = Intent(app, AssistantActivity::class.java).putExtra(AssistantActivity.SESSION_SETTINGS, configure)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { app.startActivity(intent) }.onSuccess { hide() }.onFailure { reply.text = tr("Не удалось открыть настройки", "Could not open settings") }
+    }
+    private fun listen() {
+        if (!visible) return
+        stopVoice()
+        if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            reply.text = tr("Разреши микрофон в настройках Senko-san (⚙).", "Grant microphone access in Senko-san settings (⚙).")
+            return
+        }
+        val locale = Locale.forLanguageTag(language)
+        if (ParakeetModel.used(app, locale)) {
+            val speech = Speech(app.applicationContext) { locale }
+            parakeet = speech
+            speech.start(hold = false, quietStop = 1800, waitStop = 10_000) { text ->
+                handler.post {
+                    if (parakeet === speech && visible) {
+                        parakeet = null
+                        if (text.isBlank()) failure(tr("Не удалось распознать речь", "No speech recognized")) else submit(text)
+                    }
+                }
+            }
+            if (speech.error != null) { stopRecognition(); failure(tr("Ошибка микрофона", "Microphone error")) }
+            else state(CharacterPose.Listen, tr("СЛУШАЮ", "LISTENING"))
+            return
+        }
+        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) {
+            failure(tr("Офлайн-распознавание не установлено. Открой настройки голоса.", "Offline recognition unavailable. Open voice settings.")); return
+        }
+        try {
+            val engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(app)
+            recognizer = engine
+            engine.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) { if (recognizer === engine) state(CharacterPose.Listen, tr("СЛУШАЮ", "LISTENING")) }
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) { if (recognizer === engine && visible) wave(rmsdB) }
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() { if (recognizer === engine) state(CharacterPose.Think, tr("РАСПОЗНАЮ", "RECOGNIZING")) }
+                override fun onError(error: Int) { if (recognizer === engine) { stopRecognition(); failure(tr("Ошибка распознавания: ", "Recognition error: ") + error) } }
+                override fun onResults(results: Bundle?) {
+                    if (recognizer !== engine) return
+                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    stopRecognition()
+                    if (text.isNullOrBlank()) failure(tr("Не расслышала", "No speech recognized")) else submit(text)
+                }
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+            })
+            engine.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language).putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1))
+            state(CharacterPose.Think, tr("ПОДКЛЮЧАЮ МИКРОФОН", "STARTING MICROPHONE"))
+        } catch (_: Exception) { stopRecognition(); failure(tr("Микрофон недоступен", "Microphone unavailable")) }
+    }
+    private fun failure(text: String) { if (visible) { reply.text = text; state(CharacterPose.Error, tr("ОШИБКА", "ERROR")) } }
+    private fun submit(raw: String) {
+        val text = raw.trim().take(1800)
+        if (!visible || text.isBlank() || generation != null) return
+        stopRecognition(); stopVoice()
+        input.setText("")
+        app.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
+        state(CharacterPose.Think, tr("ДУМАЮ", "THINKING"))
+        generation = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val command = fastAssistantCommand(text)
+                val result: String
+                if (looksLikeSecret(text)) { failure(tr("Не отправляю секреты в модель", "Secrets are not sent to the model")); return@launch }
+                if (command != null) {
+                    if (command == AssistantCommand.Page.Terminal && !runtime.linuxRunning) { failure(tr("Сначала запусти Linux", "Start Linux first")); return@launch }
+                    val context = object : ContextWrapper(app) {
+                        override fun startActivity(intent: Intent) {
+                            app.startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                    }
+                    val action = executeAssistantAction(context, runtime, command)
+                    if (!action.success) { failure(action.message); return@launch }
+                    result = action.message
+                } else {
+                    val settings = readModelSettings(app)
+                    if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
+                    result = withTimeout(90_000) {
+                        CoreInference.complete(runtime, app, settings, listOf(Message("system", assistantPersona("Senko-san", ru)), Message("user", text)), maxTokens = 512)
+                    }
+                }
+                if (!visible) return@launch
+                reply.text = result
+                if (spoken) speak(result) else state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+            } catch (_: TimeoutCancellationException) { failure(tr("Модель не ответила вовремя", "Model timed out")) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failure(tr("Действие или локальная модель недоступны. Проверь CRAKA AI.", "Action or local model unavailable. Check CRAKA AI.")) }
+            finally { generation = null }
+        }
+        generation?.start()
+    }
+    private fun speak(text: String) {
+        val ticket = ++voiceTicket
+        tts?.shutdown(); tts = null
+        state(CharacterPose.Think, tr("ГОТОВЛЮ ГОЛОС", "PREPARING VOICE"))
+        tts = TextToSpeech(app.applicationContext) { code ->
+            handler.post {
+                if (!visible || ticket != voiceTicket) return@post
+                val engine = tts
+                val voice = engine?.voices.orEmpty().filter { !it.isNetworkConnectionRequired &&
+                    it.locale.language == Locale.forLanguageTag(language).language &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+                    .sortedByDescending { it.quality }
+                    .let { choices -> choices.firstOrNull { it.name == prefs.getString("voice_" + language, null) } ?: choices.firstOrNull() }
+                if (code != TextToSpeech.SUCCESS || engine == null || voice == null) {
+                    state(CharacterPose.Error, tr("НЕТ ОФЛАЙН-ГОЛОСА", "NO OFFLINE VOICE")); return@post
+                }
+                engine.voice = voice; engine.setPitch(1.12f); engine.setSpeechRate(.96f)
+                engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    private fun update(p: CharacterPose, s: String) { handler.post { if (visible && ticket == voiceTicket) state(p, s) } }
+                    override fun onStart(id: String?) = update(CharacterPose.Speak, tr("ГОВОРЮ", "SPEAKING"))
+                    override fun onDone(id: String?) = update(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+                    @Deprecated("Android callback") override fun onError(id: String?) = update(CharacterPose.Error, tr("ОШИБКА ГОЛОСА", "VOICE ERROR"))
+                })
+                if (engine.speak(text.take(2500), TextToSpeech.QUEUE_FLUSH, null, ticket.toString()) != TextToSpeech.SUCCESS)
+                    state(CharacterPose.Error, tr("ОШИБКА ГОЛОСА", "VOICE ERROR"))
+            }
+        }
+    }
+    override fun onBackPressed() { hide() }
+    override fun onHide() {
+        visible = false; handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
+        tts?.shutdown(); tts = null
+        if (::portrait.isInitialized) { (portrait.drawable as? Animatable)?.stop(); portrait.setImageDrawable(null) }
+        super.onHide()
+    }
+    override fun onDestroy() {
+        visible = false; handler.removeCallbacksAndMessages(null); stopWork(); artJob?.cancel(); scope.cancel()
+        tts?.shutdown(); tts = null
+        super.onDestroy()
+    }
+}

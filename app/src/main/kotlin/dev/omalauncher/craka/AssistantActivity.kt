@@ -354,7 +354,8 @@ class AssistantActivity : ComponentActivity() {
         var memory by rememberSaveable { mutableStateOf(false) }
         var workspace by rememberSaveable { mutableStateOf(false) }
         var characterVisible by remember { mutableStateOf(preferences.getBoolean("character_visible", true)) }
-        var configure by rememberSaveable { mutableStateOf(false) }
+        var configure by rememberSaveable { mutableStateOf(intent.getBooleanExtra(SESSION_SETTINGS, false)) }
+        var userName by rememberSaveable { mutableStateOf(preferences.getString("user_name", "").orEmpty()) }
         var assistantName by rememberSaveable { mutableStateOf(preferences.getString("name", "Senko-san").orEmpty()) }
         var russian by rememberSaveable { mutableStateOf(preferences.getBoolean("russian", Locale.getDefault().language == "ru")) }
         var spoken by rememberSaveable { mutableStateOf(preferences.getBoolean("spoken", false)) }
@@ -788,6 +789,10 @@ class AssistantActivity : ComponentActivity() {
                     characterRevision.value++
                 }) { posePreview = it }
                 SurfaceCard(Modifier.fillMaxWidth()) {
+                    Field(userName, {
+                        userName = it.filterNot(Char::isISOControl).take(40)
+                        preferences.edit().putString("user_name", userName).apply()
+                    }, if (russian) "Как к тебе обращаться?" else "Your name", Modifier.fillMaxWidth())
                     Field(assistantName, {
                         assistantName = it.filterNot(Char::isISOControl).take(40)
                         preferences.edit().putString("name", assistantName).apply()
@@ -865,7 +870,13 @@ class AssistantActivity : ComponentActivity() {
                         CrakaText(stringResource(R.string.assistant_tts_unavailable), color = Muted)
                     }
                     Action(stringResource(if (assigned) R.string.assistant_assigned else R.string.assistant_assign), enabled = roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-                        role.launch(roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+                        runCatching { role.launch(roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT)) }.onFailure {
+                            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+                        }
+                    }
+                    CrakaText((if (russian) "Роль: " else "Role: ") + assigned + " · " + (if (russian) "Служба: " else "Service: ") + android.service.voice.VoiceInteractionService.isActiveService(this@AssistantActivity, ComponentName(this@AssistantActivity, CrakaVoiceInteraction::class.java)), color = Muted, size = 12)
+                    Action(if (russian) "Системные приложения по умолчанию" else "Default apps") {
+                        runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
                     }
                     Action(stringResource(R.string.craka_setup_install)) { CrakaActivity.open(this@AssistantActivity, CrakaActivity.SETUP) }
                     Action(stringResource(if (microphoneGranted) R.string.assistant_mic_granted else R.string.assistant_mic_grant), enabled = !microphoneGranted) {
@@ -909,7 +920,7 @@ class AssistantActivity : ComponentActivity() {
             }
         }
     }
-    internal companion object { const val COMPACT = "craka.assistant.compact" }
+    internal companion object { const val COMPACT = "craka.assistant.compact"; const val SESSION_SETTINGS = "craka.assistant.session.settings" }
 }
 
 class AssistantTile : TileService() {
