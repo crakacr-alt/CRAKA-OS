@@ -89,7 +89,26 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
         else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
         ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
-    }.getOrNull() ?: context.getDrawable(R.drawable.senko_preview_portrait)
+    }.getOrNull() ?: senkoPreviewDrawable(context, pose)
+}
+
+private fun senkoPreviewDrawable(context: Context, pose: CharacterPose): android.graphics.drawable.Drawable? {
+    val index = when (pose) {
+        CharacterPose.Listen, CharacterPose.Sleep -> 1
+        CharacterPose.Think, CharacterPose.Read, CharacterPose.Study, CharacterPose.Write -> 2
+        CharacterPose.Speak -> 3
+        CharacterPose.Laugh, CharacterPose.Play, CharacterPose.Jump -> 4
+        else -> 0
+    }
+    if (index != 0) {
+        val frame = runCatching {
+            val sheet = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.senko_preview_faces)
+            require(sheet.width == 320 && sheet.height == 48)
+            android.graphics.Bitmap.createBitmap(sheet, index * 64, 0, 64, 48)
+        }.getOrNull()
+        if (frame != null) return android.graphics.drawable.BitmapDrawable(context.resources, frame)
+    }
+    return context.getDrawable(R.drawable.senko_preview_portrait)
 }
 
 @Composable

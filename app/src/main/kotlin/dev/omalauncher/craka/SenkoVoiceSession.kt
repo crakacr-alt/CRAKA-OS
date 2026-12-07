@@ -65,6 +65,9 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private var localVoiceOwned = false
     private var recognitionJob: Job? = null
     private var portraitMotion: android.animation.ObjectAnimator? = null
+    private val resetPose = Runnable {
+        if (visible && pose in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh)) state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+    }
     private var visible = false
     private var expanded = false
     private var pose = CharacterPose.Idle
@@ -276,7 +279,9 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     private fun state(next: CharacterPose, text: String) {
         if (!visible || !::status.isInitialized) return
+        handler.removeCallbacks(resetPose)
         pose = next; SenkoPresence.publish(this, next); status.text = "● SENKO-SAN · " + text
+        if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh)) handler.postDelayed(resetPose, 1800)
         mic.text = if (next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
         if (next != CharacterPose.Listen) wave()
         portraitMotion?.cancel(); portraitMotion = null
@@ -409,6 +414,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                     val action = executeAssistantAction(context, runtime, command)
                     if (!action.completed) { failure(action.message); return@launch }
                     result = action.message
+                    SenkoHabits.observe(prefs, command)
                 } else {
                     val settings = readModelSettings(app)
                     if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
@@ -504,7 +510,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     override fun onBackPressed() { hide() }
     override fun onHide() {
-        visible = false; portraitMotion?.cancel(); portraitMotion = null; SenkoPresence.clear(this); handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
+        visible = false; portraitMotion?.cancel(); portraitMotion = null; SenkoPresence.clear(this); handler.removeCallbacks(resetPose); handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
         tts?.shutdown(); tts = null
         if (::portrait.isInitialized) { (portrait.drawable as? Animatable)?.stop(); portrait.setImageDrawable(null) }
         super.onHide()

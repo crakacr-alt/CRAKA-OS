@@ -114,7 +114,7 @@ internal fun senkoHint(context: Context, ru: Boolean): String {
     if (d.thermal >= PowerManager.THERMAL_STATUS_SEVERE) return if (ru) "Телефон нагрелся. Предлагаю дать ему остыть." else "Device is hot. Consider letting it cool."
     if (!d.charging && d.battery in 0..15) return if (ru) "Заряд низкий. Можно подключить питание." else "Battery is low. Consider charging."
     if (d.lowMemory) return if (ru) "Мало ОЗУ. Лучше не запускать тяжёлую модель." else "Low RAM. Consider avoiding large models."
-    return if (ru) "Могу помочь с приложениями, Linux и задачами." else "I can help with apps, Linux and tasks."
+    return SenkoHabits.hint(senkoPrefs(context), ru) ?: if (ru) "Могу помочь с приложениями, Linux и задачами." else "I can help with apps, Linux and tasks."
 }
 @Composable
 internal fun senkoWidgetEnabled(): Boolean {

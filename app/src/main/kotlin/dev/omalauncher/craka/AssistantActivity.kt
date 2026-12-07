@@ -292,7 +292,7 @@ class AssistantActivity : ComponentActivity() {
         val budget = !power.isPowerSaveMode && power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE &&
             battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) !in 0..10
         if (budget && !runtime.speaker.speaking &&
-            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), profile.speed, trackMouth = true)) {
+            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), senkoVoiceRate(profile, preferences.getString("tone_$locale", "clear") == "soft"), trackMouth = true)) {
             localReply = true
             voiceIssue = false
             return
@@ -359,6 +359,7 @@ class AssistantActivity : ComponentActivity() {
         var cloudOptIn by remember { mutableStateOf(preferences.getBoolean("senko_cloud_opt_in", false)) }
         var widgetEnabled by remember { mutableStateOf(preferences.getBoolean("senko_widget", true)) }
         var initiative by remember { mutableStateOf(preferences.getBoolean("senko_initiative", true)) }
+        var learnHabits by remember { mutableStateOf(preferences.getBoolean("senko_learning", false)) }
         var userName by rememberSaveable { mutableStateOf(preferences.getString("user_name", "").orEmpty()) }
         var assistantName by rememberSaveable { mutableStateOf(preferences.getString("name", "Senko-san").orEmpty()) }
         var russian by rememberSaveable { mutableStateOf(preferences.getBoolean("russian", Locale.getDefault().language == "ru")) }
@@ -506,6 +507,7 @@ class AssistantActivity : ComponentActivity() {
                         val exact = matches.singleOrNull()?.takeIf { it.score == 100 }
                         if (exact != null) {
                             answer = launchAssistantApp(this@AssistantActivity, exact.app, command.settings)
+                            if (answer == getString(R.string.assistant_done)) SenkoHabits.observe(preferences, command)
                         } else if (matches.isEmpty()) {
                             answer = getString(R.string.assistant_app_missing, command.name)
                         } else {
@@ -573,7 +575,9 @@ class AssistantActivity : ComponentActivity() {
             } else {
                 generation = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                     try {
-                        answer = executeAssistantCommand(this@AssistantActivity, runtime, command)
+                        val action = executeAssistantAction(this@AssistantActivity, runtime, command)
+                        answer = action.message
+                        if (action.completed) SenkoHabits.observe(preferences, command)
                         if (spoken || dialogue) speak(answer, language)
                     } finally {
                         generation = null
@@ -831,6 +835,13 @@ class AssistantActivity : ComponentActivity() {
                         initiative = !initiative
                         preferences.edit().putBoolean("senko_initiative", initiative).apply()
                     }
+                    Action(if (russian) "Учиться привычкам: $learnHabits" else "Learn habits: $learnHabits", highlight = learnHabits) {
+                        learnHabits = !learnHabits
+                        preferences.edit().putBoolean("senko_learning", learnHabits).apply()
+                        if (!learnHabits) SenkoHabits.clear(preferences)
+                    }
+                    CrakaText(if (russian) "Только счётчики категорий успешно выполненных команд, без текста, названий приложений и передачи в облако." else "Only category counts of successful commands; no text, app names or cloud transfer.", size = 12, color = Muted)
+                    Action(if (russian) "Сбросить изученные привычки" else "Reset learned habits") { SenkoHabits.clear(preferences) }
                     Field(assistantName, {
                         assistantName = it.filterNot(Char::isISOControl).take(40)
                         preferences.edit().putString("name", assistantName).apply()
