@@ -7,4 +7,8 @@
     <string name="craka_mcp_add">Добавить сервер</string>
     <string name="craka_mcp_remove">Удалить</string>
     <string name="craka_mcp_launch">Запустить выбранный MCP-сеанс</string>
+    <string name="craka_mcp_import_hint">Вставь JSON MCP (только HTTPS-серверы)</string>
+    <string name="craka_mcp_import">Импорт конфигурации</string>
+    <string name="craka_mcp_import_failed">Некорректная или неподдерживаемая конфигурация.</string>
+    <string name="craka_mcp_import_result">Добавлено: %1$d · пропущено: %2$d</string>
 </resources>
