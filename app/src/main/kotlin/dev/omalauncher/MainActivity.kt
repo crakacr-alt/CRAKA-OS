@@ -112,8 +112,8 @@ class MainActivity : ComponentActivity() {
                     LauncherDirection { LauncherRoot(runtime, state, onTools = { owlVisible = false }) }
                 }
             } else {
-                androidx.compose.runtime.CompositionLocalProvider(dev.omalauncher.craka.LocalCrakaCli provides state.showWorkspace) {
-                    dev.omalauncher.craka.CliGlassHost(runtime, state.showWorkspace) {
+                androidx.compose.runtime.CompositionLocalProvider(dev.omalauncher.craka.LocalCrakaCli provides true) {
+                    dev.omalauncher.craka.CliGlassHost(runtime, true) {
                         CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
                     }
                 }

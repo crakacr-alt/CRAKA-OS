@@ -1,0 +1,3 @@
+# Local agent runtime
+
+Use /agent followed by an explicit task in CRAKA AI or Senko text chat. The on-device model may perform up to four tool calls plus a final answer. Actual observations are displayed. Supported tools: installed documentation search, non-sensitive device metrics, project name inventory, creation of a new OWL draft under /root/Projects/agent-draft-UUID/draft.owl. No overwriting, shell execution, cloud calls, installation or activation. Open the isolated project with OpenCode to review, test and approve deployment. OWL source can execute commands after deployment; review it before installing. Android system changes require official permissions. This is a bounded first agent loop, not weight training or unrestricted system modification.

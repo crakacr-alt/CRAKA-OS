@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val LocalCrakaCli = staticCompositionLocalOf { false }
+internal val LocalCrakaCli = staticCompositionLocalOf { true }
 internal val CliAccent = Color(0xFF80F5DA)
 internal val CliCyan = Color(0xFF85D9E7)
 internal val CliBorder = Color(0xFF426873)
@@ -89,9 +89,13 @@ internal fun Action(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .then(if (cli) Modifier else Modifier.clip(ControlShape).background(if (highlight) SelectedControl else Panel).border(1.dp, if (enabled && highlight) Mint.copy(alpha = .58f) else Line, ControlShape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        contentAlignment = Alignment.CenterStart,
+            .padding(horizontal = if (cli) 4.dp else 10.dp, vertical = 6.dp),
+        contentAlignment = if (cli) Alignment.Center else Alignment.CenterStart,
     ) {
-        CrakaText(if (cli) "[ $text ]" else text, color = if (!enabled) Muted else if (cli && highlight) CliAccent else Ink, size = 13, bold = !cli || highlight, maxLines = 2)
+        if (cli) BoxWithConstraints {
+            val label = if (maxWidth < 100.dp) "[$text]" else "[ $text ]"
+            CrakaText(label, color = if (!enabled) Muted else if (highlight) CliAccent else Ink,
+                size = if (maxWidth < 100.dp) 11 else 13, bold = highlight, maxLines = 2)
+        } else CrakaText(text, color = if (!enabled) Muted else Ink, size = 13, bold = true, maxLines = 2)
     }
 }

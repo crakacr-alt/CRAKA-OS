@@ -150,7 +150,13 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 fun deltas(attemptId: Int): (String) -> Unit = { piece -> scope.launch {
                     if (busy && streamEpoch == epoch && attempt == attemptId) partial = (partial + piece).take(MAX_AGENT_TASK)
                 } }
-                val response = try {
+                val agentRequest = localAgentRequest(input)
+                val response = if (agentRequest != null) {
+                    require(current.onPhone) { "Local agent requires an on-device model." }
+                    localSystemAgent(runtime, context, current, agentRequest) { record ->
+                        partial = (partial + "\n" + record).take(MAX_AGENT_TASK)
+                    }
+                } else try {
                     CoreInference.complete(runtime, context, current, systemAwareChat(contextWindow, current.onPhone, references), delta = deltas(attempt))
                 } catch (e: ContextLimit) {
                     if (contextWindow.size == 1) throw e
@@ -332,6 +338,9 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             Action(stringResource(R.string.craka_agent_terminal), Modifier.weight(1f), enabled = !busy) {
                 if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
                 showProject = true
+            }
+            Action("/agent", Modifier.weight(1f), enabled = !busy && settings.onPhone) {
+                if (!prompt.startsWith("/agent ")) prompt = "/agent " + prompt
             }
             Action(stringResource(if (toolsExpanded) R.string.craka_chat_hide_tools else R.string.craka_chat_tools), Modifier.weight(1f)) { toolsExpanded = !toolsExpanded }
         }

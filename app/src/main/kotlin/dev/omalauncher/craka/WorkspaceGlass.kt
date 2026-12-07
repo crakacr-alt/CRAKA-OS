@@ -50,7 +50,7 @@ internal fun cliGlassAlpha(strength: Int, control: Boolean): Float =
 @Composable
 internal fun Modifier.cliChrome(focused: Boolean = false, control: Boolean = false, optical: Boolean = true): Modifier {
     val glass = LocalWorkspaceGlass.current
-    val shape = RoundedCornerShape(if (control) 3.dp else 5.dp)
+    val shape = RoundedCornerShape(0.dp)
     val tint = CliSurface.copy(alpha = if (glass != null) cliGlassAlpha(glass.appearance.strength, control) else if (control) .35f else 1f)
     val surface = if (glass != null && !control && optical) Modifier.workspaceLens(glass, tint) else Modifier.background(tint)
     return clip(shape).then(surface).border(1.dp, if (focused) CliCyan else CliCyan.copy(alpha = if (control) .32f else .62f), shape)
