@@ -278,6 +278,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     private fun wave(rms: Float = 0f) {
         val level = rms.takeIf(Float::isFinite)?.coerceIn(0f, 12f) ?: 0f
+        SenkoPresence.publishLevel(this, level / 12f)
         for (i in 0 until waveform.childCount) {
             val bar = waveform.getChildAt(i)
             val h = if (level <= 0f) 3 else (3 + level * (1f + (7 - kotlin.math.abs(7 - i)) / 5f)).toInt()

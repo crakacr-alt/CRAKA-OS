@@ -43,6 +43,10 @@ import dev.omalauncher.craka.CliAccent
 import dev.omalauncher.craka.CliCyan
 import dev.omalauncher.craka.CliBorder
 import dev.omalauncher.craka.cliChrome
+import dev.omalauncher.craka.CliWeatherPanel
+import dev.omalauncher.craka.CliNetworkPanel
+import dev.omalauncher.craka.CliInboxPanel
+import dev.omalauncher.craka.CliSparkline
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -162,15 +166,18 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     var lastCommand by remember { mutableStateOf<String?>(null) }
     val focus = LocalFocusManager.current
     var cpuUsage by remember { mutableStateOf<Int?>(null) }
+    var cpuHistory by remember { mutableStateOf(emptyList<Float>()) }
     val reading by produceState<CliReading?>(null, resumed) {
         var previous: CliCpuSample? = null
         cpuUsage = null
+        cpuHistory = emptyList()
         while (resumed) {
             val sample = withContext(Dispatchers.IO) { runCatching { cliReading(context) }.getOrNull() }
             cpuUsage = cliCpuPercent(previous, sample?.cpu)
+            cpuUsage?.let { cpuHistory = (cpuHistory + it.toFloat()).takeLast(36) }
             previous = sample?.cpu
             value = sample
-            delay(10_000)
+            delay(if (context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode) 15_000 else 5_000)
         }
     }
     val loaded by CorePhoneEngine.loaded.collectAsState()
@@ -342,6 +349,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                         CliMeter("RAM", ram, ramText)
                         CliMeter("DISK", storage, diskText)
                         CliMeter("BAT", bat, batteryText, lowIsBad = true)
+                        CliSparkline(cpuHistory, Modifier.fillMaxWidth().height(32.dp), CliCyan)
                     }
                 }
                 if (page == CliPage.System.name) Column(Modifier.fillMaxWidth().cliChrome().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -364,7 +372,8 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                     }
                 }
             }
-            if (page != CliPage.System.name && page != CliPage.Processes.name) {
+            if (page == CliPage.System.name) CliWeatherPanel()
+            if (page == CliPage.Commands.name) {
                 Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (page == CliPage.Commands.name) CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 11)
                 lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
@@ -423,7 +432,15 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                         CliCommandRow(command) { execute(command) }
                     }
                 }
-                CliPage.Processes.name -> CliProcessPanel(runtime, running)
+                CliPage.Processes.name -> CliProcessPanel(runtime, running, resumed)
+                CliPage.Network.name -> CliNetworkPanel(resumed)
+                CliPage.Inbox.name -> CliInboxPanel(resumed)
+                CliPage.Shell.name -> {
+                    CrakaText(stringResource(R.string.craka_cli_intro), mono = true, color = CliMuted, size = 12)
+                    CliCommandRow(WorkspaceCommand.Terminal) { execute(WorkspaceCommand.Terminal) }
+                    CliCommandRow(WorkspaceCommand.OpenCode) { execute(WorkspaceCommand.OpenCode) }
+                    CliCommandRow(WorkspaceCommand.Ssh) { execute(WorkspaceCommand.Ssh) }
+                }
                 CliPage.Apps.name -> {
                     CliHeading(R.string.craka_apps_short)
                     for ((index, hit) in recentApps(runtime, 10).withIndex()) {
@@ -494,7 +511,7 @@ private fun CliCommandRow(command: WorkspaceCommand, run: () -> Unit) {
 }
 
 @Composable
-private fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
+internal fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
     Box(modifier.heightIn(min = 48.dp).cliChrome(control = true).clickable(role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center) {
         CrakaText("[$label]", color = CliGreen, mono = true, size = 13)
@@ -541,7 +558,7 @@ private fun CliMeter(label: String, percent: Int?, details: String, lowIsBad: Bo
 }
 
 private enum class CliPage(val token: String) {
-    System("system"), Processes("ps"), Apps("apps"), Projects("git"), Commands("help")
+    System("system"), Processes("ps"), Network("net"), Shell("shell"), Inbox("inbox"), Apps("apps"), Projects("git"), Commands("help")
 }
 
 internal data class CliCpuSample(val total: Long, val idle: Long)
@@ -563,7 +580,7 @@ internal fun cliCpuPercent(previous: CliCpuSample?, current: CliCpuSample?): Int
     return ((total - idle).toDouble() / total * 100).toInt().coerceIn(0, 100)
 }
 
-internal data class CliProcess(val pid: Int, val rssKiB: Long, val name: String, val cpuAverage: Double? = null)
+internal data class CliProcess(val pid: Int, val rssKiB: Long, val name: String, val cpuAverage: Double? = null, val ticks: ProcessTicks? = null)
 
 internal fun parseCliProcess(line: String): CliProcess? {
     val parts = line.trim().split(Regex("\\s+"), limit = 3)
@@ -593,42 +610,94 @@ private suspend fun cliProcessSnapshot(runtime: Runtime): List<CliProcess> = wit
             rows
         }
         if (!process.waitFor(7, java.util.concurrent.TimeUnit.SECONDS) || process.exitValue() != 0) error("Process snapshot unavailable")
-        rows
+        rows.map { row -> row.copy(ticks = readProcessTicks(row.pid)) }
     } finally { if (process.isAlive) process.destroyForcibly() }
 }
 
+internal data class ProcessTicks(val start: Long, val ticks: Long, val atMs: Long)
+
+internal fun parseProcessTicks(stat: String, atMs: Long): ProcessTicks? {
+    val tail = stat.substringAfterLast(')', "").trim().split(Regex("\\s+"))
+    val user = tail.getOrNull(11)?.toLongOrNull() ?: return null
+    val sys = tail.getOrNull(12)?.toLongOrNull() ?: return null
+    val start = tail.getOrNull(19)?.toLongOrNull() ?: return null
+    if (user < 0 || sys < 0 || start < 0 || Long.MAX_VALUE - user < sys) return null
+    return ProcessTicks(start, user + sys, atMs)
+}
+
+private fun readProcessTicks(pid: Int): ProcessTicks? = runCatching {
+    parseProcessTicks(File("/proc/$pid/stat").readText(), SystemClock.elapsedRealtime())
+}.getOrNull()
+
+internal fun intervalProcessCpu(before: ProcessTicks?, after: ProcessTicks?, ticksPerSecond: Long, cores: Int): Float? {
+    if (before == null || after == null || before.start != after.start || after.ticks < before.ticks ||
+        after.atMs <= before.atMs || ticksPerSecond <= 0 || cores <= 0) return null
+    val percent = (after.ticks - before.ticks).toDouble() * 100_000 / (after.atMs - before.atMs) / ticksPerSecond / cores
+    return percent.takeIf { it.isFinite() && it in 0.0..100.0 }?.toFloat()
+}
+
 @Composable
-private fun CliProcessPanel(runtime: Runtime, running: Boolean) {
-    val scope = rememberCoroutineScope()
+private fun CliProcessPanel(runtime: Runtime, running: Boolean, resumed: Boolean) {
     val context = LocalContext.current
     var rows by remember { mutableStateOf<List<CliProcess>?>(null) }
+    var samples by remember { mutableStateOf<Map<Int, List<Float>>>(emptyMap()) }
+    var live by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var revision by remember { mutableIntStateOf(0) }
+    LaunchedEffect(running, resumed, revision) {
+        if (!running || !resumed) { rows = null; samples = emptyMap(); live = emptyMap(); busy = false; return@LaunchedEffect }
+        var previous = emptyMap<Int, ProcessTicks>()
+        val hz = runCatching { android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK) }.getOrDefault(-1L)
+        val cores = java.lang.Runtime.getRuntime().availableProcessors()
+        while (true) {
+            busy = true; failed = false
+            try {
+                val next = cliProcessSnapshot(runtime)
+                live = next.mapNotNull { row -> intervalProcessCpu(previous[row.pid], row.ticks, hz, cores)?.let { row.pid to it } }.toMap()
+                samples = next.mapNotNull { row ->
+                    val old = previous[row.pid]
+                    val now = row.ticks
+                    val value = live[row.pid] ?: return@mapNotNull null
+                    val series = if (old?.start == now?.start) samples[row.pid].orEmpty() else emptyList()
+                    row.pid to (series + value).takeLast(24)
+                }.toMap()
+                previous = next.mapNotNull { row -> row.ticks?.let { row.pid to it } }.toMap()
+                rows = next
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { rows = null; failed = true; live = emptyMap(); samples = emptyMap(); previous = emptyMap() }
+            finally { busy = false }
+            delay(if (context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode) 15_000 else 5_000)
+        }
+    }
     CrakaText(":: ps --sort=-rss", color = CliCyan, mono = true, bold = true, size = 13)
     if (!running) CrakaText(stringResource(R.string.craka_cli_start_first), color = CliMuted, mono = true)
     else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CliKey(if (busy) "..." else "refresh", Modifier.weight(1f)) {
-                if (!busy) {
-                    busy = true; failed = false
-                    scope.launch {
-                        try { rows = cliProcessSnapshot(runtime) }
-                        catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { rows = null; failed = true }
-                        finally { busy = false }
-                    }
-                }
-            }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            CliKey(if (busy) "..." else "refresh", Modifier.weight(1f)) { if (!busy) revision++ }
             CliKey("btop", Modifier.weight(1f)) { runtime.terminal("btop; exec bash -l", "btop") }
+            CliKey("htop", Modifier.weight(1f)) { runtime.terminal("htop; exec bash -l", "htop") }
         }
         if (failed) CrakaText(stringResource(R.string.craka_cli_process_unavailable), color = CliMuted, mono = true, size = 12)
-        CrakaText("PID     COMMAND       CPU avg   RAM", color = CliMuted, mono = true, size = 11)
+        CrakaText(stringResource(R.string.craka_cli_cpu_explain), color = CliMuted, mono = true, size = 10)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            CrakaText("PID", Modifier.width(45.dp), color = CliMuted, mono = true, size = 11)
+            CrakaText("COMMAND", Modifier.weight(1f), color = CliMuted, mono = true, size = 11)
+            CrakaText("CPU", Modifier.width(62.dp), color = CliMuted, mono = true, size = 11)
+            CrakaText("RAM", Modifier.width(58.dp), color = CliMuted, mono = true, size = 11)
+        }
         for (row in rows.orEmpty()) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                CrakaText(row.pid.toString(), Modifier.width(48.dp), color = CliCyan, mono = true, size = 12)
-                CrakaText(row.name, Modifier.weight(1f), color = CliInk, mono = true, size = 12, maxLines = 2)
-                CrakaText(row.cpuAverage?.let { String.format(java.util.Locale.ROOT, "%.1f%%", it) } ?: "—", Modifier.width(55.dp), color = CliCyan, mono = true, size = 11)
-                CrakaText(Formatter.formatShortFileSize(context, row.rssKiB * 1024), Modifier.width(62.dp), color = CliMuted, mono = true, size = 11)
+            Column(Modifier.fillMaxWidth().cliChrome(control = true, optical = false).padding(5.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CrakaText(row.pid.toString(), Modifier.width(45.dp), color = CliCyan, mono = true, size = 11)
+                    CrakaText(row.name, Modifier.weight(1f), color = CliInk, mono = true, size = 12, maxLines = 2)
+                    val current = live[row.pid]
+                    val label = current?.let { String.format(java.util.Locale.ROOT, "%.1f%%", it) }
+                        ?: row.cpuAverage?.let { String.format(java.util.Locale.ROOT, "~%.1f%%", it) } ?: "—"
+                    CrakaText(label, Modifier.width(62.dp), color = metricColor(current?.toInt(), false), mono = true, size = 11)
+                    CrakaText(Formatter.formatShortFileSize(context, row.rssKiB * 1024), Modifier.width(58.dp), color = CliMuted, mono = true, size = 11)
+                }
+                CliSparkline(samples[row.pid].orEmpty(), Modifier.fillMaxWidth().height(16.dp), CliCyan)
             }
         }
     }

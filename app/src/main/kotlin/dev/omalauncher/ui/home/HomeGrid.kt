@@ -91,6 +91,7 @@ private class Grid(
     portraitRows: Int? = null,
     used: Int = 0,
     val per: Int = 1,
+    val reserveFaceChrome: Boolean = false,
 ) {
     val height = height
 
@@ -112,7 +113,8 @@ private class Grid(
     fun rect(
         item: HomeItem,
         c: Cell,
-    ) = if (item.isFace) IntRect(0, 0, width, height) else rect(c)
+    ) = if (!item.isFace) rect(c) else if (!reserveFaceChrome) IntRect(0, 0, width, height)
+    else IntRect(pad.left.coerceIn(0, width), pad.top.coerceIn(0, height), (width - pad.right).coerceIn(pad.left.coerceIn(0, width), width), (height - pad.bottom).coerceIn(pad.top.coerceIn(0, height), height))
 
     private fun rect(
         x0: Int,
@@ -253,6 +255,7 @@ internal class Arrange {
 internal fun HomeGrid(
     pager: PagerState,
     keepClear: GridPad,
+    reserveFaceChrome: Boolean = false,
     slots: List<List<Int>>,
     full: (Int) -> Boolean,
     itemsOn: (Int) -> List<HomeItem>,
@@ -326,12 +329,12 @@ internal fun HomeGrid(
         }
         val cols = layout.columns
         val grid =
-            remember(width, height, gap, pad, cols, turned, windowSize, used, per) {
-                Grid(width, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, used, per)
+            remember(width, height, gap, pad, cols, turned, windowSize, used, per, reserveFaceChrome) {
+                Grid(width, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, used, per, reserveFaceChrome)
             }
         val wide =
             remember(grid, constraints.maxWidth) {
-                if (per == 1) grid else Grid(constraints.maxWidth, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, grid.rows)
+                if (per == 1) grid else Grid(constraints.maxWidth, height, gap, pad, cols, turned, if (turned) layout.portraitRows(windowSize) else null, grid.rows, reserveFaceChrome = reserveFaceChrome)
             }
         if (!turned) SideEffect { layout.setPortraitRows(windowSize, grid.rows) }
         SideEffect {

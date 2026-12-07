@@ -141,7 +141,8 @@ internal fun GitWorkspace(runtime: Runtime) {
             if (busy) CrakaText(stringResource(R.string.craka_wait), color = Blue)
             error?.let { CrakaText(it, color = Pink, maxLines = 4) }
             if (projects.isEmpty() && !busy) CrakaText(stringResource(R.string.craka_git_empty), color = Muted)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { CliGithubPanel() }
                 items(projects, key = { it.directory }) { project ->
                     SurfaceCard(Modifier.fillMaxWidth()) {
                         CrakaText(project.directory, size = 17, bold = true)

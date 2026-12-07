@@ -20,4 +20,15 @@
     <string name="craka_monitor_result">Проверено %1$s · код %2$d</string>
     <string name="craka_cli_opencode">Терминал OpenCode</string>
     <string name="craka_cli_process_unavailable">Список процессов недоступен. Открой btop или проверь Linux.</string>
+    <string name="craka_cli_cpu_explain">CPU: доля всех ядер за интервал; ~ = среднее за жизнь процесса, — = недоступно.</string>
+    <string name="craka_live_validated">Интернет подтверждён</string>
+    <string name="craka_live_unverified">Подключение не подтверждено</string>
+    <string name="craka_live_inbox_note">Только приложения и время активных уведомлений. Без текста сообщений и передачи в облако.</string>
+    <string name="craka_live_inbox_access">Настройки доступа к уведомлениям</string>
+    <string name="craka_live_inbox_empty">Нет активных событий</string>
+    <string name="craka_live_weather_note">Укажи город и запроси погоду через wttr.in. Без доступа к геолокации.</string>
+    <string name="craka_live_city">Город</string>
+    <string name="craka_live_fetch_failed">Запрос не удался; отображаемые данные могут быть устаревшими.</string>
+    <string name="craka_live_github_note">Только публичные репозитории; токен не нужен. Введи имя пользователя GitHub.</string>
+    <string name="craka_live_repo_empty">Публичные репозитории не найдены</string>
 </resources>

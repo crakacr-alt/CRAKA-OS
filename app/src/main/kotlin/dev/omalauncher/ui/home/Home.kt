@@ -423,7 +423,7 @@ fun HomeScreen(
             with(density) {
                 GridPad(
                     left = bars.getLeft(density, direction) + if (side == HomeSide.Left) sideRoom.roundToPx() else 0,
-                    top = bars.getTop(density) + (if (state.faceShowing) 0 else DesktopHeaderSpace.roundToPx()) + (if (showSenko) 100.dp.roundToPx() else 0),
+                    top = bars.getTop(density) + (if (state.faceShowing && !borealis) 0 else DesktopHeaderSpace.roundToPx()) + (if (showSenko) 100.dp.roundToPx() else 0),
                     right = bars.getRight(density, direction) + if (side == HomeSide.Right) sideRoom.roundToPx() else 0,
                     bottom = bars.getBottom(density) + if (side != null) 0 else barRoom.roundToPx(),
                 )
@@ -432,6 +432,7 @@ fun HomeScreen(
         HomeGrid(
             pager = pager,
             keepClear = keepClear,
+            reserveFaceChrome = borealis,
             slots = slots,
             full = ::full,
             itemsOn = engine::itemsOn,

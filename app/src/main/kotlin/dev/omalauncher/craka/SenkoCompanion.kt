@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.os.PowerManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -35,16 +37,21 @@ internal fun senkoPrefs(context: Context) = context.getSharedPreferences("craka-
 internal object SenkoPresence {
     val pose = MutableStateFlow(CharacterPose.Idle)
     val mouth = MutableStateFlow<MouthShape?>(null)
+    val voiceLevel = MutableStateFlow(0f)
     private var owner: Any? = null
     fun publish(source: Any, value: CharacterPose) {
         if (owner !== source || value != CharacterPose.Speak) mouth.value = null
+        if (owner !== source || value !in setOf(CharacterPose.Speak, CharacterPose.Listen)) voiceLevel.value = 0f
         owner = source; pose.value = value
     }
     fun publishMouth(source: Any, value: MouthShape?) {
         if (owner === source && pose.value == CharacterPose.Speak) mouth.value = value
     }
+    fun publishLevel(source: Any, value: Float) {
+        if (owner === source) voiceLevel.value = value.takeIf(Float::isFinite)?.coerceIn(0f, 1f) ?: 0f
+    }
     fun clear(source: Any) {
-        if (owner === source) { owner = null; mouth.value = null; pose.value = CharacterPose.Idle }
+        if (owner === source) { owner = null; mouth.value = null; voiceLevel.value = 0f; pose.value = CharacterPose.Idle }
     }
 }
 
@@ -200,6 +207,7 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
     val prefs = senkoPrefs(context)
     val pose by SenkoPresence.pose.collectAsState()
     val mouth by SenkoPresence.mouth.collectAsState()
+    val level by SenkoPresence.voiceLevel.collectAsState()
     val resumed = companionResumed()
     var title by remember { mutableStateOf("") }
     var subtitle by remember { mutableStateOf("") }
@@ -241,10 +249,16 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
         glass != null -> Modifier.clip(shape).workspaceLens(glass, Color(0xB0102533)).border(1.dp, Color(0x9951C8D1), shape)
         else -> Modifier.clip(shape).background(Color(0xFF102533)).border(1.dp, Color(0x9951C8D1), shape)
     }
-    Row(modifier.height(92.dp).then(surface)
+    Row(modifier.heightIn(min = 92.dp).then(surface)
         .clickable { context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)) }
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f)) {
+            CrakaText("● Senko-san", size = 12, color = if (cli) CliAccent else Color(0xFF53DDE7), bold = true, mono = cli)
+            CrakaText(title, size = 15, bold = true, maxLines = 1, mono = cli)
+            CrakaText(subtitle, size = 12, color = Muted, maxLines = 2, mono = cli)
+            if (cli) SenkoDesktopWave(if (pose == CharacterPose.Speak && mouth != null && mouth != MouthShape.Rest) maxOf(level, .35f) else level, Modifier.fillMaxWidth().height(15.dp))
+        }
         if (showArt) {
             if (characterArtworkAvailable(visiblePose)) CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
                 Modifier.size(78.dp).graphicsLayer { translationY = movement }.pointerInput(Unit) {
@@ -252,10 +266,19 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
                 }, compact = true, mouth = mouth)
             else CrakaText("🦊", size = 38)
         }
-        Column(Modifier.weight(1f)) {
-            CrakaText("● Senko-san", size = 12, color = if (cli) Color(0xFF91F1B5) else Color(0xFF53DDE7), bold = true, mono = cli)
-            CrakaText(title, size = 15, bold = true, maxLines = 1, mono = cli)
-            CrakaText(subtitle, size = 12, color = Muted, maxLines = 2, mono = cli)
+    }
+}
+
+@Composable
+private fun SenkoDesktopWave(level: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        val safe = level.coerceIn(0f, 1f)
+        val step = size.width / 23f
+        for (i in 0 until 23) {
+            val envelope = 1f - kotlin.math.abs(i - 11f) / 12f
+            val h = (size.height * (.10f + .8f * safe * envelope)).coerceAtLeast(1f)
+            drawLine(CliAccent.copy(alpha = if (safe > 0) .9f else .35f), Offset((i + .5f) * step, (size.height - h) / 2),
+                Offset((i + .5f) * step, (size.height + h) / 2), strokeWidth = 2.dp.toPx())
         }
     }
 }
