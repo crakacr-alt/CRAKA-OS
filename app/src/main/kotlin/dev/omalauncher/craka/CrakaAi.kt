@@ -145,17 +145,18 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         generation = scope.launch {
             try {
                 val contextWindow = previous.takeLast(12).takeLastWhile { it.text.length < 4500 } + turn
+                val references = if (current.onPhone) withContext(Dispatchers.IO) { localCrakaKnowledge(context, input) } else ""
                 var attempt = 0
                 fun deltas(attemptId: Int): (String) -> Unit = { piece -> scope.launch {
                     if (busy && streamEpoch == epoch && attempt == attemptId) partial = (partial + piece).take(MAX_AGENT_TASK)
                 } }
                 val response = try {
-                    CoreInference.complete(runtime, context, current, systemAwareChat(contextWindow, current.onPhone), delta = deltas(attempt))
+                    CoreInference.complete(runtime, context, current, systemAwareChat(contextWindow, current.onPhone, references), delta = deltas(attempt))
                 } catch (e: ContextLimit) {
                     if (contextWindow.size == 1) throw e
                     partial = ""
                     attempt++
-                    CoreInference.complete(runtime, context, current, systemAwareChat(listOf(turn), current.onPhone), delta = deltas(attempt))
+                    CoreInference.complete(runtime, context, current, systemAwareChat(listOf(turn), current.onPhone, references), delta = deltas(attempt))
                 }
                 updateHistory((previous + turn).takeLast(39) + Message("assistant", response))
             } catch (e: CancellationException) {
@@ -214,7 +215,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                         val key = checkNotNull(readCloudPlanner(context)) { resources.getString(R.string.craka_auto_cloud_setup) }
                         cloudProjectPlan(key, draft)
                     } else draft
-                    localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, systemAwareProjectPrompt(plan), token, mcp)
+                    localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, systemAwareProjectPrompt(plan,
+                        if (current.onPhone) localCrakaKnowledge(context, draft) else ""), token, mcp)
                 }
                 showProject = false
                 if (queuedRepair == null) runtime.terminal(cmd, resources.getString(R.string.craka_opencode), openCode)
