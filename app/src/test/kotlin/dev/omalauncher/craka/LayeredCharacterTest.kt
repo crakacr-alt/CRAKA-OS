@@ -27,6 +27,9 @@ class LayeredCharacterTest {
         assertEquals(listOf("laugh", "emotion"), CharacterPose.Laugh.layeredStates)
         assertEquals(listOf("walk", "walk_right", "interact"), CharacterPose.Walk.layeredStates)
         assertEquals(listOf("play", "interact"), CharacterPose.Play.layeredStates)
+        assertEquals(listOf("eat", "tea"), CharacterPose.Eat.layeredStates)
+        assertEquals(listOf("study", "read", "work"), CharacterPose.Study.layeredStates)
+        assertEquals(listOf("fall", "error"), CharacterPose.Fall.layeredStates)
     }
 
     @Test fun previewEnumeratesEveryDeclaredStateWithoutInventingAliases() {
