@@ -9,6 +9,7 @@ internal sealed interface AssistantCommand {
     data class Torch(val enabled: Boolean) : AssistantCommand
     data class Volume(val percent: Int) : AssistantCommand
     data class Brightness(val percent: Int) : AssistantCommand
+    enum class AdjustBrightness : AssistantCommand { Dim, Brighten, Halve }
     data class OpenApp(val name: String, val settings: Boolean = false) : AssistantCommand
     data class VideoSearch(val query: String) : AssistantCommand
     data class Alarm(val hour: Int, val minute: Int) : AssistantCommand
@@ -86,7 +87,7 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
             val (left, operator, right) = it.destructured
             return AssistantCommand.Calculate(left.toLong(), operator.single(), right.toLong())
         }
-    Regex("^(?:запиши заметку|создай заметку|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
+    Regex("^(?:запиши заметку|создай заметку|запомни|remember|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
         .matchEntire(input.trim())?.let { return AssistantCommand.Note(it.groupValues[1].trim()) }
     return explicitAppRequest(input)
 }

@@ -23,6 +23,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.util.UUID
+import org.json.JSONArray
 
 
 
@@ -86,6 +87,28 @@ private suspend fun cloneProject(proot: Proot, source: CloneSource) {
     }
 }
 
+private data class RemoteGitRepo(val name: String, val updated: String, val visibility: String)
+
+private suspend fun remoteGitRepos(proot: Proot): List<RemoteGitRepo> = withContext(Dispatchers.IO) {
+    val process = proot.process("timeout -k 1s 12s env GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh repo list --limit 20 --json nameWithOwner,updatedAt,visibility").redirectErrorStream(true).start()
+    try {
+        val output = StringBuilder()
+        process.inputStream.bufferedReader().useLines { lines ->
+            for (line in lines) {
+                if (!isActive) throw CancellationException()
+                if (output.length + line.length > 65536) error("Repository list too large")
+                output.append(line)
+            }
+        }
+        if (process.waitFor() != 0) error("GitHub unavailable")
+        val array = JSONArray(output.toString())
+        (0 until minOf(array.length(), 20)).map { i ->
+            val item = array.getJSONObject(i)
+            RemoteGitRepo(item.getString("nameWithOwner").take(160), item.optString("updatedAt").take(16), item.optString("visibility").take(15))
+        }
+    } finally { if (process.isAlive) process.destroyForcibly() }
+}
+
 @Composable
 internal fun GitWorkspace(runtime: Runtime) {
     val context = LocalContext.current
@@ -95,6 +118,12 @@ internal fun GitWorkspace(runtime: Runtime) {
     var url by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<String?>(null) }
+    var remote by remember { mutableStateOf<List<RemoteGitRepo>?>(null) }
+    var remoteBusy by remember { mutableStateOf(false) }
+    var remoteError by remember { mutableStateOf(false) }
+    var statusLines by remember { mutableStateOf(emptyList<String>()) }
+    var logLines by remember { mutableStateOf(emptyList<String>()) }
 
     fun request(action: suspend () -> Unit) {
         if (busy) return
@@ -139,11 +168,48 @@ internal fun GitWorkspace(runtime: Runtime) {
             error?.let { CrakaText(it, color = Pink, maxLines = 4) }
             if (projects.isEmpty() && !busy) CrakaText(stringResource(R.string.craka_git_empty), color = Muted)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    SurfaceCard(Modifier.fillMaxWidth()) {
+                        CrakaText("craka:~$ gh repo list --limit 20", color = CliCyan, mono = true, size = 12)
+                        Action("gh repo list", Modifier.fillMaxWidth(), enabled = !remoteBusy) {
+                            remoteBusy = true; remoteError = false; remote = null
+                            scope.launch {
+                                try { remote = remoteGitRepos(runtime.proot) }
+                                catch (e: CancellationException) { throw e }
+                                catch (_: Exception) { remoteError = true }
+                                finally { remoteBusy = false }
+                            }
+                        }
+                        if (remoteBusy) CrakaText(stringResource(R.string.craka_wait), color = Muted)
+                        if (remoteError) {
+                            CrakaText(stringResource(R.string.craka_cli_gh_error), color = Muted, size = 12)
+                            Action("gh auth login") { runtime.terminal("gh auth login; exec bash -l", "GitHub") }
+                        }
+                        for (repo in remote.orEmpty()) {
+                            CrakaText(repo.name, mono = true, color = Ink, size = 12)
+                            CrakaText(repo.visibility + " · " + repo.updated, color = Muted, mono = true, size = 10)
+                        }
+                    }
+                }
                 items(projects, key = { it.directory }) { project ->
                     SurfaceCard(Modifier.fillMaxWidth()) {
                         CrakaText(project.directory, size = 17, bold = true)
                         CrakaText(project.branch, mono = true, color = Mint, size = 12)
                         CrakaText(stringResource(R.string.craka_git_changes, project.changes), color = Muted)
+                        Action("git status / log", Modifier.fillMaxWidth(), enabled = !busy, highlight = selected == project.directory) {
+                            selected = project.directory; statusLines = emptyList(); logLines = emptyList()
+                            request {
+                                val path = shellQuote(project.path)
+                                statusLines = git(runtime.proot, "-C $path --no-optional-locks status --short --branch")
+                                logLines = git(runtime.proot, "-C $path --no-pager log --oneline -5")
+                            }
+                        }
+                        if (selected == project.directory) {
+                            CrakaText("craka:~$ git status --short --branch", color = CliCyan, mono = true, size = 12)
+                            for (line in statusLines) CrakaText(line, color = if (line.startsWith("##")) Mint else Ink, mono = true, size = 12)
+                            CrakaText("craka:~$ git log --oneline -5", color = CliCyan, mono = true, size = 12)
+                            for (line in logLines) CrakaText(line, color = Ink, mono = true, size = 12)
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Action(stringResource(R.string.craka_files)) { runtime.openFiles(project.path) }
                             Action(stringResource(R.string.craka_terminal_short)) {

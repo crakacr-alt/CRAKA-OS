@@ -1,0 +1,499 @@
+{
+  "authoring_version": 1,
+  "id": "senko_san",
+  "name": "Senko-san",
+  "canvas": {
+    "width": 1024,
+    "height": 1024
+  },
+  "default_state": "idle",
+  "fallback": "idle",
+  "blend_ms": {
+    "body": 120,
+    "eyes": 70,
+    "ears": 80,
+    "tail": 100,
+    "hands": 80,
+    "effects": 80
+  },
+  "tracks": {
+    "idle_body": {
+      "zone": "body",
+      "source": "source/body/idle.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": false
+    },
+    "clothes_idle": {
+      "zone": "clothes",
+      "source": "source/clothes/idle.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "hair_idle": {
+      "zone": "hair",
+      "source": "source/hair/idle.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "face_idle": {
+      "zone": "face",
+      "source": "source/face/idle.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "eyes_idle": {
+      "zone": "eyes",
+      "source": "source/eyes/blink.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2,
+        "cells": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          0
+        ]
+      },
+      "fps": 6,
+      "loop": true,
+      "optional": true
+    },
+    "ears_idle": {
+      "zone": "ears",
+      "source": "source/ears/twitch.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 4,
+      "loop": true,
+      "optional": true
+    },
+    "tail_idle": {
+      "zone": "tail",
+      "source": "source/tail/sway.png",
+      "grid": {
+        "columns": 4,
+        "rows": 3
+      },
+      "fps": 8,
+      "loop": true,
+      "optional": true
+    },
+    "mouth_idle": {
+      "zone": "mouth",
+      "source": "source/mouth/rest.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "hands_idle": {
+      "zone": "hands",
+      "source": "source/hands/rest.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "hands_wave": {
+      "zone": "hands",
+      "source": "source/hands/wave.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 8,
+      "loop": false,
+      "optional": true
+    },
+    "eyes_happy": {
+      "zone": "eyes",
+      "source": "source/eyes/happy.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "eyes_listen": {
+      "zone": "eyes",
+      "source": "source/eyes/listen.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "eyes_think": {
+      "zone": "eyes",
+      "source": "source/eyes/think.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "eyes_sad": {
+      "zone": "eyes",
+      "source": "source/eyes/sad.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "mouth_talk": {
+      "zone": "mouth",
+      "source": "source/mouth/talk.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 10,
+      "loop": true,
+      "optional": true
+    },
+    "effects_happy": {
+      "zone": "effects",
+      "source": "source/effects/happy.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 8,
+      "loop": false,
+      "optional": true,
+      "allow_blank": true
+    },
+    "sit_body": {
+      "zone": "body",
+      "source": "source/poses/sit.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "sleep_body": {
+      "zone": "body",
+      "source": "source/poses/sleep.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 4,
+      "loop": true,
+      "optional": true
+    },
+    "read_body": {
+      "zone": "body",
+      "source": "source/poses/read.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 6,
+      "loop": true,
+      "optional": true
+    },
+    "walk_body": {
+      "zone": "body",
+      "source": "source/poses/walk.png",
+      "grid": {
+        "columns": 4,
+        "rows": 3
+      },
+      "fps": 12,
+      "loop": true,
+      "optional": true
+    },
+    "jump_body": {
+      "zone": "body",
+      "source": "source/poses/jump.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 10,
+      "loop": false,
+      "optional": true
+    },
+    "work_body": {
+      "zone": "body",
+      "source": "source/poses/work.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 8,
+      "loop": true,
+      "optional": true
+    },
+    "error_body": {
+      "zone": "body",
+      "source": "source/poses/error.png",
+      "grid": {
+        "columns": 1,
+        "rows": 1
+      },
+      "fps": 0,
+      "loop": false,
+      "optional": true
+    },
+    "eat_body": {
+      "zone": "body",
+      "source": "source/poses/eat.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 8,
+      "loop": true,
+      "optional": true
+    },
+    "fall_body": {
+      "zone": "body",
+      "source": "source/poses/fall.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 10,
+      "loop": false,
+      "optional": true
+    },
+    "study_body": {
+      "zone": "body",
+      "source": "source/poses/study.png",
+      "grid": {
+        "columns": 4,
+        "rows": 2
+      },
+      "fps": 6,
+      "loop": true,
+      "optional": true
+    }
+  },
+  "states": {
+    "idle": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_idle",
+      "mouth": "mouth_idle",
+      "hands": "hands_idle"
+    },
+    "listen": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_listen",
+      "mouth": "mouth_idle",
+      "hands": "hands_idle"
+    },
+    "think": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_think",
+      "mouth": "mouth_idle",
+      "hands": "hands_idle"
+    },
+    "speak": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_idle",
+      "mouth": "mouth_talk",
+      "hands": "hands_idle"
+    },
+    "laugh": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_happy",
+      "mouth": "mouth_idle",
+      "hands": "hands_idle",
+      "effects": "effects_happy"
+    },
+    "sad": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_sad",
+      "mouth": "mouth_idle",
+      "hands": "hands_idle"
+    },
+    "play": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_idle",
+      "mouth": "mouth_idle",
+      "hands": "hands_wave"
+    },
+    "interact": {
+      "tail": "tail_idle",
+      "body": "idle_body",
+      "clothes": "clothes_idle",
+      "hair": "hair_idle",
+      "ears": "ears_idle",
+      "face": "face_idle",
+      "eyes": "eyes_idle",
+      "mouth": "mouth_idle",
+      "hands": "hands_wave"
+    },
+    "sit": {
+      "body": "sit_body"
+    },
+    "sleep": {
+      "body": "sleep_body"
+    },
+    "read": {
+      "body": "read_body"
+    },
+    "walk": {
+      "body": "walk_body"
+    },
+    "jump": {
+      "body": "jump_body"
+    },
+    "work": {
+      "body": "work_body"
+    },
+    "error": {
+      "body": "error_body"
+    },
+    "eat": {
+      "body": "eat_body"
+    },
+    "fall": {
+      "body": "fall_body"
+    },
+    "study": {
+      "body": "study_body"
+    }
+  },
+  "viseme_sheet": {
+    "source": "source/mouth/visemes.png",
+    "grid": {
+      "columns": 4,
+      "rows": 4,
+      "cells": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "names": [
+      "rest",
+      "mbp",
+      "fv",
+      "th",
+      "l",
+      "a",
+      "e",
+      "i",
+      "o",
+      "u",
+      "w",
+      "ch",
+      "sz",
+      "neutral"
+    ],
+    "optional": true
+  }
+}

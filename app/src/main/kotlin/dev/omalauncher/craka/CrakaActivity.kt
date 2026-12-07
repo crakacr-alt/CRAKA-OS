@@ -61,6 +61,8 @@ class CrakaActivity : ComponentActivity() {
         runtime.start()
         val store = ProfileStore.get(this)
         val title = when (tool) {
+            SYSTEM -> R.string.craka_system_title
+            MONITOR -> R.string.craka_monitor_title
             SERVERS -> R.string.craka_servers
             SSH -> R.string.craka_ssh
             FILES -> R.string.craka_sftp
@@ -73,16 +75,21 @@ class CrakaActivity : ComponentActivity() {
             INFRA -> R.string.craka_auto_infra
             else -> R.string.craka_settings
         }
+        val cli = tool in setOf(SERVERS, SSH, FILES, NETWORK, GIT, INFRA, MONITOR, SYSTEM)
         setContent {
+            CompositionLocalProvider(LocalCrakaCli provides cli) {
+            CliGlassHost(runtime, cli) {
             Column(
-                Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding().padding(13.dp),
+                Modifier.fillMaxSize().then(if (cli) Modifier else Modifier.background(Backdrop)).safeDrawingPadding().imePadding().padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Action(stringResource(R.string.craka_close)) { onBackPressedDispatcher.onBackPressed() }
-                    CrakaText(stringResource(title), size = 22, bold = true, maxLines = 1)
+                    CrakaText(if (cli) ":: " + stringResource(title) else stringResource(title), Modifier.weight(1f), size = if (cli) 16 else 22, bold = true, maxLines = 1, color = if (cli) CliCyan else Ink)
                 }
                 when (tool) {
+                    SYSTEM -> SenkoSystemScreen(runtime)
+                    MONITOR -> ServerMonitorScreen(store) { open(this@CrakaActivity, SERVERS) }
                     SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
@@ -95,6 +102,8 @@ class CrakaActivity : ComponentActivity() {
                     INFRA -> InfrastructureBoard(runtime, store)
                     else -> WorkspaceSettings(runtime)
                 }
+            }
+            }
             }
         }
     }
@@ -112,6 +121,8 @@ class CrakaActivity : ComponentActivity() {
         (tool == SSH && runtime.keyboard.target != null && runtime.keyboard.handle(event)) || super.dispatchKeyEvent(event)
 
     companion object {
+        internal const val SYSTEM = "system_readiness"
+        internal const val MONITOR = "server_monitor"
         internal const val SERVERS = "servers"
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"
@@ -152,6 +163,7 @@ private fun WorkspaceSettings(runtime: Runtime) {
             CrakaText(stringResource(R.string.craka_test_info), bold = true, color = Mint)
             CrakaText(summary, color = Muted)
         }
+        Action(stringResource(R.string.craka_system_title), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SYSTEM) }
         Action(stringResource(R.string.craka_pack), Modifier.fillMaxWidth(), highlight = true) { CrakaActivity.open(context, CrakaActivity.PACK) }
         Action(stringResource(R.string.craka_aura), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.AURA) }
         Action(stringResource(R.string.craka_add_tile), Modifier.fillMaxWidth()) { addCrakaTile(context) }

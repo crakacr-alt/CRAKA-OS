@@ -1,0 +1,11 @@
+<resources>
+    <string name="assistant_plan_device">نمایش وضعیت دستگاه</string>
+    <string name="assistant_plan_wifi">باز کردن تنظیمات وای‌فای</string>
+    <string name="assistant_plan_dim">کاهش روشنایی حدود ۱۰ واحد درصد</string>
+    <string name="assistant_plan_brighten">افزایش روشنایی حدود ۱۰ واحد درصد</string>
+    <string name="assistant_plan_halve">نصف کردن مقدار روشنایی</string>
+    <string name="assistant_plan_status_completed">تکمیل شد</string>
+    <string name="assistant_plan_status_failed">ناموفق</string>
+    <string name="assistant_plan_status_cancelled">لغو شد</string>
+    <string name="assistant_plan_status_skipped">رد شد</string>
+</resources>

@@ -1,0 +1,33 @@
+<resources>
+    <string name="craka_cli_help">Список команд</string>
+    <string name="craka_cli_status">Состояние системы</string>
+    <string name="craka_cli_intro">Меню команд рабочего пространства. Для обычных Linux-команд открой терминал.</string>
+    <string name="craka_cli_help_text">Доступные команды перечислены выше. Нажми на команду или введи её имя.</string>
+    <string name="craka_cli_start_first">Сначала запусти Linux.</string>
+    <string name="craka_cli_unknown">Неизвестная команда панели. Используй help или открой настоящий терминал.</string>
+    <string name="craka_cli_system">Система</string>
+    <string name="craka_cli_prompt">Командная строка</string>
+    <string name="craka_cli_run">Ввод</string>
+    <string name="craka_chat_welcome">Чем займёмся?</string>
+    <string name="craka_chat_tools">Инструменты</string>
+    <string name="craka_chat_hide_tools">Скрыть инструменты</string>
+    <string name="craka_cli_clear">Очистить вывод панели</string>
+    <string name="craka_cli_history">История команд</string>
+    <string name="craka_monitor_title">Мониторинг серверов</string>
+    <string name="craka_monitor_intro">Выбери сохранённый Linux-сервер и запроси состояние. Только чтение, без фоновых запросов.</string>
+    <string name="craka_monitor_refresh">Проверить состояние</string>
+    <string name="craka_monitor_failed">Не удалось получить состояние. Проверь отпечаток ключа, данные входа и соединение.</string>
+    <string name="craka_monitor_result">Проверено %1$s · код %2$d</string>
+    <string name="craka_cli_opencode">Терминал OpenCode</string>
+    <string name="craka_cli_process_unavailable">Список процессов недоступен. Открой btop или проверь Linux.</string>
+    <string name="craka_cli_cpu_note">CPU за интервал при наличии доступа; ~ — среднее за жизнь процесса. Доля всех ядер.</string>
+    <string name="craka_cli_inbox_access">Разреши доступ к уведомлениям для просмотра приложений и времени событий.</string>
+    <string name="craka_cli_inbox_settings">Доступ к уведомлениям</string>
+    <string name="craka_cli_inbox_empty">Нет входящих событий</string>
+    <string name="craka_cli_weather">Погода · wttr.in</string>
+    <string name="craka_cli_weather_city">Город</string>
+    <string name="craka_cli_weather_error">Погода недоступна. Повтори запрос.</string>
+    <string name="craka_cli_weather_privacy">Запрос передаёт выбранный город wttr.in, без GPS. Обновление каждые 30 минут на открытом экране.</string>
+    <string name="craka_cli_gh_error">GitHub недоступен. Проверь установку gh и авторизацию.</string>
+    <string name="craka_cli_weather_disable">Отключить обновление погоды</string>
+</resources>
