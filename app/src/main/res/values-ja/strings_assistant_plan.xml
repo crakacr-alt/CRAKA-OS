@@ -1,0 +1,11 @@
+<resources>
+    <string name="assistant_plan_device">端末の状態を表示</string>
+    <string name="assistant_plan_wifi">Wi-Fi 設定を開く</string>
+    <string name="assistant_plan_dim">明るさを約10ポイント下げる</string>
+    <string name="assistant_plan_brighten">明るさを約10ポイント上げる</string>
+    <string name="assistant_plan_halve">明るさの設定値を半分にする</string>
+    <string name="assistant_plan_status_completed">完了</string>
+    <string name="assistant_plan_status_failed">失敗</string>
+    <string name="assistant_plan_status_cancelled">キャンセル</string>
+    <string name="assistant_plan_status_skipped">スキップ</string>
+</resources>

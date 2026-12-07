@@ -28,9 +28,9 @@ internal val Violet = Color(0xFFCFBAFF)
 internal val Backdrop = Color(0xFF0B0F19)
 internal val Panel = Color(0xFF151D2B)
 internal val Line = Color(0xFF2D3A54)
-internal val Rounded = RoundedCornerShape(6.dp)
-private val ControlShape = RoundedCornerShape(4.dp)
-private val SelectedControl = Color(0xFF1B3033)
+internal val Rounded = RoundedCornerShape(16.dp)
+private val ControlShape = RoundedCornerShape(12.dp)
+private val SelectedControl = Color(0xFF183D46)
 
 @Composable
 internal fun CrakaText(

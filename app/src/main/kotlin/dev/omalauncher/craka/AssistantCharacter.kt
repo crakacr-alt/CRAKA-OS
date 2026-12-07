@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,7 +75,7 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
 internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
     return runCatching {
         val exact = characterFile(context, pose)
-        if (!exact.isFile && !animate) {
+        if (!exact.isFile) {
             layeredCharacterPoster(context, pose)?.let { return android.graphics.drawable.BitmapDrawable(context.resources, it) }
         }
         val clip = if (exact.isFile) null else characterPack(context).clip(pose.packState)
@@ -88,12 +89,32 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
         else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
         ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
-    }.getOrNull()
+    }.getOrNull() ?: senkoPreviewDrawable(context, pose)
+}
+
+private fun senkoPreviewDrawable(context: Context, pose: CharacterPose): android.graphics.drawable.Drawable? {
+    val index = when (pose) {
+        CharacterPose.Listen, CharacterPose.Sleep -> 1
+        CharacterPose.Think, CharacterPose.Read, CharacterPose.Study, CharacterPose.Write -> 2
+        CharacterPose.Speak -> 3
+        CharacterPose.Laugh, CharacterPose.Play, CharacterPose.Jump -> 4
+        else -> 0
+    }
+    if (index != 0) {
+        val frame = runCatching {
+            val sheet = android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.senko_preview_faces)
+            require(sheet.width == 320 && sheet.height == 48)
+            android.graphics.Bitmap.createBitmap(sheet, index * 64, 0, 64, 48)
+        }.getOrNull()
+        if (frame != null) return android.graphics.drawable.BitmapDrawable(context.resources, frame)
+    }
+    return context.getDrawable(R.drawable.senko_preview_portrait)
 }
 
 @Composable
 internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val revision by characterRevision.collectAsState()
     val available by produceState(emptySet<CharacterPose>(), context, revision) {
         value = withContext(Dispatchers.IO) {
@@ -101,7 +122,7 @@ internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
             else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
         }
     }
-    return pose in available || CharacterPose.Idle in available
+    return pose in available || CharacterPose.Idle in available || resources.getDrawable(R.drawable.senko_preview_portrait, null) != null
 }
 
 private data class CharacterSource(
@@ -142,7 +163,7 @@ internal fun CharacterArt(
     if (art.layered != null && pose !in art.overrides) {
         key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
     } else {
-        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier)
+        LegacyCharacterArt(pose, revision, quality != CharacterQuality.Static, modifier)
     }
 }
 
@@ -188,7 +209,13 @@ private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Bool
     if (image == null) return
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-        update = { it.setImageDrawable(image) }, modifier = modifier,
+        update = { view ->
+            if (view.drawable !== image) {
+                (view.drawable as? Animatable)?.stop()
+                view.setImageDrawable(image)
+            }
+            if (animate && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) (image as? Animatable)?.start()
+        }, modifier = modifier,
     )
 }
 

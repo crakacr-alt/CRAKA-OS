@@ -95,6 +95,9 @@ import dev.omalauncher.ui.settings.SetupScreen
 import dev.omalauncher.ui.store.ShareWidgetScreen
 import dev.omalauncher.ui.store.SharedWidgetScreen
 import dev.omalauncher.craka.AuraBackdrop
+import dev.omalauncher.craka.CliDesktopBackground
+import dev.omalauncher.craka.cliChrome
+import dev.omalauncher.craka.auraWorkspaceEnabled
 import dev.omalauncher.craka.LocalWorkspaceGlass
 import dev.omalauncher.craka.WorkspaceGlass
 import dev.omalauncher.craka.WorkspaceSkin
@@ -130,16 +133,19 @@ private fun BoxScope.DesktopScreen(runtime: Runtime, state: LauncherState, onToo
     val hasCustom = remember(aura.revision, appearance.useCustomBackdrop) { aura.custom }
     val live = runtime.themes.liveWallpaperActive
     val bitmap = if (!live || hasCustom || borealis) auraWallpaper(runtime) else null
-    val scene = aura.isBorealisArtwork(bitmap)
+    val cli = borealis && state.showWorkspace
+    val glassEnabled = auraWorkspaceEnabled(appearance.enabled, cli)
+    val scene = !cli && aura.isBorealisArtwork(bitmap)
     val offset = remember(state) { { state.wallpaperOffset } }
     val frame = rememberAuraFrame(
         appearance.effects,
-        visible = bitmap != null && (scene || appearance.enabled) && !state.homeCovered &&
+        visible = !cli && bitmap != null && (scene || glassEnabled) && !state.homeCovered &&
             !runtime.terminals.typing && runtime.widgets.openScreen == null,
         animate = scene && !appearance.reducedMotion,
     )
-    if (bitmap != null) AuraBackdrop(bitmap, scene, appearance.effects, frame, offset, Modifier.fillMaxSize())
-    val glass = if (appearance.enabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, scene, frame) else null
+    if (cli) Box(Modifier.fillMaxSize().background(CliDesktopBackground))
+    else if (bitmap != null) AuraBackdrop(bitmap, scene, appearance.effects, frame, offset, Modifier.fillMaxSize())
+    val glass = if (glassEnabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, scene, frame) else null
     CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
         DesktopContent(runtime, state, borealis, onTools)
     }
@@ -304,7 +310,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, bore
                         // Compose's focus search doesn't go between the strip and home's tiles.
                         if (workspace && !panelShown) {
                             BorealisDock(runtime, state, Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked)
-                                .focusRequester(state.stripEntry).focusGroup())
+                                .focusRequester(state.stripEntry).focusGroup(), cli = true)
                         } else if (LauncherStyle.recentApps && !drawerOpen) {
                             RecentStrip(
                                 runtime,
@@ -317,7 +323,7 @@ private fun BoxScope.DesktopContent(runtime: Runtime, state: LauncherState, bore
                                 home = state.homeEntry,
                             )
                         }
-                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked), localWorkspace = borealis)
+                        PromptBar(runtime, state, modifier = Modifier.homeSwipe(runtime, state, enabled = !locked).lockedTaps(locked), localWorkspace = borealis, cli = workspace && !panelShown)
                     }
                 }
             }
@@ -343,7 +349,7 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switch
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
             .padding(start = EdgeGap, end = EdgeGap, top = 5.dp)
-            .tile()
+            .then(if (workspace) Modifier.cliChrome() else Modifier.tile())
             .height(48.dp)
             .padding(start = 9.dp, end = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -352,7 +358,7 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switch
         Image(painterResource(R.drawable.ic_craka_app), contentDescription = null, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)))
         CrakaText(
             stringResource(if (workspace) R.string.app_name else if (borealis) R.string.craka_borealis_name else R.string.app_name), Modifier.weight(1f).padding(start = 4.dp),
-            color = Palette.foreground, size = 14, bold = true, maxLines = 1,
+            color = if (workspace) BorealisMint else Palette.foreground, size = 14, bold = true, maxLines = 1, mono = workspace,
         )
         if (borealis) HeaderAction(stringResource(if (workspace) R.string.craka_desk_widgets else R.string.craka_linux), BorealisMint, switchWorkspace)
         HeaderAction(stringResource(R.string.craka_aura_short), if (borealis) BorealisMint else Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
