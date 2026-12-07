@@ -75,14 +75,16 @@ class CrakaActivity : ComponentActivity() {
             INFRA -> R.string.craka_auto_infra
             else -> R.string.craka_settings
         }
+        val cli = tool in setOf(SERVERS, SSH, FILES, NETWORK, GIT, INFRA, MONITOR, SYSTEM)
         setContent {
+            CompositionLocalProvider(LocalCrakaCli provides cli) {
             Column(
-                Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding().padding(13.dp),
+                Modifier.fillMaxSize().background(if (cli) CliDesktopBackground else Backdrop).safeDrawingPadding().imePadding().padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Action(stringResource(R.string.craka_close)) { onBackPressedDispatcher.onBackPressed() }
-                    CrakaText(stringResource(title), size = 22, bold = true, maxLines = 1)
+                    CrakaText(if (cli) ":: " + stringResource(title) else stringResource(title), Modifier.weight(1f), size = if (cli) 16 else 22, bold = true, maxLines = 1, color = if (cli) CliCyan else Ink)
                 }
                 when (tool) {
                     SYSTEM -> SenkoSystemScreen(runtime)
@@ -99,6 +101,7 @@ class CrakaActivity : ComponentActivity() {
                     INFRA -> InfrastructureBoard(runtime, store)
                     else -> WorkspaceSettings(runtime)
                 }
+            }
             }
         }
     }

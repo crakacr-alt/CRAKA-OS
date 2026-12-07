@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,8 @@ internal fun CrakaHome(
     val resources = LocalResources.current
     val roomForColumns = LocalConfiguration.current.screenWidthDp >= 652
     val appearance = runtime.aura.appearance
-    val backdrop = if (appearance.enabled) auraWallpaper(runtime) else null
+    val cli = LocalCrakaCli.current
+    val backdrop = if (appearance.enabled && !cli) auraWallpaper(runtime) else null
     val store = remember(context) { ProfileStore.get(context) }
     val profiles by store.profiles.collectAsState()
     val activeId by store.active.collectAsState()
@@ -73,7 +75,7 @@ internal fun CrakaHome(
 
     BackHandler(drawer) { drawer = false }
     Column(
-        Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding()
+        Modifier.fillMaxSize().background(if (cli) CliDesktopBackground else Backdrop).safeDrawingPadding().imePadding()
             .padding(start = 16.dp, end = 16.dp, top = 7.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
@@ -130,6 +132,13 @@ internal fun CrakaHome(
 
 @Composable
 private fun Identity(appearance: AuraAppearance, backdrop: android.graphics.Bitmap?) {
+    if (LocalCrakaCli.current) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            CrakaText("CRAKA OS :: tools", color = CliAccent, mono = true, size = 20, bold = true)
+            CrakaText(stringResource(R.string.craka_edition_community), color = CliCyan, mono = true, size = 12)
+        }
+        return
+    }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)) {
         if (appearance.enabled) AuraSurface(appearance, backdrop, Modifier.matchParentSize(), shade = .28f)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -258,11 +267,12 @@ internal fun Field(
     onSubmit: (() -> Unit)? = null,
     password: Boolean = false,
 ) {
+    val cli = LocalCrakaCli.current
     BasicTextField(
         value, update,
-        modifier.background(Panel, RoundedCornerShape(12.dp)).heightIn(min = 45.dp),
-        textStyle = TextStyle(color = Ink, fontSize = 14.sp, lineHeight = 19.sp),
-        cursorBrush = SolidColor(Blue), singleLine = lines == 1, minLines = lines,
+        modifier.then(if (cli) Modifier.cliChrome() else Modifier.background(Panel, RoundedCornerShape(12.dp))).heightIn(min = 48.dp),
+        textStyle = TextStyle(color = Ink, fontSize = 14.sp, lineHeight = 19.sp, fontFamily = if (cli) FontFamily.Monospace else FontFamily.SansSerif),
+        cursorBrush = SolidColor(if (cli) CliAccent else Blue), singleLine = lines == 1, minLines = lines,
         visualTransformation = transform,
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = !password,

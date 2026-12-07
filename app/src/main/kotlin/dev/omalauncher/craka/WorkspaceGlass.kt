@@ -34,9 +34,9 @@ internal data class WorkspaceGlass(
 
 internal val LocalWorkspaceGlass = staticCompositionLocalOf<WorkspaceGlass?> { null }
 
-internal val CliDesktopBackground = Color(0xFF080F12)
-internal fun Modifier.cliChrome(focused: Boolean = false): Modifier = background(Color(0xFF101D19))
-    .border(1.dp, if (focused) Color(0xFF91F1B5) else Color(0xFF294039))
+internal val CliDesktopBackground = Color(0xFF071017)
+internal fun Modifier.cliChrome(focused: Boolean = false): Modifier = background(CliSurface)
+    .border(1.dp, if (focused) CliAccent else CliCyan.copy(alpha = .72f))
 
 internal fun Modifier.workspaceLens(glass: WorkspaceGlass, tint: Color): Modifier = then(WorkspaceLensElement(glass, tint))
 

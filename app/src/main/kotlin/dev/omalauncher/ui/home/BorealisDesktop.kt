@@ -52,6 +52,8 @@ import dev.omalauncher.craka.AuraQuality
 import dev.omalauncher.craka.cliChrome
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
+import dev.omalauncher.craka.CliAccent
+import dev.omalauncher.craka.CliCyan
 import dev.omalauncher.ui.tile
 
 internal val BorealisDockRoom = 55.dp
@@ -71,6 +73,28 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
     val context = LocalContext.current
     val resources = LocalResources.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    if (cli) {
+        Row(modifier.fillMaxWidth().padding(horizontal = 8.dp).cliChrome().height(51.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            CrakaText("::", color = CliAccent, mono = true, bold = true)
+            CliDockLink(stringResource(R.string.craka_apps_short)) { state.open() }
+            val pinned = runtime.widgets.shortcuts.items
+            if (pinned.isNotEmpty()) for (shortcut in pinned) key(shortcut.key) {
+                CliDockLink(runtime.shortcutLabel(shortcut)) { runtime.open(shortcut) }
+            } else for (hit in recentApps(runtime, 8)) key(hit.key) {
+                CliDockLink(hit.label) { hit.open(runtime) }
+            }
+            CliDockLink("shell") { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
+            CliDockLink("files") { runtime.openFiles() }
+            CliDockLink("ai") { CrakaActivity.open(context, CrakaActivity.AI) }
+            CliDockLink(stringResource(R.string.craka_borealis_control)) {
+                val name = runtime.aura.appearance.borealisPanel
+                if (name != null && runtime.widgets.panelInstance(name) != null) state.openPull(name)
+                else CrakaActivity.open(context, CrakaActivity.PACK)
+            }
+        }
+        return
+    }
     val appearance = runtime.aura.appearance
     val animate = !cli && appearance.effects.quality != AuraQuality.Off && !appearance.reducedMotion &&
         ValueAnimator.areAnimatorsEnabled() && !power.isPowerSaveMode &&
@@ -124,6 +148,14 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CliDockLink(label: String, onClick: () -> Unit) {
+    Box(Modifier.widthIn(min = 48.dp, max = 116.dp).height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center) {
+        CrakaText("[${label}]", color = CliCyan, mono = true, size = 12, maxLines = 1)
     }
 }
 

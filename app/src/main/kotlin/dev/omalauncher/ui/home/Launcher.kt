@@ -20,6 +20,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.CrakaText
+import dev.omalauncher.craka.CliAccent
+import dev.omalauncher.craka.CliCyan
 import dev.omalauncher.ui.tile
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -345,6 +347,22 @@ internal val DesktopHeaderSpace = 57.dp
 @Composable
 private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switchWorkspace: () -> Unit, onTools: () -> Unit) {
     val context = LocalContext.current
+    if (workspace) {
+        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
+            .padding(start = EdgeGap, end = EdgeGap, top = 5.dp).cliChrome().height(48.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CliHeaderTab("[>_]", CliCyan, Modifier.weight(.65f), switchWorkspace)
+            CliHeaderTab(stringResource(R.string.craka_borealis_name), CliCyan, Modifier.weight(1.2f), switchWorkspace)
+            CrakaText("|", color = CliCyan, mono = true, size = 12)
+            CliHeaderTab("Linux", CliAccent, Modifier.weight(1f), null)
+            CrakaText("|", color = CliCyan, mono = true, size = 12)
+            CliHeaderTab("AURA", CliCyan, Modifier.weight(.9f)) { CrakaActivity.open(context, CrakaActivity.AURA) }
+            CrakaText("|", color = CliCyan, mono = true, size = 12)
+            CliHeaderTab(stringResource(R.string.craka_tools), CliCyan, Modifier.weight(1.5f), onTools)
+        }
+        return
+    }
     Row(
         Modifier.align(Alignment.TopCenter).fillMaxWidth()
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout))
@@ -363,6 +381,17 @@ private fun BoxScope.DesktopHeader(borealis: Boolean, workspace: Boolean, switch
         if (borealis) HeaderAction(stringResource(if (workspace) R.string.craka_desk_widgets else R.string.craka_linux), BorealisMint, switchWorkspace)
         HeaderAction(stringResource(R.string.craka_aura_short), if (borealis) BorealisMint else Palette.accent) { CrakaActivity.open(context, CrakaActivity.AURA) }
         HeaderAction(stringResource(R.string.craka_tools), Palette.foreground, onTools)
+    }
+}
+
+@Composable
+private fun CliHeaderTab(label: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier, action: (() -> Unit)?) {
+    Box(modifier.height(48.dp).then(if (action != null) Modifier.clickable(onClick = action) else Modifier),
+        contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CrakaText(label, color = color, mono = true, bold = action == null, size = 12, maxLines = 1)
+            if (action == null) Box(Modifier.width(28.dp).height(2.dp).background(color))
+        }
     }
 }
 

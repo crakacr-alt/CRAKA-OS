@@ -25,6 +25,14 @@ import android.text.format.Formatter
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
+import android.os.StatFs
+import android.os.SystemClock
+import dev.omalauncher.BuildConfig
+import dev.omalauncher.craka.CliAccent
+import dev.omalauncher.craka.CliCyan
+import dev.omalauncher.craka.CliSurface
+import dev.omalauncher.craka.CliBorder
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -57,11 +65,11 @@ import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val CliBackground = Color(0xF5081014)
-private val CliGreen = Color(0xFF91F1B5)
-private val CliInk = Color(0xFFE5EEE9)
-private val CliMuted = Color(0xFF9AACA5)
-private val CliLine = Color(0xFF294039)
+private val CliBackground = CliSurface
+private val CliGreen = CliAccent
+private val CliInk = Color(0xFFE4ECF6)
+private val CliMuted = Color(0xFFA3B4C9)
+private val CliLine = CliBorder
 
 internal enum class WorkspaceCommand(val token: String, val label: Int) {
     Help("help", R.string.craka_cli_help),
@@ -105,12 +113,15 @@ internal fun workspaceCompletions(input: String): List<String> {
 internal fun workspaceHistory(previous: List<String>, command: WorkspaceCommand): List<String> =
     (previous.filterNot { it == command.token } + command.token).takeLast(30)
 
-private data class CliReading(val device: CoreDevice, val batteryTemperature: Float?)
+private data class CliReading(val device: CoreDevice, val batteryTemperature: Float?, val diskTotal: Long, val diskFree: Long)
+
+internal fun cliUsage(used: Long, total: Long): Int? = if (total <= 0 || used !in 0..total) null else (used.toDouble() / total * 100).toInt().coerceIn(0, 100)
 
 private fun cliReading(context: android.content.Context): CliReading {
     val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
     val raw = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
-    return CliReading(coreDevice(context), raw.takeIf { it in -400..1000 }?.div(10f))
+    val disk = StatFs(context.filesDir.path)
+    return CliReading(coreDevice(context), raw.takeIf { it in -400..1000 }?.div(10f), disk.totalBytes, disk.availableBytes)
 }
 
 @Composable
@@ -223,16 +234,21 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 .border(1.dp, CliLine).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            CrakaText("CRAKA OS / ARCH LINUX ARM", color = CliGreen, mono = true, bold = true, size = 17)
+            CrakaText("craka:~> status", color = CliCyan, mono = true, size = 13)
+            CrakaText("CRAKA OS [Linux] " + BuildConfig.VERSION_NAME, color = CliGreen, mono = true, bold = true, size = 17)
+            CrakaText("host  " + Build.MODEL, color = CliInk, mono = true, size = 12)
+            CrakaText("uptime  " + (SystemClock.elapsedRealtime() / 3600000) + "h", color = CliInk, mono = true, size = 12)
             CrakaText(stringResource(status), color = if (running) CliGreen else CliMuted, mono = true, size = 13)
             reading?.let { sample ->
                 val data = sample.device
                 val ram = Formatter.formatShortFileSize(context, (data.total - data.available).coerceAtLeast(0))
                 val total = Formatter.formatShortFileSize(context, data.total)
-                CrakaText("RAM $ram / $total · CPU ${data.cpus} cores", color = CliInk, mono = true, size = 12)
+                CrakaText("CPU  ${data.cpus} cores", color = CliCyan, mono = true, size = 12)
+                CliMeter("RAM", cliUsage(data.total - data.available, data.total), "$ram / $total")
+                CliMeter("DISK", cliUsage(sample.diskTotal - sample.diskFree, sample.diskTotal), Formatter.formatShortFileSize(context, sample.diskFree) + " free")
                 val battery = data.battery.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
                 val temp = sample.batteryTemperature?.let { "${it}°C" } ?: "—"
-                CrakaText("BAT $battery · BAT TEMP $temp", color = CliInk, mono = true, size = 12)
+                CliMeter("BAT", data.battery.takeIf { it in 0..100 }, "$battery · $temp", lowIsBad = true)
             }
             CrakaText("AI ${loaded ?: "—"} · ${senkoMode(senkoPrefs(context)).name}", color = CliGreen, mono = true, size = 12)
             CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 12)
@@ -267,7 +283,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                         field()
                     } })
                 Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { submit() }.padding(9.dp), contentAlignment = Alignment.Center) {
-                    CrakaText(stringResource(R.string.craka_cli_run), color = CliGreen, mono = true, bold = true, size = 12)
+                    CrakaText("[↵]", color = CliGreen, mono = true, bold = true, size = 12)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,8 +343,22 @@ private fun CliCommandRow(command: WorkspaceCommand, run: () -> Unit) {
 
 @Composable
 private fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
-    Box(modifier.heightIn(min = 48.dp).border(1.dp, CliLine).clickable(role = Role.Button, onClick = action),
+    Box(modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center) {
-        CrakaText(label, color = CliGreen, mono = true, size = 13)
+        CrakaText("[$label]", color = CliGreen, mono = true, size = 13)
+    }
+}
+
+@Composable
+private fun CliMeter(label: String, percent: Int?, details: String, lowIsBad: Boolean = false) {
+    val warning = percent != null && (if (lowIsBad) percent <= 15 else percent >= 90)
+    val color = if (warning) Color(0xFFFF7391) else CliGreen
+    val blocks = percent?.let { it / 10 }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CrakaText(label, Modifier.width(38.dp), color = CliCyan, mono = true, size = 12)
+        CrakaText(if (blocks == null) "[----------]" else "[" + "#".repeat(blocks) + "-".repeat(10 - blocks) + "]",
+            color = color, mono = true, size = 12)
+        CrakaText(percent?.let { "$it%" } ?: "—", Modifier.width(40.dp), color = color, mono = true, size = 12)
+        CrakaText(details, Modifier.weight(1f), color = CliMuted, mono = true, size = 11, maxLines = 2)
     }
 }
