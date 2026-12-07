@@ -112,7 +112,11 @@ class MainActivity : ComponentActivity() {
                     LauncherDirection { LauncherRoot(runtime, state, onTools = { owlVisible = false }) }
                 }
             } else {
-                CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
+                androidx.compose.runtime.CompositionLocalProvider(dev.omalauncher.craka.LocalCrakaCli provides state.showWorkspace) {
+                    dev.omalauncher.craka.CliGlassHost(runtime, state.showWorkspace) {
+                        CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
+                    }
+                }
             }
             SystemBarsEffect(this@MainActivity)
             val fullScreen by remember { derivedStateOf { state.fullScreen && runtime.widgets.openScreen == null } }
