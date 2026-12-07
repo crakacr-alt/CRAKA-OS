@@ -15,6 +15,13 @@ class CrakaMcpTest {
         assertNull(parseCrakaMcpRemote("docs", "https://example.org/mcp?token=secret"))
     }
 
+    @Test fun importSkipsCommandsSecretsAndDisabledServers() {
+        val raw = """{"mcpServers":{"docs":{"url":"https://example.org/mcp"},"local":{"command":"node","args":["server.js"]},"disabled":{"url":"https://example.org/mcp","disabled":true},"secret":{"url":"https://example.org/mcp","headers":{"Authorization":"example"}}}}"""
+        val result = requireNotNull(parseCrakaMcpImport(raw))
+        assertEquals(listOf("mcp_docs"), result.remotes.map { it.name })
+        assertEquals(3, result.skipped)
+    }
+
     @Test fun knowledgeIsLocalAndRetainsUserTurn() {
         val messages = listOf(Message("user", "widget"))
         assertEquals(messages, systemAwareChat(messages, false))
