@@ -7,4 +7,8 @@
     <string name="craka_mcp_add">Add server</string>
     <string name="craka_mcp_remove">Remove</string>
     <string name="craka_mcp_launch">Start selected MCP session</string>
+    <string name="craka_mcp_import_hint">Paste MCP JSON (remote HTTPS only)</string>
+    <string name="craka_mcp_import">Import configuration</string>
+    <string name="craka_mcp_import_failed">Invalid or unsupported configuration.</string>
+    <string name="craka_mcp_import_result">Added: %1$d · skipped: %2$d</string>
 </resources>
