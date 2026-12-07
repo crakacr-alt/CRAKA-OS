@@ -87,7 +87,7 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
             val (left, operator, right) = it.destructured
             return AssistantCommand.Calculate(left.toLong(), operator.single(), right.toLong())
         }
-    Regex("^(?:запиши заметку|создай заметку|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
+    Regex("^(?:запиши заметку|создай заметку|запомни|remember|take a note|save a note)[: ]+(.{1,1200})$", RegexOption.IGNORE_CASE)
         .matchEntire(input.trim())?.let { return AssistantCommand.Note(it.groupValues[1].trim()) }
     return explicitAppRequest(input)
 }

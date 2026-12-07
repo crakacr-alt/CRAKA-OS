@@ -213,7 +213,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         }
         if (::root.isInitialized) {
             input.setText(""); sheet.requestFocus()
-            lastGreeting = ""; refreshGreeting(); reply.text = tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
+            lastGreeting = ""; refreshGreeting(); reply.text = if (prefs.getBoolean("senko_initiative", true)) senkoHint(app, ru) else tr("Рада снова быть рядом. Чем помочь?", "Glad to see you. How can I help?")
             updateSize(); state(CharacterPose.Idle, tr("КОМАНДЫ ЛОКАЛЬНО", "LOCAL COMMANDS"))
         }
         handler.removeCallbacks(tick); handler.post(tick)
@@ -268,7 +268,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     private fun state(next: CharacterPose, text: String) {
         if (!visible || !::status.isInitialized) return
-        pose = next; status.text = "● SENKO-SAN · " + text
+        pose = next; SenkoPresence.publish(this, next); status.text = "● SENKO-SAN · " + text
         mic.text = if (next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "MIC"
         if (next != CharacterPose.Listen) wave()
         artJob?.cancel()
@@ -379,13 +379,13 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 } else {
                     val settings = readModelSettings(app)
                     if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
-                    result = withTimeout(90_000) {
-                        CoreInference.complete(runtime, app, settings, listOf(Message("system", assistantPersona("Senko-san", ru)), Message("user", text)), maxTokens = 512)
+                    result = withTimeout(if (senkoCouncilRequest(text) != null) 210_000L else 90_000L) {
+                        senkoComplete(runtime, app, settings, text, assistantPersona("Senko-san", ru), maxTokens = 512).display(ru)
                     }
                 }
                 if (!visible) return@launch
                 reply.text = result
-                if (spoken) speak(result) else state(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+                if (spoken) speak(result) else state(senkoEmotion(text), tr("ГОТОВА", "READY"))
             } catch (_: TimeoutCancellationException) { failure(tr("Модель не ответила вовремя", "Model timed out")) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { failure(tr("Действие или локальная модель недоступны. Проверь CRAKA AI.", "Action or local model unavailable. Check CRAKA AI.")) }
@@ -423,13 +423,13 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     }
     override fun onBackPressed() { hide() }
     override fun onHide() {
-        visible = false; handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
+        visible = false; SenkoPresence.clear(this); handler.removeCallbacks(tick); stopWork(); artJob?.cancel()
         tts?.shutdown(); tts = null
         if (::portrait.isInitialized) { (portrait.drawable as? Animatable)?.stop(); portrait.setImageDrawable(null) }
         super.onHide()
     }
     override fun onDestroy() {
-        visible = false; handler.removeCallbacksAndMessages(null); stopWork(); artJob?.cancel(); scope.cancel()
+        visible = false; SenkoPresence.clear(this); handler.removeCallbacksAndMessages(null); stopWork(); artJob?.cancel(); scope.cancel()
         tts?.shutdown(); tts = null
         super.onDestroy()
     }
