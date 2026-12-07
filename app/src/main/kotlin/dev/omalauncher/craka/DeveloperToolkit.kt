@@ -35,7 +35,7 @@ internal fun developerToolRequest(input: String): DeveloperTool? {
     }
 }
 
-internal const val SERVER_STATUS_COMMAND = "LC_ALL=C; export LC_ALL; printf '=== UPTIME ===\\n'; uptime; printf '\\n=== MEMORY ===\\n'; free -m; printf '\\n=== DISK / ===\\n'; df -h /"
+internal const val SERVER_STATUS_COMMAND = "set -e; LC_ALL=C; export LC_ALL; printf '=== UPTIME ===\\n'; uptime; printf '\\n=== MEMORY ===\\n'; free -m; printf '\\n=== DISK / ===\\n'; df -h /"
 
 internal data class ServerSnapshot(val exitCode: Int, val report: String)
 

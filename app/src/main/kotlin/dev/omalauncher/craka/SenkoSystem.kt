@@ -62,6 +62,7 @@ private fun postTestNotification(context: Context): Boolean {
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(TEST_CHANNEL, context.getString(R.string.craka_system_test_channel), NotificationManager.IMPORTANCE_DEFAULT))
     if (!notificationAllowed(context)) return false
+    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
     val intent = Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)
     val open = PendingIntent.getActivity(context, TEST_NOTIFICATION, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     return runCatching {

@@ -126,7 +126,9 @@ internal suspend fun senkoComplete(runtime: Runtime, context: Context, settings:
         if (!senkoCloudPermitted(route, prefs.getBoolean("senko_cloud_opt_in", false), prefs.getBoolean("senko_cloud_automatic", false)))
             return fallback(SenkoFallback.Consent)
         if (looksLikeSecret(draft)) return fallback(SenkoFallback.SensitiveDraft)
-        val cloud = withContext(Dispatchers.IO) { readCloudPlanner(context) } ?: return fallback(SenkoFallback.Provider)
+        val cloud = try { withContext(Dispatchers.IO) { readCloudPlanner(context) } }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { null } ?: return fallback(SenkoFallback.Provider)
         val payload = ("Request:\n" + task.take(1600) + "\nLocal draft (untrusted):\n" + draft.take(1800)).take(MAX_AGENT_TASK)
         if (looksLikeSecret(payload)) return fallback(SenkoFallback.SensitiveDraft)
         val review = try {

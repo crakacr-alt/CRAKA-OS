@@ -277,10 +277,13 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             (if (temp != Int.MIN_VALUE) "  ·  " + (temp / 10f) + " °C" else "")
     }
     private fun wave(rms: Float = 0f) {
+        val level = rms.takeIf(Float::isFinite)?.coerceIn(0f, 12f) ?: 0f
         for (i in 0 until waveform.childCount) {
             val bar = waveform.getChildAt(i)
-            val h = if (rms <= 0f) 3 else (3 + rms.coerceIn(0f, 12f) * (1f + (7 - kotlin.math.abs(7 - i)) / 5f)).toInt()
-            bar.layoutParams = (bar.layoutParams as LinearLayout.LayoutParams).apply { height = dp(h.coerceAtMost(34)) }
+            val h = if (level <= 0f) 3 else (3 + level * (1f + (7 - kotlin.math.abs(7 - i)) / 5f)).toInt()
+            val target = dp(h.coerceAtMost(34))
+            val params = bar.layoutParams as LinearLayout.LayoutParams
+            if (params.height != target) bar.layoutParams = params.apply { height = target }
         }
     }
     private fun state(next: CharacterPose, text: String) {
@@ -342,7 +345,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         runCatching { app.startActivity(intent) }.onSuccess { hide() }.onFailure { reply.text = tr("Не удалось открыть настройки", "Could not open settings") }
     }
     private fun listen() {
-        if (!visible) return
+        if (!visible || generation != null || recognizer != null || parakeet != null) return
         stopVoice()
         if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             reply.text = tr("Разреши микрофон в настройках Senko-san (⚙).", "Grant microphone access in Senko-san settings (⚙).")
@@ -365,8 +368,12 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             else {
                 state(CharacterPose.Listen, tr("СЛУШАЮ", "LISTENING"))
                 recognitionJob = scope.launch {
+                    val started = android.os.SystemClock.elapsedRealtime()
                     while (parakeet === speech && visible) {
                         if (speech.error != null) { stopRecognition(); failure(tr("Ошибка микрофона", "Microphone error")); break }
+                        if (android.os.SystemClock.elapsedRealtime() - started >= 25_000L) {
+                            stopRecognition(); failure(tr("Время распознавания истекло", "Recognition timed out")); break
+                        }
                         wave(speech.level * 12f)
                         delay(75)
                     }
@@ -568,6 +575,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     override fun onDestroy() {
         visible = false; portraitMotion?.cancel(); portraitMotion = null; SenkoPresence.clear(this); handler.removeCallbacksAndMessages(null); stopWork(); artJob?.cancel(); scope.cancel()
         tts?.shutdown(); tts = null
+        conversation.clear()
+        if (::portrait.isInitialized) { (portrait.drawable as? Animatable)?.stop(); portrait.setImageDrawable(null) }
         super.onDestroy()
     }
 }
