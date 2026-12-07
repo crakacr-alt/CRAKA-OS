@@ -41,5 +41,9 @@ class CrakaMcpTest {
         assertTrue(enabled.contains("https://example.org/mcp"))
         assertTrue(enabled.contains("mcp_docs_*"))
         assertTrue(normal.contains("mcp.use"))
+        assertTrue(normal.contains("opencode --version"))
+        assertTrue(enabled.contains("opencode --version"))
+        assertTrue(enabled.contains("\"execution\":60000"))
+        assertFalse(normal.contains("\"execution\":60000"))
     }
 }

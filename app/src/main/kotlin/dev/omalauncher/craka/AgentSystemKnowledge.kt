@@ -1,6 +1,7 @@
 package dev.omalauncher.craka
 
 import android.content.Context
+import dev.omalauncher.BuildConfig
 import java.util.Locale
 
 internal val crakaSystemKnowledge = """
@@ -27,6 +28,9 @@ private val queryAliases = listOf(
     listOf("андроид", "телефон", "android") to "android bridge permission",
     listOf("линукс", "linux", "терминал") to "linux terminal shell",
     listOf("агент", "opencode", "mcp") to "agent opencode mcp",
+    listOf("разрешен", "permission", "sdk") to "android bridge permission",
+    listOf("стекло", "аура", "aura", "glass", "dex") to "aura scene glass desktop",
+    listOf("голос", "персонаж", "senko", "voice") to "senko character voice",
     listOf("рабоч", "home", "desktop") to "home layout screen",
 )
 private val ignoredTerms = setOf("the", "and", "for", "with", "what", "how", "можно", "нужно", "сделай", "создай", "как", "что", "для", "мне")
@@ -61,12 +65,30 @@ internal fun retrieveCrakaKnowledge(query: String, documents: Map<String, String
     return selected.joinToString("\n\n")
 }
 
-internal fun localCrakaKnowledge(context: Context, query: String): String {
+private data class InstalledCrakaKnowledge(val documents: Map<String, String>)
+
+@Volatile
+private var installedKnowledge: InstalledCrakaKnowledge? = null
+
+private fun installedCrakaKnowledge(context: Context): InstalledCrakaKnowledge =
+    installedKnowledge ?: synchronized(AgentKnowledgeLock) {
+        installedKnowledge ?: loadCrakaKnowledge(context.applicationContext).also { installedKnowledge = it }
+    }
+
+private object AgentKnowledgeLock
+
+private fun loadCrakaKnowledge(context: Context): InstalledCrakaKnowledge {
     val assets = context.assets
     val paths = listOf("widgets/README.md", "craka/agent-system-map.md") +
         assets.list("widgets/docs").orEmpty().filter { it.endsWith(".md") }.sorted().map { "widgets/docs/" + it }
     val documents = paths.mapNotNull { path ->
         runCatching { path to assets.open(path).use { it.readBoundedBytes(96_000).decodeToString() } }.getOrNull()
     }.toMap()
-    return retrieveCrakaKnowledge(query, documents)
+    return InstalledCrakaKnowledge(documents)
+}
+
+internal fun localCrakaKnowledge(context: Context, query: String): String {
+    val version = "CRAKA OS ${BuildConfig.VERSION_NAME} · knowledge schema 1"
+    val excerpts = retrieveCrakaKnowledge(query, installedCrakaKnowledge(context).documents, 1500 - version.length - 1)
+    return if (excerpts.isEmpty()) excerpts else "$version\n$excerpts"
 }

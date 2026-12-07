@@ -440,12 +440,12 @@ internal fun localOpenCodeCommand(settings: ModelSettings, directory: String, pr
             rule("webfetch", "deny"), rule("websearch", "deny"), rule("subagent", "deny"),
             rule("external_directory", "deny"),
         ) + mcp.map { rule(it.name + "_*", "ask") } + listOf(rule("opencode_list_mcp_resources", "ask"), rule("opencode_read_mcp_resource", "ask"))))
-    if (mcp.isNotEmpty()) config.put("mcp", JSONObject().put("servers", JSONObject().apply {
-        mcp.forEach { put(it.name, it.config()) }
-    }))
+    if (mcp.isNotEmpty()) config.put("mcp", JSONObject()
+        .put("timeout", JSONObject().put("startup", 15_000).put("catalog", 15_000).put("execution", 60_000))
+        .put("servers", JSONObject().apply { mcp.forEach { put(it.name, it.config()) } }))
     val argument = if (prompt.isBlank()) "" else " --prompt " + shellQuote(" " + prompt)
     val localEnv = if (token == null) "" else "CRAKA_MODEL_TOKEN=" + shellQuote(token) + " "
-    val versionGate = if (mcp.isEmpty()) "" else """opencode --version | awk '/^[0-9]+[.][0-9]+[.][0-9]+$/ {split(${'$'}0,v,"[.]"); if (v[1]>2 || (v[1]==2 && (v[2]>2 || (v[2]==2 && v[3]>=3)))) ok=1} END {if (!ok) {print "MCP requires OpenCode 2.2.3+; update OpenCode." > "/dev/stderr"; exit 1}}' && """
+    val versionGate = """opencode --version | awk '/^[0-9]+[.][0-9]+[.][0-9]+$/ {split(${'$'}0,v,"[.]"); if (v[1]>2 || (v[1]==2 && (v[2]>2 || (v[2]==2 && v[3]>=3)))) ok=1} END {if (!ok) {print "CRAKA managed sessions require OpenCode 2.2.3+." > "/dev/stderr"; exit 1}}' && """
     return "cd -- " + shellQuote(directory) + " && " + versionGate + "export " + localEnv + "OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_CONFIG_CONTENT=" + shellQuote(config.toString()) +
         " && exec opencode --standalone" + argument
 }
