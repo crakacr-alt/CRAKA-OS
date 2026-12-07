@@ -47,7 +47,6 @@ internal fun senkoGreeting(hour: Int, name: String, ru: Boolean): String {
     return greeting + (if (name.isBlank()) "" else ", " + name.trim()) + "!"
 }
 
-/** A real VoiceInteractionSession window; no Activity is launched on invocation. */
 @SuppressLint("SetTextI18n")
 internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSession(app) {
     private val prefs = app.getSharedPreferences("craka-assistant", Context.MODE_PRIVATE)
@@ -66,6 +65,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private var expanded = false
     private var pose = CharacterPose.Idle
     private var spoken = false
+    private var responseEmotion = CharacterPose.Idle
     private var lastGreeting = ""
     private lateinit var root: FrameLayout
     private lateinit var sheet: LinearLayout
@@ -165,7 +165,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             LinearLayout.LayoutParams(dp(3), dp(3)).apply { marginEnd = dp(3) }) }
         words.addView(waveform, LinearLayout.LayoutParams(-1, dp(36)).apply { topMargin = dp(4) })
         hero.addWeighted(words)
-        portrait = ImageView(app).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = "Senko-san" }
+        portrait = ImageView(app).apply { scaleType = ImageView.ScaleType.FIT_CENTER; contentDescription = app.getString(dev.omalauncher.R.string.assistant_title) }
         hero.addView(portrait, LinearLayout.LayoutParams(dp(124), dp(150)))
         content.addView(hero)
         val entry = row()
@@ -326,7 +326,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             else state(CharacterPose.Listen, tr("СЛУШАЮ", "LISTENING"))
             return
         }
-        if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) {
+        if (android.os.Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) {
             failure(tr("Офлайн-распознавание не установлено. Открой настройки голоса.", "Offline recognition unavailable. Open voice settings.")); return
         }
         try {
@@ -385,11 +385,12 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 }
                 if (!visible) return@launch
                 reply.text = result
+                responseEmotion = senkoEmotion(text)
                 if (spoken) speak(result) else state(senkoEmotion(text), tr("ГОТОВА", "READY"))
             } catch (_: TimeoutCancellationException) { failure(tr("Модель не ответила вовремя", "Model timed out")) }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { failure(tr("Действие или локальная модель недоступны. Проверь CRAKA AI.", "Action or local model unavailable. Check CRAKA AI.")) }
-            finally { generation = null }
+            finally { if (generation === coroutineContext[Job]) generation = null }
         }
         generation?.start()
     }
@@ -413,7 +414,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     private fun update(p: CharacterPose, s: String) { handler.post { if (visible && ticket == voiceTicket) state(p, s) } }
                     override fun onStart(id: String?) = update(CharacterPose.Speak, tr("ГОВОРЮ", "SPEAKING"))
-                    override fun onDone(id: String?) = update(CharacterPose.Idle, tr("ГОТОВА", "READY"))
+                    override fun onDone(id: String?) = update(responseEmotion, tr("ГОТОВА", "READY"))
                     @Deprecated("Android callback") override fun onError(id: String?) = update(CharacterPose.Error, tr("ОШИБКА ГОЛОСА", "VOICE ERROR"))
                 })
                 if (engine.speak(text.take(2500), TextToSpeech.QUEUE_FLUSH, null, ticket.toString()) != TextToSpeech.SUCCESS)

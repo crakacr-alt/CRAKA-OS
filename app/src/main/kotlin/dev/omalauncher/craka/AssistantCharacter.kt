@@ -88,7 +88,7 @@ internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, a
         else android.graphics.drawable.BitmapDrawable(context.resources, ImageDecoder.decodeBitmap(
             ImageDecoder.createSource(ByteBuffer.wrap(bytes)),
         ) { decoder, _, _ -> decoder.setTargetSampleSize(4) })
-    }.getOrNull()
+    }.getOrNull() ?: context.getDrawable(R.drawable.senko_preview_portrait)
 }
 
 @Composable
@@ -101,7 +101,7 @@ internal fun characterArtworkAvailable(pose: CharacterPose): Boolean {
             else CharacterPose.entries.filter { characterFile(context, it).isFile }.toSet()
         }
     }
-    return pose in available || CharacterPose.Idle in available
+    return pose in available || CharacterPose.Idle in available || context.getDrawable(R.drawable.senko_preview_portrait) != null
 }
 
 private data class CharacterSource(

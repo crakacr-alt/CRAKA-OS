@@ -94,7 +94,7 @@ internal suspend fun senkoComplete(runtime: Runtime, context: Context, settings:
         if (context.getSharedPreferences("craka-core", Context.MODE_PRIVATE).getBoolean("use_notes", false))
             CoreStore(context).use { it.referenceNotes(request).take(3) } else emptyList()
     }
-    val profile = listOf(prefs.getString("user_name", "").orEmpty().take(40), prefs.getString("personal_style", "").orEmpty().take(300))
+    val profile = listOf("Preferred name: " + prefs.getString("user_name", "").orEmpty().take(40), "Communication preferences: " + prefs.getString("personal_style", "").orEmpty().take(300))
         .filterNot(::looksLikeSecret).joinToString("\n")
     val reference = (profile + "\n" + notes.joinToString("\n") { "${it.title}: ${it.body.take(300)}" }).trim()
     val messages = listOf(Message("system", persona + " Offer useful suggestions, never invent observations or take actions without permission.")) +
