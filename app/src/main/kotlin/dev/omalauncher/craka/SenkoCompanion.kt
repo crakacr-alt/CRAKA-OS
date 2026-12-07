@@ -222,7 +222,13 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier,
         }
     }
     val shape = RoundedCornerShape(if (cli) 0.dp else 20.dp)
-    Row(modifier.height(92.dp).clip(shape).background(if (cli) Color(0xFF101D19) else Color(0xDF102533)).border(1.dp, if (cli) Color(0xFF294039) else Color(0x9951C8D1), shape)
+    val glass = LocalWorkspaceGlass.current
+    val surface = when {
+        cli -> Modifier.cliChrome()
+        glass != null -> Modifier.clip(shape).workspaceLens(glass, Color(0xB0102533)).border(1.dp, Color(0x9951C8D1), shape)
+        else -> Modifier.clip(shape).background(Color(0xFF102533)).border(1.dp, Color(0x9951C8D1), shape)
+    }
+    Row(modifier.height(92.dp).then(surface)
         .clickable { context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)) }
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
