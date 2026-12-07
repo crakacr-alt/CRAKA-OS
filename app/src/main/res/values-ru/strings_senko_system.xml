@@ -1,0 +1,24 @@
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="craka_system_title">Диагностика системы</string>
+    <string name="craka_system_intro">Проверка разрешений и установленных компонентов. Назначением ассистента управляет Android; разрешения автоматически не выдаются.</string>
+    <string name="craka_system_checking">Проверка состояния. Если данные недоступны, обнови экран.</string>
+    <string name="craka_system_active">Системная голосовая служба активна</string>
+    <string name="craka_system_role_unavailable">Роль ассистента недоступна. Проверь приложения по умолчанию.</string>
+    <string name="craka_system_not_selected">Senko-san не выбрана ассистентом</string>
+    <string name="craka_system_service_pending">Роль назначена, но голосовая служба не активна</string>
+    <string name="craka_system_last_session">Последнее открытие системной шторки: %1$s</string>
+    <string name="craka_system_default_apps">Приложения Android по умолчанию</string>
+    <string name="craka_system_recognizer">Офлайн-распознавание доступно</string>
+    <string name="craka_system_supertonic">Supertonic установлен для выбранного языка</string>
+    <string name="craka_system_voice_note">Наличие компонентов не доказывает работу звука. Проверь озвучку и микрофон в настройках голоса. Android TTS — резервный вариант.</string>
+    <string name="craka_system_model">Выбранная локальная модель установлена</string>
+    <string name="craka_system_voice_settings">Настройки и проверка голоса</string>
+    <string name="craka_system_notification_settings">Разрешение и канал уведомлений</string>
+    <string name="craka_system_test_notification">Отправить тестовое уведомление</string>
+    <string name="craka_system_test_channel">Диагностические уведомления Senko</string>
+    <string name="craka_system_test_message">Локальная проверка уведомлений. Нажми, чтобы открыть Senko-san.</string>
+    <string name="craka_system_test_posted">Уведомление передано Android. Проверь шторку.</string>
+    <string name="craka_system_test_failed">Уведомление недоступно. Проверь настройки Android.</string>
+    <string name="craka_system_overlay">Разрешение плавающего ярлыка</string>
+    <string name="craka_system_refresh">Обновить диагностику</string>
+</resources>

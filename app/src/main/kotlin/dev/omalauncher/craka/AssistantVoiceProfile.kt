@@ -28,3 +28,24 @@ internal fun isAssistantDialogueStop(text: String): Boolean =
 
 internal fun assistantDialogueModel(selected: ModelSettings): ModelSettings =
     if (selected.onPhone) selected else ModelSettings()
+
+internal fun senkoVoiceProfile(prefs: android.content.SharedPreferences) =
+    AssistantVoiceProfile.entries.firstOrNull { it.name == prefs.getString("voice_profile", null) } ?: AssistantVoiceProfile.Senko
+
+internal fun senkoVoiceId(profile: AssistantVoiceProfile, saved: Int): Int {
+    val count = dev.omalauncher.voice.SupertonicModel.VOICES
+    return saved.takeIf { it in 0 until count } ?: profile.speaker
+}
+
+internal fun senkoVoiceId(prefs: android.content.SharedPreferences, profile: AssistantVoiceProfile, language: String) =
+    senkoVoiceId(profile, prefs.getInt("local_voice_${profile.name}_$language", profile.speaker))
+
+internal fun senkoVoiceRate(profile: AssistantVoiceProfile, soft: Boolean): Float =
+    profile.speed * if (soft) .92f else 1f
+
+internal fun senkoVoicePitch(profile: AssistantVoiceProfile, soft: Boolean): Float =
+    if (soft) 1.22f else if (profile == AssistantVoiceProfile.Senko) 1.12f else 1f
+
+internal fun senkoVoiceBudget(device: CoreDevice): Boolean =
+    !device.saver && device.thermal < android.os.PowerManager.THERMAL_STATUS_SEVERE &&
+        device.battery !in 0..10

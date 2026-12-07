@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,14 +64,14 @@ internal fun ConsoleInput(
 ) {
     BasicTextField(
         text, { update(it.take(MAX_AGENT_TASK)) },
-        modifier.background(ConsoleSurface).border(1.dp, ConsoleEdge).heightIn(min = 45.dp, max = 120.dp),
-        textStyle = TextStyle(color = Ink, fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 19.sp),
+        modifier.clip(RoundedCornerShape(18.dp)).background(ConsoleSurface).border(1.dp, ConsoleEdge, RoundedCornerShape(18.dp)).heightIn(min = 48.dp, max = 120.dp),
+        textStyle = TextStyle(color = Ink, fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 21.sp),
         cursorBrush = SolidColor(Mint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
         keyboardActions = KeyboardActions(onSend = { submit() }),
         decorationBox = { input ->
             Box(Modifier.fillMaxWidth().padding(11.dp), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) CrakaText(placeholder, color = Muted, mono = true, size = 12)
+                if (text.isEmpty()) CrakaText(placeholder, color = Muted, size = 13)
                 input()
             }
         },
