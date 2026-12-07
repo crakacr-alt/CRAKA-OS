@@ -7,6 +7,11 @@ import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -133,6 +138,25 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier)
     var title by remember { mutableStateOf("") }
     var subtitle by remember { mutableStateOf("") }
     var showArt by remember { mutableStateOf(true) }
+    var idlePose by remember { mutableStateOf(CharacterPose.Idle) }
+    var gesturePose by remember { mutableStateOf<CharacterPose?>(null) }
+    var gestureTick by remember { mutableIntStateOf(0) }
+    val quality = companionQuality(!runtime.aura.appearance.reducedMotion, true)
+    var floatUp by remember { mutableStateOf(false) }
+    val movement by animateFloatAsState(if (floatUp && quality != CharacterQuality.Static) -3f else 0f, tween(900), label = "Senko idle motion")
+    LaunchedEffect(resumed, pose, quality) {
+        idlePose = CharacterPose.Idle; floatUp = false
+        if (!resumed || pose != CharacterPose.Idle || quality == CharacterQuality.Static) return@LaunchedEffect
+        var i = 0
+        while (true) {
+            floatUp = !floatUp
+            delay(1800)
+            i++
+            idlePose = when { i % 36 == 0 -> CharacterPose.Sleep; i % 16 == 0 -> CharacterPose.Sit; else -> CharacterPose.Idle }
+        }
+    }
+    LaunchedEffect(gestureTick) { delay(1600); gesturePose = null }
+    val visiblePose = if (pose != CharacterPose.Idle) pose else gesturePose ?: idlePose
     LaunchedEffect(resumed) {
         if (!resumed) return@LaunchedEffect
         while (true) {
@@ -150,8 +174,10 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier)
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (showArt) {
-            if (characterArtworkAvailable(pose)) CharacterArt(pose, !runtime.aura.appearance.reducedMotion,
-                Modifier.size(78.dp), compact = true)
+            if (characterArtworkAvailable(visiblePose)) CharacterArt(visiblePose, !runtime.aura.appearance.reducedMotion,
+                Modifier.size(78.dp).graphicsLayer { translationY = movement }.pointerInput(Unit) {
+                    detectTapGestures(onTap = { gesturePose = CharacterPose.Play; gestureTick++ }, onDoubleTap = { gesturePose = CharacterPose.Jump; gestureTick++ }, onLongPress = { gesturePose = CharacterPose.Laugh; gestureTick++ })
+                }, compact = true)
             else CrakaText("🦊", size = 38)
         }
         Column(Modifier.weight(1f)) {

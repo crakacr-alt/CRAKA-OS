@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Animatable
 import android.net.Uri
 import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -74,7 +75,7 @@ private fun readCharacter(bytes: ByteArray) = ImageDecoder.decodeDrawable(
 internal fun assistantCharacterDrawable(context: Context, pose: CharacterPose, animate: Boolean): android.graphics.drawable.Drawable? {
     return runCatching {
         val exact = characterFile(context, pose)
-        if (!exact.isFile && !animate) {
+        if (!exact.isFile) {
             layeredCharacterPoster(context, pose)?.let { return android.graphics.drawable.BitmapDrawable(context.resources, it) }
         }
         val clip = if (exact.isFile) null else characterPack(context).clip(pose.packState)
@@ -142,7 +143,7 @@ internal fun CharacterArt(
     if (art.layered != null && pose !in art.overrides) {
         key(revision, quality) { LayeredCharacterArt(art.layered, pose, mouth, quality, modifier) }
     } else {
-        LegacyCharacterArt(pose, revision, quality == CharacterQuality.Full, modifier)
+        LegacyCharacterArt(pose, revision, quality != CharacterQuality.Static, modifier)
     }
 }
 
@@ -188,7 +189,13 @@ private fun LegacyCharacterArt(pose: CharacterPose, revision: Int, animate: Bool
     if (image == null) return
     AndroidView(
         factory = { ImageView(it).apply { scaleType = ImageView.ScaleType.FIT_CENTER } },
-        update = { it.setImageDrawable(image) }, modifier = modifier,
+        update = { view ->
+            if (view.drawable !== image) {
+                (view.drawable as? Animatable)?.stop()
+                view.setImageDrawable(image)
+            }
+            if (animate && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) (image as? Animatable)?.start()
+        }, modifier = modifier,
     )
 }
 

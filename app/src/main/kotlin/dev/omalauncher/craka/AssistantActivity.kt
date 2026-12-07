@@ -84,12 +84,10 @@ class AssistantActivity : ComponentActivity() {
         SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
     private val roles get() = getSystemService(RoleManager::class.java)
     private val preferences by lazy { getSharedPreferences("craka-assistant", MODE_PRIVATE) }
-    private fun voiceProfile() = AssistantVoiceProfile.entries.firstOrNull {
-        it.name == preferences.getString("voice_profile", null)
-    } ?: AssistantVoiceProfile.Senko
+    private fun voiceProfile() = senkoVoiceProfile(preferences)
 
     private fun localVoiceId(profile: AssistantVoiceProfile, language: String) =
-        preferences.getInt("local_voice_${profile.name}_$language", profile.speaker).coerceIn(0, SupertonicModel.VOICES - 1)
+        senkoVoiceId(preferences, profile, language)
     private var overlayGranted by mutableStateOf(false)
     private var compactRequest by mutableStateOf(false)
     private var assigned by mutableStateOf(false)
@@ -312,9 +310,9 @@ class AssistantActivity : ComponentActivity() {
             return
         }
         val tone = preferences.getString("tone_$language", "clear")
-        engine.setPitch(if (tone == "soft") 1.22f else 1.0f)
+        engine.setPitch(senkoVoicePitch(profile, tone == "soft"))
         androidLanguage = language
-        androidRate = profile.speed * if (tone == "soft") .92f else 1f
+        androidRate = senkoVoiceRate(profile, tone == "soft")
         engine.setSpeechRate(androidRate)
         androidUtterance = text.take(2500)
         systemSpeechQueued = true
@@ -391,7 +389,7 @@ class AssistantActivity : ComponentActivity() {
         }
         val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             microphoneGranted = it
-            if (it) listen(language) { text -> prompt = text }
+            if (it && !configure) listen(language) { text -> prompt = text }
         }
         val dialoguePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
             microphoneGranted = it
@@ -905,6 +903,7 @@ class AssistantActivity : ComponentActivity() {
                             speak(getString(if (russian) R.string.assistant_preview_ru else R.string.assistant_preview_en), language, false)
                         }
                         Action(stringResource(R.string.assistant_voice_mute)) { stopSpeech() }
+                        CrakaText(if (russian) "Голос: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS") else "Voice: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS"), size = 12, color = Muted)
                     }
                     if (voiceIssue || localReply && runtime.speaker.problem != null || !installedTts && speechReady && voices.isEmpty()) {
                         CrakaText(stringResource(R.string.assistant_tts_unavailable), color = Muted)
