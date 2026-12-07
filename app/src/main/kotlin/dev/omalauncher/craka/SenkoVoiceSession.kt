@@ -96,19 +96,19 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private val muted = Color.rgb(167, 180, 199)
     private fun tr(r: String, e: String) = if (ru) r else e
     private fun dp(n: Int) = (n * app.resources.displayMetrics.density + .5f).toInt()
-    private fun bg(fill: Int, border: Int = 0, radius: Int = 16) = GradientDrawable().apply {
+    private fun bg(fill: Int, border: Int = 0, radius: Int = 3) = GradientDrawable().apply {
         setColor(fill); cornerRadius = dp(radius).toFloat()
         if (border != 0) setStroke(dp(1), border)
     }
     private fun label(text: String, size: Float = 14f, color: Int = white) = TextView(app).apply {
-        this.text = text; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL
+        this.text = text; textSize = size; setTextColor(color); gravity = Gravity.CENTER_VERTICAL; typeface = android.graphics.Typeface.MONOSPACE
     }
     private fun col() = LinearLayout(app).apply { orientation = LinearLayout.VERTICAL }
     private fun row() = LinearLayout(app).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun LinearLayout.addWeighted(v: View) = addView(v, LinearLayout.LayoutParams(0, -2, 1f))
-    private fun action(text: String, onTap: () -> Unit) = label(text, 13f).apply {
+    private fun action(text: String, onTap: () -> Unit) = label("[ $text ]", 13f).apply {
         gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(6), dp(6), dp(6), dp(6))
-        background = bg(Color.rgb(23, 35, 53), Color.rgb(39, 78, 91))
+        background = bg(Color.TRANSPARENT)
         isClickable = true; isFocusable = true; setOnClickListener { onTap() }
     }
     private fun addActions(parent: LinearLayout, items: List<Pair<String, () -> Unit>>) {
@@ -135,7 +135,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         sheet = col().apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.rgb(12, 27, 38), Color.rgb(15, 23, 37), Color.rgb(8, 41, 49))).apply {
-                cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.rgb(44, 113, 127))
+                cornerRadius = dp(4).toFloat(); setStroke(dp(1), Color.rgb(44, 113, 127))
             }
             setPadding(dp(14), dp(8), dp(14), dp(12)); isClickable = true; isFocusableInTouchMode = true
         }
@@ -186,7 +186,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         val entry = row()
         input = EditText(app).apply {
             hint = tr("Чем помочь?", "How can I help?"); setHintTextColor(muted); setTextColor(white)
-            textSize = 15f; maxLines = 3; minHeight = dp(48); setPadding(dp(12), dp(8), dp(8), dp(8))
+            textSize = 14f; typeface = android.graphics.Typeface.MONOSPACE; maxLines = 3; minHeight = dp(48); setPadding(dp(12), dp(8), dp(8), dp(8))
             background = bg(Color.rgb(13, 28, 42), Color.rgb(42, 94, 107))
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, id, _ ->
