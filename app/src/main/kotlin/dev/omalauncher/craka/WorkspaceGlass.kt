@@ -57,6 +57,8 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
     private lateinit var original: ShaderBrush
     private var lens: AuraLens? = null
     private var scene: BorealisScene? = null
+    private var lensAttempted = false
+    private var sceneAttempted = false
     private var borealis = false
     private val map = Matrix()
     private val shaderMap = Matrix()
@@ -79,6 +81,8 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
                 original = ShaderBrush(input)
                 lens = null
                 scene = null
+                lensAttempted = false
+                sceneAttempted = false
             }
             val crop = auraCrop(bitmap, screen.width, screen.height, glass.offset(), borealis)
             val sx = screen.width.toFloat() / crop.width().coerceAtLeast(1)
@@ -98,9 +102,15 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
                 map.postConcat(rootToLocal)
                 val frame = glass.frame.value
                 val active = Build.VERSION.SDK_INT >= 33 && frame.quality != AuraQuality.Off && drawContext.canvas.nativeCanvas.isHardwareAccelerated
-                if (active && Build.VERSION.SDK_INT >= 33 && lens == null) lens = AuraLens.create(input)
-                val newScene = active && Build.VERSION.SDK_INT >= 33 && borealis && frame.time > 0f && scene == null
-                if (newScene && Build.VERSION.SDK_INT >= 33) scene = BorealisScene.create(bitmap)
+                if (active && Build.VERSION.SDK_INT >= 33 && !lensAttempted) {
+                    lensAttempted = true
+                    lens = AuraLens.create(input)
+                }
+                val newScene = active && Build.VERSION.SDK_INT >= 33 && borealis && frame.time > 0f && !sceneAttempted && lens != null
+                if (newScene && Build.VERSION.SDK_INT >= 33) {
+                    sceneAttempted = true
+                    scene = BorealisScene.create(bitmap)
+                }
                 val optic = lens
                 if (newImage || newScene || map != shaderMap) {
                     shaderMap.set(map)
