@@ -78,8 +78,9 @@ class CrakaActivity : ComponentActivity() {
         val cli = tool in setOf(SERVERS, SSH, FILES, NETWORK, GIT, INFRA, MONITOR, SYSTEM)
         setContent {
             CompositionLocalProvider(LocalCrakaCli provides cli) {
+            CliGlassHost(runtime, cli) {
             Column(
-                Modifier.fillMaxSize().background(if (cli) CliDesktopBackground else Backdrop).safeDrawingPadding().imePadding().padding(13.dp),
+                Modifier.fillMaxSize().then(if (cli) Modifier else Modifier.background(Backdrop)).safeDrawingPadding().imePadding().padding(13.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -101,6 +102,7 @@ class CrakaActivity : ComponentActivity() {
                     INFRA -> InfrastructureBoard(runtime, store)
                     else -> WorkspaceSettings(runtime)
                 }
+            }
             }
             }
         }

@@ -7,6 +7,14 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import dev.omalauncher.Runtime
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -35,8 +43,39 @@ internal data class WorkspaceGlass(
 internal val LocalWorkspaceGlass = staticCompositionLocalOf<WorkspaceGlass?> { null }
 
 internal val CliDesktopBackground = Color(0xFF071017)
-internal fun Modifier.cliChrome(focused: Boolean = false): Modifier = background(CliSurface)
-    .border(1.dp, if (focused) CliAccent else CliCyan.copy(alpha = .72f))
+internal fun cliGlassAlpha(strength: Int, control: Boolean): Float =
+    if (control) .18f + (100 - strength.coerceIn(0, 100)) * .0015f
+    else .64f + (100 - strength.coerceIn(0, 100)) * .002f
+
+@Composable
+internal fun Modifier.cliChrome(focused: Boolean = false, control: Boolean = false, optical: Boolean = true): Modifier {
+    val glass = LocalWorkspaceGlass.current
+    val shape = RoundedCornerShape(if (control) 3.dp else 5.dp)
+    val tint = CliSurface.copy(alpha = if (glass != null) cliGlassAlpha(glass.appearance.strength, control) else if (control) .35f else 1f)
+    val surface = if (glass != null && !control && optical) Modifier.workspaceLens(glass, tint) else Modifier.background(tint)
+    return clip(shape).then(surface).border(1.dp, if (focused) CliCyan else CliCyan.copy(alpha = if (control) .32f else .62f), shape)
+}
+
+@Composable
+internal fun CliGlassHost(runtime: Runtime, enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled) {
+        content()
+        return
+    }
+    val appearance = runtime.aura.appearance
+    val wallpaper = if (appearance.enabled) auraWallpaper(runtime) else null
+    val borealis = runtime.aura.isBorealisArtwork(wallpaper)
+    val offset = remember { { .5f } }
+    val frame = rememberAuraFrame(appearance.effects, visible = wallpaper != null, animate = false)
+    val glass = if (wallpaper != null) WorkspaceGlass(appearance, wallpaper, offset, borealis, frame) else null
+    Box(Modifier.fillMaxSize().background(CliDesktopBackground)) {
+        if (wallpaper != null) {
+            AuraBackdrop(wallpaper, borealis, appearance.effects, frame, offset, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(CliDesktopBackground.copy(alpha = .38f)))
+        }
+        CompositionLocalProvider(LocalWorkspaceGlass provides glass) { content() }
+    }
+}
 
 internal fun Modifier.workspaceLens(glass: WorkspaceGlass, tint: Color): Modifier = then(WorkspaceLensElement(glass, tint))
 

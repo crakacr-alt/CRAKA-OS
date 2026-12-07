@@ -75,7 +75,7 @@ internal fun CrakaHome(
 
     BackHandler(drawer) { drawer = false }
     Column(
-        Modifier.fillMaxSize().background(if (cli) CliDesktopBackground else Backdrop).safeDrawingPadding().imePadding()
+        Modifier.fillMaxSize().then(if (cli) Modifier else Modifier.background(Backdrop)).safeDrawingPadding().imePadding()
             .padding(start = 16.dp, end = 16.dp, top = 7.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {

@@ -36,8 +36,8 @@ import android.os.SystemClock
 import dev.omalauncher.BuildConfig
 import dev.omalauncher.craka.CliAccent
 import dev.omalauncher.craka.CliCyan
-import dev.omalauncher.craka.CliSurface
 import dev.omalauncher.craka.CliBorder
+import dev.omalauncher.craka.cliChrome
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -70,7 +70,6 @@ import dev.omalauncher.ui.settings.SettingsPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val CliBackground = CliSurface
 private val CliGreen = CliAccent
 private val CliInk = Color(0xFFE4ECF6)
 private val CliMuted = Color(0xFFA3B4C9)
@@ -243,10 +242,10 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier.widthIn(max = 920.dp).fillMaxWidth().verticalScroll(scrollState)
-                .padding(horizontal = 10.dp, vertical = 8.dp).background(CliBackground)
-                .border(1.dp, CliLine).padding(14.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            Column(Modifier.fillMaxWidth().cliChrome().padding(11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CrakaText("craka:~> status", color = CliCyan, mono = true, size = 13)
             CrakaText("CRAKA OS [Linux] " + BuildConfig.VERSION_NAME, color = CliGreen, mono = true, bold = true, size = 17)
             CrakaText("host  " + Build.MODEL, color = CliInk, mono = true, size = 12)
@@ -264,11 +263,13 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 CliMeter("BAT", data.battery.takeIf { it in 0..100 }, "$battery · $temp", lowIsBad = true)
             }
             CrakaText("AI ${loaded ?: "—"} · ${senkoMode(senkoPrefs(context)).name}", color = CliGreen, mono = true, size = 12)
-            CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 12)
+            }
             if (senkoWidgetEnabled()) {
                 Spacer(Modifier.height(6.dp))
                 SenkoDesktopWidget(runtime, Modifier.fillMaxWidth(), cli = true)
             }
+            Column(Modifier.fillMaxWidth().cliChrome().padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            CrakaText(stringResource(R.string.craka_cli_intro), color = CliMuted, mono = true, size = 11)
             CliHeading(R.string.craka_cli_prompt)
             lastCommand?.let { CrakaText("craka:~> $it", color = CliGreen, mono = true, size = 12) }
             feedback?.let { CrakaText(stringResource(it), color = CliMuted, mono = true, size = 12) }
@@ -276,7 +277,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 if (history.isEmpty()) CrakaText("—", color = CliMuted, mono = true)
                 for ((index, token) in history.withIndex()) CrakaText("${index + 1}  $token", color = CliInk, mono = true, size = 12)
             }
-            Row(Modifier.fillMaxWidth().border(1.dp, CliLine).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().cliChrome(control = true).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CrakaText("craka:~>", color = CliGreen, bold = true, mono = true, size = 13)
                 BasicTextField(input, { if (it.text.length <= 80 && it.text.none(Char::isISOControl)) { input = it; historyIndex = -1 } },
                     Modifier.weight(1f).heightIn(min = 48.dp).onPreviewKeyEvent { event ->
@@ -310,17 +311,18 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                     CrakaText("  $token", color = CliGreen, mono = true, size = 12)
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            }
+            Row(Modifier.fillMaxWidth().cliChrome().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 for (tab in CliPage.entries) {
-                    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) {
+                    Box(Modifier.heightIn(min = 48.dp).cliChrome(focused = page == tab.name, control = true).clickable(role = Role.Tab) {
                         page = tab.name
                         if (tab == CliPage.Commands) showCommands = true
                     }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                        CrakaText(if (page == tab.name) "[${tab.token}]" else tab.token, color = if (page == tab.name) CliGreen else CliCyan, mono = true, size = 12, bold = page == tab.name)
+                        CrakaText("[${tab.token}]", color = if (page == tab.name) CliGreen else CliCyan, mono = true, size = 12, bold = page == tab.name)
                     }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(CliLine))
+            Column(Modifier.fillMaxWidth().cliChrome().padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             when (page) {
                 CliPage.System.name -> {
                     CliHeading(R.string.craka_cli_system)
@@ -382,6 +384,7 @@ internal fun LinuxWorkspace(runtime: Runtime, state: LauncherState, modifier: Mo
                 CliCommandRow(WorkspaceCommand.History) { execute(WorkspaceCommand.History) }
                 CliCommandRow(WorkspaceCommand.Clear) { execute(WorkspaceCommand.Clear) }
             }
+            }
         }
     }
 }
@@ -404,7 +407,7 @@ private fun CliCommandRow(command: WorkspaceCommand, run: () -> Unit) {
 
 @Composable
 private fun CliKey(label: String, modifier: Modifier, action: () -> Unit) {
-    Box(modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action),
+    Box(modifier.heightIn(min = 48.dp).cliChrome(control = true).clickable(role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center) {
         CrakaText("[$label]", color = CliGreen, mono = true, size = 13)
     }

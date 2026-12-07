@@ -113,7 +113,9 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 androidx.compose.runtime.CompositionLocalProvider(dev.omalauncher.craka.LocalCrakaCli provides state.showWorkspace) {
-                    CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
+                    dev.omalauncher.craka.CliGlassHost(runtime, state.showWorkspace) {
+                        CrakaHome(runtime, openOwl = { owlVisible = true }, openAndroid = { openAndroidHome(this@MainActivity) })
+                    }
                 }
             }
             SystemBarsEffect(this@MainActivity)

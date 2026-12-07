@@ -153,7 +153,7 @@ internal fun BorealisDock(runtime: Runtime, state: LauncherState, modifier: Modi
 
 @Composable
 private fun CliDockLink(label: String, onClick: () -> Unit) {
-    Box(Modifier.widthIn(min = 48.dp, max = 116.dp).height(48.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 5.dp),
+    Box(Modifier.widthIn(min = 48.dp, max = 116.dp).height(44.dp).cliChrome(control = true).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 5.dp),
         contentAlignment = Alignment.Center) {
         CrakaText("[${label}]", color = CliCyan, mono = true, size = 12, maxLines = 1)
     }

@@ -46,7 +46,7 @@ internal data class AuraEffects(
 
 internal data class AuraFrame(val quality: AuraQuality, val time: Float = 0f)
 
-internal fun auraWorkspaceEnabled(enabled: Boolean, cli: Boolean): Boolean = enabled && !cli
+internal fun auraWorkspaceEnabled(enabled: Boolean): Boolean = enabled
 
 internal fun effectiveAuraQuality(
     selected: AuraQuality,

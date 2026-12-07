@@ -34,11 +34,12 @@ class AuraQualityTest {
         assertFalse(snowOnly.animates(AuraQuality.Off))
     }
 
-    @Test fun cliNeverUsesWallpaperGlass() {
-        assertFalse(auraWorkspaceEnabled(true, cli = true))
-        assertFalse(auraWorkspaceEnabled(false, cli = true))
-        assertTrue(auraWorkspaceEnabled(true, cli = false))
-        assertFalse(auraWorkspaceEnabled(false, cli = false))
+    @Test fun cliUsesGlassWhenEnabled() {
+        assertTrue(auraWorkspaceEnabled(true))
+        assertFalse(auraWorkspaceEnabled(false))
+        assertTrue(cliGlassAlpha(70, true) < cliGlassAlpha(70, false))
+        assertTrue(cliGlassAlpha(100, false) < cliGlassAlpha(0, false))
+        assertEquals(cliGlassAlpha(100, false), cliGlassAlpha(200, false))
     }
 
     private fun quality(

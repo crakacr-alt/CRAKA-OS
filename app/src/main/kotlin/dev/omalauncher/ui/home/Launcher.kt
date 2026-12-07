@@ -136,17 +136,20 @@ private fun BoxScope.DesktopScreen(runtime: Runtime, state: LauncherState, onToo
     val live = runtime.themes.liveWallpaperActive
     val bitmap = if (!live || hasCustom || borealis) auraWallpaper(runtime) else null
     val cli = borealis && state.showWorkspace
-    val glassEnabled = auraWorkspaceEnabled(appearance.enabled, cli)
-    val scene = !cli && aura.isBorealisArtwork(bitmap)
+    val glassEnabled = auraWorkspaceEnabled(appearance.enabled)
+    val scene = aura.isBorealisArtwork(bitmap)
     val offset = remember(state) { { state.wallpaperOffset } }
     val frame = rememberAuraFrame(
         appearance.effects,
-        visible = !cli && bitmap != null && (scene || glassEnabled) && !state.homeCovered &&
+        visible = bitmap != null && (scene || glassEnabled) && !state.homeCovered &&
             !runtime.terminals.typing && runtime.widgets.openScreen == null,
-        animate = scene && !appearance.reducedMotion,
+        animate = !cli && scene && !appearance.reducedMotion,
     )
     if (cli) Box(Modifier.fillMaxSize().background(CliDesktopBackground))
-    else if (bitmap != null) AuraBackdrop(bitmap, scene, appearance.effects, frame, offset, Modifier.fillMaxSize())
+    if (bitmap != null && (!cli || glassEnabled)) {
+        AuraBackdrop(bitmap, scene, appearance.effects, frame, offset, Modifier.fillMaxSize())
+        if (cli) Box(Modifier.fillMaxSize().background(CliDesktopBackground.copy(alpha = .38f)))
+    }
     val glass = if (glassEnabled && bitmap != null) WorkspaceGlass(appearance, bitmap, offset, scene, frame) else null
     CompositionLocalProvider(LocalWorkspaceGlass provides glass) {
         DesktopContent(runtime, state, borealis, onTools)

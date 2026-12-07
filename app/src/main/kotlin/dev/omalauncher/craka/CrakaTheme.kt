@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal val LocalCrakaCli = staticCompositionLocalOf { false }
-internal val CliAccent = Color(0xFFA8F478)
+internal val CliAccent = Color(0xFF80F5DA)
 internal val CliCyan = Color(0xFF85D9E7)
 internal val CliBorder = Color(0xFF426873)
 internal val CliSurface = Color(0xFF0B171F)
@@ -68,11 +67,10 @@ internal fun SurfaceCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val cli = LocalCrakaCli.current
-    val shape = if (cli) RectangleShape else Rounded
     val tap = if (action == null) Modifier
     else Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = action)
     Column(
-        modifier.clip(shape).background(if (cli) CliSurface else color).border(1.dp, if (cli) CliBorder else Line, shape).then(tap).padding(if (cli) 9.dp else 12.dp),
+        modifier.then(if (cli) Modifier.cliChrome() else Modifier.clip(Rounded).background(color).border(1.dp, Line, Rounded)).then(tap).padding(if (cli) 9.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
@@ -87,11 +85,9 @@ internal fun Action(
     onClick: () -> Unit,
 ) {
     val cli = LocalCrakaCli.current
-    val shape = if (cli) RectangleShape else ControlShape
     Box(
-        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(shape)
-            .background(if (cli) if (highlight && enabled) Color(0xFF21342A) else Color.Transparent else if (highlight) SelectedControl else Panel)
-            .then(if (cli && !highlight) Modifier else Modifier.border(1.dp, if (cli) CliAccent else if (enabled && highlight) Mint.copy(alpha = .58f) else Line, shape))
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .then(if (cli) Modifier.cliChrome(focused = highlight && enabled, control = true) else Modifier.clip(ControlShape).background(if (highlight) SelectedControl else Panel).border(1.dp, if (enabled && highlight) Mint.copy(alpha = .58f) else Line, ControlShape))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
