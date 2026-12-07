@@ -183,7 +183,7 @@ internal fun senkoWidgetEnabled(): Boolean {
     return enabled
 }
 @Composable
-internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier) {
+internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier, cli: Boolean = false) {
     val context = LocalContext.current
     val prefs = senkoPrefs(context)
     val pose by SenkoPresence.pose.collectAsState()
@@ -221,8 +221,8 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier)
             delay(30_000)
         }
     }
-    val shape = RoundedCornerShape(20.dp)
-    Row(modifier.height(92.dp).clip(shape).background(Color(0xDF102533)).border(1.dp, Color(0x9951C8D1), shape)
+    val shape = RoundedCornerShape(if (cli) 0.dp else 20.dp)
+    Row(modifier.height(92.dp).clip(shape).background(if (cli) Color(0xFF101D19) else Color(0xDF102533)).border(1.dp, if (cli) Color(0xFF294039) else Color(0x9951C8D1), shape)
         .clickable { context.startActivity(Intent(context, AssistantActivity::class.java).putExtra(AssistantActivity.COMPACT, true)) }
         .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,9 +234,9 @@ internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier)
             else CrakaText("🦊", size = 38)
         }
         Column(Modifier.weight(1f)) {
-            CrakaText("● Senko-san", size = 12, color = Color(0xFF53DDE7), bold = true)
-            CrakaText(title, size = 15, bold = true, maxLines = 1)
-            CrakaText(subtitle, size = 12, color = Muted, maxLines = 2)
+            CrakaText("● Senko-san", size = 12, color = if (cli) Color(0xFF91F1B5) else Color(0xFF53DDE7), bold = true, mono = cli)
+            CrakaText(title, size = 15, bold = true, maxLines = 1, mono = cli)
+            CrakaText(subtitle, size = 12, color = Muted, maxLines = 2, mono = cli)
         }
     }
 }

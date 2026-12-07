@@ -9,6 +9,7 @@ import android.app.WallpaperManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import dev.omalauncher.craka.SenkoDesktopWidget
+import dev.omalauncher.ui.tile
 import dev.omalauncher.craka.senkoWidgetEnabled
 import dev.omalauncher.craka.CrakaActivity
 import dev.omalauncher.craka.WorkspaceSkin
@@ -595,7 +596,7 @@ private fun PageInvite(
         Column(
             Modifier
                 .widthIn(max = 360.dp)
-                .frame(1.dp, Palette.border, Palette.background.copy(alpha = 0.85f))
+                .tile()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

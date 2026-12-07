@@ -1,0 +1,14 @@
+<resources>
+    <string name="craka_cli_help">Show commands</string>
+    <string name="craka_cli_status">System status</string>
+    <string name="craka_cli_intro">Workspace command menu. Open terminal for a real Linux shell.</string>
+    <string name="craka_cli_help_text">Available commands are listed above. Tap any command or type its exact name.</string>
+    <string name="craka_cli_start_first">Start Linux before opening the terminal.</string>
+    <string name="craka_cli_unknown">Unknown workspace command. Use help or open the real terminal.</string>
+    <string name="craka_cli_system">System</string>
+    <string name="craka_cli_prompt">Command prompt</string>
+    <string name="craka_cli_run">Run</string>
+    <string name="craka_chat_welcome">What are we working on?</string>
+    <string name="craka_chat_tools">Tools</string>
+    <string name="craka_chat_hide_tools">Hide tools</string>
+</resources>
