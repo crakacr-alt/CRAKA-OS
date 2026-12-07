@@ -46,6 +46,8 @@ internal data class AuraEffects(
 
 internal data class AuraFrame(val quality: AuraQuality, val time: Float = 0f)
 
+internal fun auraWorkspaceEnabled(enabled: Boolean, cli: Boolean): Boolean = enabled && !cli
+
 internal fun effectiveAuraQuality(
     selected: AuraQuality,
     powerSave: Boolean,
@@ -67,16 +69,16 @@ internal fun rememberAuraFrame(
     val context = LocalContext.current
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
     val battery = remember(context) { context.getSystemService(BatteryManager::class.java) }
-    val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java).isLowRamDevice }
-    val frame = remember { mutableStateOf(AuraFrame(effects.quality)) }
+    val memory = remember(context) { context.getSystemService(ActivityManager::class.java) }
+    val frame = remember { mutableStateOf(AuraFrame(AuraQuality.Off)) }
     var resumed by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         resumed = true
         onPauseOrDispose { resumed = false }
     }
-    LaunchedEffect(effects, visible, animate, resumed, power, battery, lowRam) {
+    LaunchedEffect(effects, visible, animate, resumed, power, battery, memory) {
         if (!visible || !resumed || Build.VERSION.SDK_INT < 33 || effects.quality == AuraQuality.Off) {
-            frame.value = AuraFrame(effects.quality)
+            frame.value = AuraFrame(AuraQuality.Off)
             return@LaunchedEffect
         }
         var time = frame.value.time
@@ -84,12 +86,14 @@ internal fun rememberAuraFrame(
         var checkAt = 0L
         var quality = effects.quality
         var motion = false
+        val memoryInfo = ActivityManager.MemoryInfo()
         while (true) {
             val now = SystemClock.elapsedRealtime()
             if (now >= checkAt) {
                 checkAt = now + 1_000L
+                memory.getMemoryInfo(memoryInfo)
                 quality = effectiveAuraQuality(effects.quality, power.isPowerSaveMode, power.currentThermalStatus,
-                    battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), lowRam)
+                    battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY), memory.isLowRamDevice || memoryInfo.lowMemory)
                 motion = animate && ValueAnimator.areAnimatorsEnabled() && effects.animates(quality)
             }
             if (motion) {
