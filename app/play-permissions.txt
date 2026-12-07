@@ -18,4 +18,4 @@ android.permission.REQUEST_DELETE_PACKAGES
 android.permission.SYSTEM_ALERT_WINDOW
 android.permission.WRITE_SETTINGS
 com.android.alarm.permission.SET_ALARM
-io.craka.os.community.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+io.craka.os.community.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

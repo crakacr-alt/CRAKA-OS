@@ -1,0 +1,11 @@
+<resources>
+    <string name="assistant_plan_device">Đọc trạng thái thiết bị</string>
+    <string name="assistant_plan_wifi">Mở cài đặt Wi-Fi</string>
+    <string name="assistant_plan_dim">Giảm độ sáng khoảng 10 điểm phần trăm</string>
+    <string name="assistant_plan_brighten">Tăng độ sáng khoảng 10 điểm phần trăm</string>
+    <string name="assistant_plan_halve">Giảm mức cài đặt độ sáng còn một nửa</string>
+    <string name="assistant_plan_status_completed">Hoàn tất</string>
+    <string name="assistant_plan_status_failed">Thất bại</string>
+    <string name="assistant_plan_status_cancelled">Đã hủy</string>
+    <string name="assistant_plan_status_skipped">Đã bỏ qua</string>
+</resources>

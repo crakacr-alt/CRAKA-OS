@@ -1,0 +1,3 @@
+# CRAKA 0.7.0 Preview
+
+Linux workspace deliberately uses a CLI-inspired monochrome command menu, not the AURA card dashboard. Each displayed shortcut is clickable and the input resolves exact allowlisted command names only. Arbitrary shell commands must be entered in the existing real Arch Linux terminal. Preserves project links, SSH/SFTP, network, infrastructure, agent, app and file access. Senko stays visible with a matching CLI appearance. OWL empty-page invite uses the existing glass tile style. CRAKA AI receives rounded conversation bubbles, sans-serif composer, collapsible tools, and stale streaming callback protection. All existing model/session/project functionality retained. Separate preview branch, physical-device and CI validation required.

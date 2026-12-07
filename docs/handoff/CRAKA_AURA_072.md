@@ -1,0 +1,3 @@
+# AURA integration 0.7.2 Preview
+
+OWL's Senko widget uses the existing wallpaper-aligned AURA lens with a readable tint and opaque fallback. Linux CLI disables the wallpaper backdrop and refraction and uses opaque rectangular header, dock, prompt and widget chrome. Dock animation is disabled for CLI. No external AURA library is introduced: the project uses its existing RuntimeShader implementation. Frame policy suspends effects for hidden/paused scenes and unsupported API levels; existing battery and thermal limits also consider live low-memory pressure. Lens and scene shader creation is deferred until an active frame needs them. Preserve all navigation and assistant functions. CI, actual frame timing and visual quality on device remain acceptance requirements.

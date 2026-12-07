@@ -37,11 +37,12 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = "io.craka.os.community"
+        applicationId = "io.craka.os.community.preview"
         minSdk = 29
         targetSdk = 37
-        versionCode = 10
-        versionName = "0.6.1-community"
+        versionCode = 22
+        versionName = "0.9.5-preview"
+        testInstrumentationRunner = "dev.omalauncher.review.ScreenCaptureInstrumentation"
         ndk { abiFilters += "arm64-v8a" }
     }
 

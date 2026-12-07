@@ -1,0 +1,7 @@
+# Senko AI Core 2.0 — 0.6.6 Preview
+
+Local remains default. Explicit local/hybrid/council prefixes override the selected mode. Hybrid performs a local draft and one OpenAI review. Council adds a bounded local reconciliation if memory, temperature, and battery allow it. Auto uses simple deterministic complexity heuristics, not an intelligence or factuality guarantee. Learning is local and selecting it opts into existing category counters; disabling learning returns to Local. System actions and profile commands are not cloud-routed. Senko requires the on-phone model; existing network-model functionality remains in CRAKA AI.
+
+Existing cloud opt-in permits explicit prefixed requests. A separate, off-by-default consent permits implicit cloud routing in Hybrid, Council and Auto. Neither saved notes nor history/profile are attached to a cloud-bound draft. Current request and generated draft can still contain personal information; the secret heuristic is not comprehensive. Failed attempts count against the persistent UTC daily limit (default 3, configurable 0–20); each Senko call caps OpenAI output at 900 tokens. These are attempt and output-token limits, not a financial cap or a global quota for the separate OpenAI planner. No external API tests or billing validation were performed. The user's API key remains in the existing Vault.
+
+Previous 0.6.5 Preview and release CI passed; 0.6.6 is a separate build and needs its own validation. Physical microphone, voice quality and Samsung assistant gesture remain device acceptance checks.

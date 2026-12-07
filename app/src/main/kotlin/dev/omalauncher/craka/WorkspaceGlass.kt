@@ -5,6 +5,9 @@ import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Shader
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.State
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -31,6 +34,10 @@ internal data class WorkspaceGlass(
 
 internal val LocalWorkspaceGlass = staticCompositionLocalOf<WorkspaceGlass?> { null }
 
+internal val CliDesktopBackground = Color(0xFF080F12)
+internal fun Modifier.cliChrome(focused: Boolean = false): Modifier = background(Color(0xFF101D19))
+    .border(1.dp, if (focused) Color(0xFF91F1B5) else Color(0xFF294039))
+
 internal fun Modifier.workspaceLens(glass: WorkspaceGlass, tint: Color): Modifier = then(WorkspaceLensElement(glass, tint))
 
 private data class WorkspaceLensElement(val glass: WorkspaceGlass, val tint: Color) : ModifierNodeElement<WorkspaceLensNode>() {
@@ -50,6 +57,8 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
     private lateinit var original: ShaderBrush
     private var lens: AuraLens? = null
     private var scene: BorealisScene? = null
+    private var lensAttempted = false
+    private var sceneAttempted = false
     private var borealis = false
     private val map = Matrix()
     private val shaderMap = Matrix()
@@ -70,8 +79,10 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
                 borealis = glass.borealis
                 input = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                 original = ShaderBrush(input)
-                lens = if (Build.VERSION.SDK_INT >= 33) AuraLens.create(input) else null
-                scene = if (borealis && Build.VERSION.SDK_INT >= 33) BorealisScene.create(bitmap) else null
+                lens = null
+                scene = null
+                lensAttempted = false
+                sceneAttempted = false
             }
             val crop = auraCrop(bitmap, screen.width, screen.height, glass.offset(), borealis)
             val sx = screen.width.toFloat() / crop.width().coerceAtLeast(1)
@@ -89,15 +100,24 @@ private class WorkspaceLensNode(var glass: WorkspaceGlass, var tint: Color) : Mo
                 map.setScale(sx, sy)
                 map.postTranslate(-crop.left * sx, -crop.top * sy)
                 map.postConcat(rootToLocal)
+                val frame = glass.frame.value
+                val active = Build.VERSION.SDK_INT >= 33 && frame.quality != AuraQuality.Off && drawContext.canvas.nativeCanvas.isHardwareAccelerated
+                if (active && Build.VERSION.SDK_INT >= 33 && !lensAttempted) {
+                    lensAttempted = true
+                    lens = AuraLens.create(input)
+                }
+                val newScene = active && Build.VERSION.SDK_INT >= 33 && borealis && frame.time > 0f && !sceneAttempted && lens != null
+                if (newScene && Build.VERSION.SDK_INT >= 33) {
+                    sceneAttempted = true
+                    scene = BorealisScene.create(bitmap)
+                }
                 val optic = lens
-                if (newImage || map != shaderMap) {
+                if (newImage || newScene || map != shaderMap) {
                     shaderMap.set(map)
                     input.setLocalMatrix(map)
                     if (Build.VERSION.SDK_INT >= 33) scene?.shader?.setLocalMatrix(map)
                 }
-                val frame = glass.frame.value
-                if (Build.VERSION.SDK_INT >= 33 && optic != null && frame.quality != AuraQuality.Off &&
-                    drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+                if (Build.VERSION.SDK_INT >= 33 && active && optic != null) {
                     val live = scene?.takeIf { frame.time > 0f }
                     live?.update(glass.appearance.effects, frame)
                     optic.setWallpaper(live?.shader ?: input)

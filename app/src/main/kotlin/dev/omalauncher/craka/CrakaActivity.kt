@@ -61,6 +61,8 @@ class CrakaActivity : ComponentActivity() {
         runtime.start()
         val store = ProfileStore.get(this)
         val title = when (tool) {
+            SYSTEM -> R.string.craka_system_title
+            MONITOR -> R.string.craka_monitor_title
             SERVERS -> R.string.craka_servers
             SSH -> R.string.craka_ssh
             FILES -> R.string.craka_sftp
@@ -83,6 +85,8 @@ class CrakaActivity : ComponentActivity() {
                     CrakaText(stringResource(title), size = 22, bold = true, maxLines = 1)
                 }
                 when (tool) {
+                    SYSTEM -> SenkoSystemScreen(runtime)
+                    MONITOR -> ServerMonitorScreen(store) { open(this@CrakaActivity, SERVERS) }
                     SERVERS -> ProfileScreen(store) { open(this@CrakaActivity, it) }
                     SSH -> RemoteShellScreen(runtime, store) { open(this@CrakaActivity, SERVERS); finish() }
                     FILES -> SftpScreen(store) { open(this@CrakaActivity, SERVERS); finish() }
@@ -112,6 +116,8 @@ class CrakaActivity : ComponentActivity() {
         (tool == SSH && runtime.keyboard.target != null && runtime.keyboard.handle(event)) || super.dispatchKeyEvent(event)
 
     companion object {
+        internal const val SYSTEM = "system_readiness"
+        internal const val MONITOR = "server_monitor"
         internal const val SERVERS = "servers"
         internal const val SSH = "ssh"
         internal const val FILES = "sftp"
@@ -152,6 +158,7 @@ private fun WorkspaceSettings(runtime: Runtime) {
             CrakaText(stringResource(R.string.craka_test_info), bold = true, color = Mint)
             CrakaText(summary, color = Muted)
         }
+        Action(stringResource(R.string.craka_system_title), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.SYSTEM) }
         Action(stringResource(R.string.craka_pack), Modifier.fillMaxWidth(), highlight = true) { CrakaActivity.open(context, CrakaActivity.PACK) }
         Action(stringResource(R.string.craka_aura), Modifier.fillMaxWidth()) { CrakaActivity.open(context, CrakaActivity.AURA) }
         Action(stringResource(R.string.craka_add_tile), Modifier.fillMaxWidth()) { addCrakaTile(context) }
