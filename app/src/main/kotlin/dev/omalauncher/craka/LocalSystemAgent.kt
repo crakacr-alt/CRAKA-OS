@@ -28,7 +28,7 @@ internal data class LocalAgentDecision(val tool: LocalAgentTool, val argument: S
 internal fun localAgentRequest(text: String): String? {
     val task = text.trim()
     if (task.startsWith("/agent ")) return task.removePrefix("/agent ").trim().takeIf { it.isNotEmpty() }
-    return task.takeIf { Regex("^(создай|сделай|напиши|create|build|write)\\s+(?:новый\\s+|новое\\s+|новую\\s+|a\\s+|an\\s+)?(?:owl\\b|виджет\\b|widget\\b|панель\\b|panel\\b)", RegexOption.IGNORE_CASE).containsMatchIn(it) }
+    return task.takeIf { Regex("^(создай|сделай|напиши|create|build|write)\\s+(?:новый\\s+|новое\\s+|новую\\s+|a\\s+|an\\s+)?(?:owl|виджет|widget|панель|panel)(?![\\p{L}\\p{M}\\p{N}_])", RegexOption.IGNORE_CASE).containsMatchIn(it) }
 }
 
 internal fun parseLocalAgentDecision(text: String): LocalAgentDecision? = runCatching {
