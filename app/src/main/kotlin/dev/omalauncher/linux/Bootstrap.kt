@@ -582,11 +582,7 @@ class Bootstrap(
                     // Hard links aren't allowed in app storage; copy the target instead.
                     entry.isLink -> {
                         val target = File(root, entry.linkName.removePrefix("./"))
-                        if (target.isFile && !Files.isSymbolicLink(target.toPath())) {
-                            target.copyTo(file, overwrite = true)
-                        } else {
-                            pendingLinks[file] = target
-                        }
+                        pendingLinks[file] = target
                     }
                     entry.isFile -> file.outputStream().use { tar.copyTo(it) }
                     else -> continue
@@ -793,11 +789,7 @@ internal fun resolveArchiveHardLinks(root: File, links: MutableMap<File, File>, 
             if (!Files.isRegularFile(source.toPath(), NOFOLLOW_LINKS)) continue
             check(!Files.exists(destination.toPath(), NOFOLLOW_LINKS)) { "Archive hard link would overwrite a file: $destination" }
             destination.parentFile?.mkdirs()
-            source.copyTo(destination)
-            // Preserve the copied inode's access bits, including executable files.
-            destination.setReadable(source.canRead(), true)
-            destination.setWritable(source.canWrite(), true)
-            destination.setExecutable(source.canExecute(), true)
+            Files.copy(source.toPath(), destination.toPath(), java.nio.file.StandardCopyOption.COPY_ATTRIBUTES)
             iterator.remove()
             progressed = true
         }
