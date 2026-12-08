@@ -703,11 +703,6 @@ class Bootstrap(
         vararg args: Any,
     ) = context.getString(id, *args)
 
-    /**
-     * A loader failure is not a network failure. Rebuild the guest loader cache and
-     * SONAME links using the installed libraries, never replace the guest or its home.
-     * If the actual ELF library is absent, stop with the complete loader diagnostic.
-     */
     private fun ensurePacmanStarts() {
         val probe = "pacman --version"
         fun runProbe(): Pair<Int, String> {
@@ -773,9 +768,6 @@ internal fun rootfsExtracted(root: File): Boolean =
     Files.isDirectory(root.toPath(), NOFOLLOW_LINKS) &&
         Files.isRegularFile(File(root, ROOTFS_EXTRACTED).toPath(), NOFOLLOW_LINKS)
 
-/** Forward hard links in tar archives must not silently disappear. Android app
- * storage uses copies, and unresolved or unsafe links abort before promotion.
- */
 internal fun resolveArchiveHardLinks(root: File, links: MutableMap<File, File>, checkCancelled: () -> Unit = {}) {
     val rootPath = root.canonicalFile.toPath()
     while (links.isNotEmpty()) {
