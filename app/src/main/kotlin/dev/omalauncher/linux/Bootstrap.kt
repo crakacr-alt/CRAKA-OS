@@ -176,6 +176,7 @@ class Bootstrap(
                 guest("pacman -Rdd --noconfirm linux-aarch64 \$(pacman -Qq | grep ^linux-firmware); true")
             },
             Step("packages-2", Stage.Packages, R.string.linux_step_packages, network = true) {
+                ensurePacmanStarts()
                 try {
                     guest(pacmanInstall(PACKAGES, refresh = true))
                 } catch (e: IllegalStateException) {
@@ -564,6 +565,7 @@ class Bootstrap(
         val gzip = GZIPInputStream(BufferedInputStream(counter, 1 shl 16), 1 shl 16)
         TarArchiveInputStream(gzip).use { tar ->
             var count = 0
+            val pendingLinks = linkedMapOf<File, File>()
             while (true) {
                 checkCancelled()
                 val entry = tar.nextEntry ?: break
@@ -580,7 +582,11 @@ class Bootstrap(
                     // Hard links aren't allowed in app storage; copy the target instead.
                     entry.isLink -> {
                         val target = File(root, entry.linkName.removePrefix("./"))
-                        if (target.exists()) target.copyTo(file, overwrite = true)
+                        if (target.isFile && !Files.isSymbolicLink(target.toPath())) {
+                            target.copyTo(file, overwrite = true)
+                        } else {
+                            pendingLinks[file] = target
+                        }
                     }
                     entry.isFile -> file.outputStream().use { tar.copyTo(it) }
                     else -> continue
@@ -590,6 +596,7 @@ class Bootstrap(
                     report(Stage.Extract, context.resources.getQuantityString(R.plurals.linux_step_extracted, count, count), counter.count.toFloat() / total)
                 }
             }
+            resolveArchiveHardLinks(root, pendingLinks, ::checkCancelled)
             val buffer = ByteArray(1 shl 16)
             while (gzip.read(buffer) != -1) checkCancelled()
         }
@@ -700,9 +707,51 @@ class Bootstrap(
         vararg args: Any,
     ) = context.getString(id, *args)
 
+    /**
+     * A loader failure is not a network failure. Rebuild the guest loader cache and
+     * SONAME links using the installed libraries, never replace the guest or its home.
+     * If the actual ELF library is absent, stop with the complete loader diagnostic.
+     */
+    private fun ensurePacmanStarts() {
+        val probe = "pacman --version"
+        fun runProbe(): Pair<Int, String> {
+            val diagnostic = ArrayDeque<String>()
+            log.add("$ $probe")
+            val code = proot.run(probe) { line ->
+                if (diagnostic.size == 24) diagnostic.removeFirst()
+                diagnostic.addLast(line)
+                if (log.add(line)) report(stage, step)
+            }
+            return code to diagnostic.joinToString("\n")
+        }
+        val (code, diagnostic) = runProbe()
+        if (code == 0) return
+        if (code != 127 || !diagnostic.contains("error while loading shared libraries", ignoreCase = true)) {
+            throw NoRetry("Pacman preflight (exit $code):\n$diagnostic")
+        }
+        checkCancelled()
+        log.add("Pacman recovery: rebuilding guest library cache and SONAME links; user data preserved")
+        val repair = proot.run("/usr/bin/ldconfig") { line ->
+            if (log.add(line)) report(stage, step)
+        }
+        log.add("ldconfig exit: $repair")
+        val (after, detail) = runProbe()
+        if (after != 0) throw NoRetry(
+            "Pacman recovery stopped (exit $after). Existing Linux and settings preserved.\n$diagnostic\n$detail",
+        )
+    }
+
     private fun guest(script: String) {
         log.add("$ $script")
-        val code = proot.run(script) { line -> if (log.add(line)) report(stage, step) }
+        val diagnostic = ArrayDeque<String>()
+        val code = proot.run(script) { line ->
+            if (diagnostic.size == 24) diagnostic.removeFirst()
+            diagnostic.addLast(line)
+            if (log.add(line)) report(stage, step)
+        }
+        if (code == 127 && diagnostic.any { it.contains("error while loading shared libraries", ignoreCase = true) }) {
+            throw NoRetry(text(R.string.linux_error_command, script.take(60), code) + "\n" + diagnostic.joinToString("\n"))
+        }
         check(code == 0) { text(R.string.linux_error_command, script.take(60), code) }
     }
 }
@@ -727,3 +776,31 @@ internal fun canPromoteRootfs(root: File): Boolean =
 internal fun rootfsExtracted(root: File): Boolean =
     Files.isDirectory(root.toPath(), NOFOLLOW_LINKS) &&
         Files.isRegularFile(File(root, ROOTFS_EXTRACTED).toPath(), NOFOLLOW_LINKS)
+
+/** Forward hard links in tar archives must not silently disappear. Android app
+ * storage uses copies, and unresolved or unsafe links abort before promotion.
+ */
+internal fun resolveArchiveHardLinks(root: File, links: MutableMap<File, File>, checkCancelled: () -> Unit = {}) {
+    val rootPath = root.canonicalFile.toPath()
+    while (links.isNotEmpty()) {
+        var progressed = false
+        val iterator = links.iterator()
+        while (iterator.hasNext()) {
+            checkCancelled()
+            val (destination, source) = iterator.next()
+            check(source.canonicalFile.toPath().startsWith(rootPath) &&
+                destination.canonicalFile.toPath().startsWith(rootPath)) { "Archive hard link escapes rootfs" }
+            if (!Files.isRegularFile(source.toPath(), NOFOLLOW_LINKS)) continue
+            check(!Files.exists(destination.toPath(), NOFOLLOW_LINKS)) { "Archive hard link would overwrite a file: $destination" }
+            destination.parentFile?.mkdirs()
+            source.copyTo(destination)
+            // Preserve the copied inode's access bits, including executable files.
+            destination.setReadable(source.canRead(), true)
+            destination.setWritable(source.canWrite(), true)
+            destination.setExecutable(source.canExecute(), true)
+            iterator.remove()
+            progressed = true
+        }
+        check(progressed) { "Unresolved archive hard links: " + links.keys.take(5).joinToString { it.name } }
+    }
+}
