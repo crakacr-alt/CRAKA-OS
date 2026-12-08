@@ -111,8 +111,14 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
     private fun col() = LinearLayout(app).apply { orientation = LinearLayout.VERTICAL }
     private fun row() = LinearLayout(app).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private fun LinearLayout.addWeighted(v: View) = addView(v, LinearLayout.LayoutParams(0, -2, 1f))
-    private fun action(text: String, onTap: () -> Unit) = label("[ $text ]", 13f).apply {
-        gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(6), dp(6), dp(6), dp(6))
+    private fun action(text: String, compact: Boolean = false, onTap: () -> Unit) = label(if (compact) "[$text]" else "[ $text ]", 13f).apply {
+        gravity = Gravity.CENTER; minHeight = dp(48)
+        val horizontalPadding = dp(if (compact) 2 else 6)
+        setPadding(horizontalPadding, dp(6), horizontalPadding, dp(6))
+        if (compact) {
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         background = bg(Color.TRANSPARENT)
         isClickable = true; isFocusable = true; setOnClickListener { onTap() }
     }
@@ -121,7 +127,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         items.forEachIndexed { index, item ->
             val lp = LinearLayout.LayoutParams(0, -2, 1f)
             if (index > 0) lp.marginStart = dp(6)
-            line.addView(action(item.first, item.second), lp)
+            line.addView(action(item.first, onTap = item.second), lp)
         }
         parent.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
     }
@@ -169,8 +175,8 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         val header = row()
         status = label("● SENKO-SAN", 12f, cyan)
         header.addWeighted(status)
-        header.addView(action("⚙") { openSettings() }.apply { contentDescription = tr("Настройки Senko-san", "Senko-san settings") }, LinearLayout.LayoutParams(dp(48), -2))
-        header.addView(action("×") { hide() }.apply { contentDescription = tr("Закрыть", "Close") }, LinearLayout.LayoutParams(dp(48), -2))
+        header.addView(action("⚙", compact = true) { openSettings() }.apply { contentDescription = tr("Настройки Senko-san", "Senko-san settings") }, LinearLayout.LayoutParams(dp(48), -2))
+        header.addView(action("×", compact = true) { hide() }.apply { contentDescription = tr("Закрыть", "Close") }, LinearLayout.LayoutParams(dp(48), -2))
         content.addView(header)
         val hero = col()
         val words = col()
@@ -202,13 +208,13 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
             }
         }
         entry.addWeighted(input)
-        mic = action("🎙") {
+        mic = action("🎙", compact = true) {
             if (conversationActive || recognizer != null || parakeet != null || generation != null || pose == CharacterPose.Speak || pose == CharacterPose.Think) stopWork()
             else { conversationActive = true; sheet.requestFocus(); listen() }
         }
         mic.contentDescription = tr("Микрофон или остановка", "Microphone or stop")
         entry.addView(mic, LinearLayout.LayoutParams(dp(56), -2).apply { marginStart = dp(6) })
-        entry.addView(action("➤") { submit(input.text.toString()) }.apply { contentDescription = tr("Отправить", "Send") }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(6) })
+        entry.addView(action("➤", compact = true) { submit(input.text.toString()) }.apply { contentDescription = tr("Отправить", "Send") }, LinearLayout.LayoutParams(dp(48), -2).apply { marginStart = dp(6) })
         sheet.addView(entry)
         details = col().apply { visibility = View.GONE }
         addActions(details, listOf(tr("Настройки", "Settings") to { submit("open settings") },
@@ -312,7 +318,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         handler.removeCallbacks(resetPose)
         pose = next; SenkoPresence.publish(this, next); status.text = "● SENKO-SAN · " + text
         if (next in setOf(CharacterPose.Play, CharacterPose.Jump, CharacterPose.Laugh, CharacterPose.Sit, CharacterPose.Cry)) handler.postDelayed(resetPose, 1800)
-        mic.text = if (conversationActive || next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "■" else "🎙"
+        mic.text = if (conversationActive || next in listOf(CharacterPose.Listen, CharacterPose.Think, CharacterPose.Speak)) "[■]" else "[🎙]"
         if (next != CharacterPose.Listen) wave()
         missingArt.visibility = View.GONE
         if (!prefs.getBoolean("character_visible", true)) {
