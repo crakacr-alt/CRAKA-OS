@@ -3,7 +3,7 @@ package dev.omalauncher.craka
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -114,6 +114,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     var error by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableStateOf<Job?>(null) }
     var partial by remember { mutableStateOf("") }
+    var streamEpoch by remember { mutableIntStateOf(0) }
+    var toolsExpanded by rememberSaveable { mutableStateOf(false) }
     var monitor by rememberSaveable { mutableStateOf(false) }
     var modelPanel by rememberSaveable { mutableStateOf(false) }
     fun selectModel(updated: ModelSettings) {
@@ -138,16 +140,29 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
         prompt = ""
         busy = true
         error = null
+        partial = ""
+        val epoch = ++streamEpoch
         generation = scope.launch {
             try {
                 val contextWindow = previous.takeLast(12).takeLastWhile { it.text.length < 4500 } + turn
-                val deltas: (String) -> Unit = { piece -> scope.launch { if (busy) partial = (partial + piece).take(MAX_AGENT_TASK) } }
-                val response = try {
-                    CoreInference.complete(runtime, context, current, contextWindow, delta = deltas)
+                val references = if (current.onPhone) withContext(Dispatchers.IO) { localCrakaKnowledge(context, input) } else ""
+                var attempt = 0
+                fun deltas(attemptId: Int): (String) -> Unit = { piece -> scope.launch {
+                    if (busy && streamEpoch == epoch && attempt == attemptId) partial = (partial + piece).take(MAX_AGENT_TASK)
+                } }
+                val agentRequest = localAgentRequest(input)
+                val response = if (agentRequest != null) {
+                    require(current.onPhone) { "Local agent requires an on-device model." }
+                    localSystemAgent(runtime, context, current, agentRequest) { record ->
+                        partial = (partial + "\n" + record).take(MAX_AGENT_TASK)
+                    }
+                } else try {
+                    CoreInference.complete(runtime, context, current, systemAwareChat(contextWindow, current.onPhone, references), delta = deltas(attempt))
                 } catch (e: ContextLimit) {
                     if (contextWindow.size == 1) throw e
                     partial = ""
-                    CoreInference.complete(runtime, context, current, listOf(turn), delta = deltas)
+                    attempt++
+                    CoreInference.complete(runtime, context, current, systemAwareChat(listOf(turn), current.onPhone, references), delta = deltas(attempt))
                 }
                 updateHistory((previous + turn).takeLast(39) + Message("assistant", response))
             } catch (e: CancellationException) {
@@ -159,18 +174,20 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 prompt = input
                 error = resources.getString(R.string.craka_ai_fail, e.localizedMessage.orEmpty().take(240))
             } finally {
+                streamEpoch++
                 busy = false
                 partial = ""
+                generation = null
             }
         }
     }
 
     fun launchOpenCode(project: String, draft: String, cloud: Boolean, localRepair: Boolean = false,
-        queuedRepair: ProjectQueueItem? = null) {
+        queuedRepair: ProjectQueueItem? = null, mcp: List<CrakaMcpRemote> = emptyList()) {
         fun unavailable() {
             queuedRepair?.let { runtime.completeQueuedRepair(it, TerminalCompletion.Unavailable) }
         }
-        if (busy || draft.isBlank() || (queuedRepair != null &&
+        if (busy || draft.isBlank() || (mcp.isNotEmpty() && (cloud || localRepair || queuedRepair != null || !settings.onPhone)) || (queuedRepair != null &&
                 (cloud || !localRepair || !runtime.canTrackProjectRepair || queuedRepair.project != project))) {
             unavailable()
             return
@@ -204,7 +221,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                         val key = checkNotNull(readCloudPlanner(context)) { resources.getString(R.string.craka_auto_cloud_setup) }
                         cloudProjectPlan(key, draft)
                     } else draft
-                    localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, plan, token)
+                    localOpenCodeCommand(current, PROJECT_PATH + "/" + workspace.name, systemAwareProjectPrompt(plan,
+                        if (current.onPhone) localCrakaKnowledge(context, draft) else ""), token, mcp)
                 }
                 showProject = false
                 if (queuedRepair == null) runtime.terminal(cmd, resources.getString(R.string.craka_opencode), openCode)
@@ -228,7 +246,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     LaunchedEffect(Unit) { if (!reviewTask && initial.isNotBlank()) send() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(
-            Modifier.fillMaxWidth().background(ConsoleSurface).padding(horizontal = 10.dp, vertical = 7.dp),
+            Modifier.fillMaxWidth().cliChrome(optical = false).padding(10.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -237,8 +255,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 runtime.linuxRunning -> R.string.craka_console_phone_ready
                 else -> R.string.craka_console_phone_stopped
             }
-            CrakaText(stringResource(status), Modifier.weight(1f), color = Mint, mono = true, size = 11)
-            CrakaText(settings.model, Modifier.weight(.9f), color = Violet, mono = true, size = 11, maxLines = 1)
+            CrakaText(stringResource(status), Modifier.weight(1f), color = Mint, size = 12)
+            CrakaText(settings.model, Modifier.weight(.9f), color = Violet, bold = true, size = 13, maxLines = 2)
             CompanionIndicator(runtime, companionPose(thinking = busy, working = openingProject, failed = error != null))
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -274,13 +292,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 console.save(sessions, active)
             }
         }
-        ConsoleGrid(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().cliChrome(optical = false)) {
             LazyColumn(
                 Modifier.fillMaxSize(), state = scroll, contentPadding = PaddingValues(11.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 if (history.isEmpty()) item {
-                    CrakaText(stringResource(R.string.craka_console_empty), color = Muted, mono = true)
+                    SurfaceCard(Modifier.fillMaxWidth()) {
+                        CrakaText(stringResource(R.string.craka_chat_welcome), size = 19, bold = true)
+                        CrakaText(stringResource(R.string.craka_console_empty), color = Muted, size = 14)
+                        Action(stringResource(R.string.assistant_title)) { context.startActivity(android.content.Intent(context, AssistantActivity::class.java)) }
+                    }
                     if (settings.onPhone && !runtime.linuxRunning) {
                         Spacer(Modifier.height(9.dp))
                         Action(stringResource(R.string.craka_linux_setup)) { runtime.openSettings(SettingsPage.Linux) }
@@ -289,19 +311,16 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                 items(history) { message ->
                     val me = message.role == "user"
                     val accent = if (me) Violet else Mint
-                    Row(Modifier.fillMaxWidth().background(ConsoleSurface)) {
-                        Spacer(Modifier.width(3.dp).height(32.dp).background(accent))
-                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            CrakaText(stringResource(if (me) R.string.craka_ai_me else R.string.craka_ai_reply), color = accent, bold = true, mono = true, size = 12)
-                            SelectionContainer { CrakaText(message.text, mono = true) }
-                        }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        CrakaText((if (me) "$ " else "> ") + stringResource(if (me) R.string.craka_ai_me else R.string.craka_ai_reply), color = accent, bold = true, size = 12, mono = true)
+                        SelectionContainer { CrakaText(message.text, size = 14, mono = true) }
                     }
                 }
             }
         }
         error?.let { CrakaText(it, color = Pink, mono = true, size = 12, maxLines = 3) }
         if (busy) {
-            CrakaText(partial.ifBlank { stringResource(R.string.craka_wait) }, color = Mint, mono = true, maxLines = 6)
+            CrakaText(partial.ifBlank { stringResource(R.string.craka_wait) }, color = Mint, maxLines = 6)
             if (generation?.isActive == true) Action(stringResource(R.string.assistant_cancel_generation)) { generation?.cancel() }
         }
         voiceStatus?.let { CrakaText(it, color = if (voiceFailed) Pink else Mint, mono = true, size = 11, maxLines = 2) }
@@ -315,7 +334,17 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             }
             Action(stringResource(R.string.craka_send), highlight = true, enabled = !busy && prompt.isNotBlank(), onClick = ::send)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Action(stringResource(R.string.craka_agent_terminal), Modifier.weight(1f), enabled = !busy) {
+                if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
+                showProject = true
+            }
+            Action("/agent", Modifier.weight(1f), enabled = !busy && settings.onPhone) {
+                if (!prompt.startsWith("/agent ")) prompt = "/agent " + prompt
+            }
+            Action(stringResource(if (toolsExpanded) R.string.craka_chat_hide_tools else R.string.craka_chat_tools), Modifier.weight(1f)) { toolsExpanded = !toolsExpanded }
+        }
+        if (toolsExpanded) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Action(stringResource(R.string.craka_auto_open), enabled = !busy) {
                 if (prompt.isNotBlank()) projectTask = prompt.take(MAX_AGENT_TASK)
                 showProject = true
@@ -359,6 +388,8 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
             { project, draft, cloud -> launchOpenCode(project, draft, cloud) },
             { project, repair -> launchOpenCode(project, repair, cloud = false, localRepair = true) },
             { item, repair -> launchOpenCode(item.project, repair, cloud = false, localRepair = true, queuedRepair = item) },
+            { project, task, servers -> launchOpenCode(project, task, cloud = false, mcp = servers) },
+            settings.onPhone,
         )
     }
 
@@ -389,7 +420,10 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
     }
 }
 
-internal fun localOpenCodeCommand(settings: ModelSettings, directory: String, prompt: String, token: String?): String {
+internal fun localOpenCodeCommand(settings: ModelSettings, directory: String, prompt: String, token: String?,
+    mcp: List<CrakaMcpRemote> = emptyList()): String {
+    require(mcp.size <= MAX_CRAKA_MCP && mcp.map { it.name }.distinct().size == mcp.size)
+    require(mcp.isEmpty() || settings.onPhone)
     val modelId = settings.model
     val rule = { action: String, effect: String ->
         JSONObject().put("action", action).put("resource", "*").put("effect", effect)
@@ -407,16 +441,20 @@ internal fun localOpenCodeCommand(settings: ModelSettings, directory: String, pr
             rule("provider.use", "deny"),
             JSONObject().put("action", "provider.use").put("resource", "craka").put("effect", "allow"),
             rule("mcp.use", "deny"), rule("skill.use", "deny"), rule("plugin.use", "deny"),
-        ) + listOf("shell", "webfetch", "websearch", "subagent", "external_directory").map { action ->
+        ) + mcp.map { JSONObject().put("action", "mcp.use").put("resource", it.name).put("effect", "allow") } + listOf("shell", "webfetch", "websearch", "subagent", "external_directory").map { action ->
             JSONObject().put("action", "tool.use").put("resource", action + ":*").put("effect", "deny")
         }))
         .put("permissions", JSONArray(listOf(
             rule("edit", "ask"), rule("read", "ask"), rule("shell", "deny"),
             rule("webfetch", "deny"), rule("websearch", "deny"), rule("subagent", "deny"),
             rule("external_directory", "deny"),
-        )))
+        ) + mcp.map { rule(it.name + "_*", "ask") } + listOf(rule("opencode_list_mcp_resources", "ask"), rule("opencode_read_mcp_resource", "ask"))))
+    if (mcp.isNotEmpty()) config.put("mcp", JSONObject()
+        .put("timeout", JSONObject().put("startup", 15_000).put("catalog", 15_000).put("execution", 60_000))
+        .put("servers", JSONObject().apply { mcp.forEach { put(it.name, it.config()) } }))
     val argument = if (prompt.isBlank()) "" else " --prompt " + shellQuote(" " + prompt)
     val localEnv = if (token == null) "" else "CRAKA_MODEL_TOKEN=" + shellQuote(token) + " "
-    return "cd -- " + shellQuote(directory) + " && export " + localEnv + "OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_CONFIG_CONTENT=" + shellQuote(config.toString()) +
+    val versionGate = """version=${'$'}(opencode --version) && printf '%s\n' "${'$'}version" | awk '{sub(/\r${'$'}/, ""); sub(/^opencode v/, "")} /^[0-9]+[.][0-9]+[.][0-9]+$/ {split(${'$'}0,v,"[.]"); if (v[1]>2 || (v[1]==2 && (v[2]>2 || (v[2]==2 && v[3]>=3)))) ok=1} END {if (!ok) {print "CRAKA managed sessions require OpenCode 2.2.3+." > "/dev/stderr"; exit 1}}' && """
+    return "cd -- " + shellQuote(directory) + " && " + versionGate + "export " + localEnv + "OPENCODE_DISABLE_PROJECT_CONFIG=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_CONFIG_CONTENT=" + shellQuote(config.toString()) +
         " && exec opencode --standalone" + argument
 }

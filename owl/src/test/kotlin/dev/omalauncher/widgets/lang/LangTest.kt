@@ -100,7 +100,7 @@ class LangTest {
         assertFalse(Regex("""\$\{get\((cur|day|d), "(temp_|FeelsLike|maxtemp|mintemp)""").containsMatchIn(today))
     }
 
-    @Test fun todayReadsOpenMeteo() {
+    @Test fun todayReadsOpenMeteo() = inLocale(Locale.UK) {
         val p = Compiler.compile(java.io.File("../app/src/main/assets/widgets/10-today.owl").readText())
         val h = TestHost(p)
 

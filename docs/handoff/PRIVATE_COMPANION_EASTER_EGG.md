@@ -1,0 +1,3 @@
+# Private companion Easter egg
+
+Optional schema-2 packs can include the reserved state `private_easter_egg`. In Character Settings, seven consecutive taps on the character heading (no gap longer than 1500 ms) open a static private preview. Tap the image, Close, outside, or Back to dismiss. The ordinary browser and live event resolution skip the reserved state. Import rejects a pack that selects it as default or fallback. Packs without the state have no trigger. No personal artwork is included in this repository or bundled into Community. The separately supplied private archive must be imported locally. Test with synthetic art before device acceptance; the code and Android behavior have not been independently built on the device.

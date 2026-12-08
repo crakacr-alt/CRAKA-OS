@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -51,7 +52,8 @@ internal fun CrakaHome(
     val resources = LocalResources.current
     val roomForColumns = LocalConfiguration.current.screenWidthDp >= 652
     val appearance = runtime.aura.appearance
-    val backdrop = if (appearance.enabled) auraWallpaper(runtime) else null
+    val cli = LocalCrakaCli.current
+    val backdrop = if (appearance.enabled && !cli) auraWallpaper(runtime) else null
     val store = remember(context) { ProfileStore.get(context) }
     val profiles by store.profiles.collectAsState()
     val activeId by store.active.collectAsState()
@@ -73,7 +75,7 @@ internal fun CrakaHome(
 
     BackHandler(drawer) { drawer = false }
     Column(
-        Modifier.fillMaxSize().background(Backdrop).safeDrawingPadding().imePadding()
+        Modifier.fillMaxSize().then(if (cli) Modifier else Modifier.background(Backdrop)).safeDrawingPadding().imePadding()
             .padding(start = 16.dp, end = 16.dp, top = 7.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
@@ -119,17 +121,39 @@ internal fun CrakaHome(
                 Action(stringResource(R.string.craka_send), highlight = true, enabled = command.isNotBlank(), onClick = dispatchPrompt)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Action(stringResource(if (drawer) R.string.craka_home else R.string.craka_apps_short), Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
-            Action(stringResource(R.string.craka_terminal_short), Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
-            Action(stringResource(R.string.craka_files), Modifier.weight(1f)) { runtime.openFiles() }
-            Action(stringResource(R.string.craka_settings), Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+        val appLabel = stringResource(if (drawer) R.string.craka_home else R.string.craka_apps_short)
+        val terminalLabel = stringResource(R.string.craka_terminal_short)
+        val filesLabel = stringResource(R.string.craka_files)
+        val settingsLabel = stringResource(R.string.craka_settings)
+        Column(Modifier.fillMaxWidth()) {
+            if (roomForColumns) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Action(appLabel, Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
+                Action(terminalLabel, Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
+                Action(filesLabel, Modifier.weight(1f)) { runtime.openFiles() }
+                Action(settingsLabel, Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Action(appLabel, Modifier.weight(1f), highlight = drawer) { drawer = !drawer }
+                    Action(terminalLabel, Modifier.weight(1f)) { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Action(filesLabel, Modifier.weight(1f)) { runtime.openFiles() }
+                    Action(settingsLabel, Modifier.weight(1f)) { showPanel(CrakaActivity.SETTINGS) }
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun Identity(appearance: AuraAppearance, backdrop: android.graphics.Bitmap?) {
+    if (LocalCrakaCli.current) {
+        SurfaceCard(Modifier.fillMaxWidth()) {
+            CrakaText("CRAKA OS :: tools", color = CliAccent, mono = true, size = 20, bold = true)
+            CrakaText(stringResource(R.string.craka_edition_community), color = CliCyan, mono = true, size = 12)
+        }
+        return
+    }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Panel)) {
         if (appearance.enabled) AuraSurface(appearance, backdrop, Modifier.matchParentSize(), shade = .28f)
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -192,7 +216,7 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.craka_ai), color = Violet, size = 16, bold = true)
             CrakaText(stringResource(R.string.craka_ai_local), color = Muted, size = 12, maxLines = 1)
         }
-        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(android.content.Intent(context, AssistantActivity::class.java)) }) {
+        SurfaceCard(Modifier.weight(1f), Color(0xFF2C1C29), { context.startActivity(senkoConversationIntent(context)) }) {
             CrakaText(stringResource(R.string.assistant_title), color = Pink, size = 16, bold = true)
             CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
         }
@@ -258,11 +282,12 @@ internal fun Field(
     onSubmit: (() -> Unit)? = null,
     password: Boolean = false,
 ) {
+    val cli = LocalCrakaCli.current
     BasicTextField(
         value, update,
-        modifier.background(Panel, RoundedCornerShape(12.dp)).heightIn(min = 45.dp),
-        textStyle = TextStyle(color = Ink, fontSize = 14.sp, lineHeight = 19.sp),
-        cursorBrush = SolidColor(Blue), singleLine = lines == 1, minLines = lines,
+        modifier.then(if (cli) Modifier.cliChrome() else Modifier.background(Panel, RoundedCornerShape(12.dp))).heightIn(min = 48.dp),
+        textStyle = TextStyle(color = Ink, fontSize = 14.sp, lineHeight = 19.sp, fontFamily = if (cli) FontFamily.Monospace else FontFamily.SansSerif),
+        cursorBrush = SolidColor(if (cli) CliAccent else Blue), singleLine = lines == 1, minLines = lines,
         visualTransformation = transform,
         keyboardOptions = KeyboardOptions(
             autoCorrectEnabled = !password,
