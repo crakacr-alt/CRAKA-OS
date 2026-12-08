@@ -1,7 +1,7 @@
 name: CRAKA preview CI
 on:
   push:
-    branches: [develop, develop-personal, 'chatgpt/isolated-test-20261208']
+    branches: [develop, develop-personal, 'chatgpt/isolated-test-20261208', 'chatgpt/pacman-inplace-recovery']
   pull_request:
     branches: [develop, develop-personal]
   workflow_dispatch:
@@ -96,7 +96,7 @@ jobs:
           unzip -tq "$apk"
           "$tools/apksigner" verify --print-certs "$apk" > preview-evidence/certificate.txt
           "$tools/aapt" dump badging "$apk" > preview-evidence/badging.txt
-          grep -q "^package: name='io.craka.os.community.test20261208' versionCode='27' versionName='0.9.10-preview'" preview-evidence/badging.txt
+          grep -q "^package: name='io.craka.os.community.test20261208' versionCode='28' versionName='0.9.11-preview'" preview-evidence/badging.txt
           cp "$apk" preview-evidence/
           printf '%s\n' "$GITHUB_SHA" > preview-evidence/source-sha.txt
           (cd preview-evidence && sha256sum ./*.apk > SHA256SUMS)
