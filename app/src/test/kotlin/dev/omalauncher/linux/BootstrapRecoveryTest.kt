@@ -61,4 +61,46 @@ class BootstrapRecoveryTest {
         assertTrue(rootfsExtracted(root))
         assertFalse(canPromoteRootfs(root))
     }
+
+    @Test
+    fun resolvesForwardHardLinkChainsWithoutDroppingFiles() {
+        val root = folder.newFolder("rootfs-links")
+        val first = File(root, "first")
+        val second = File(root, "second")
+        val original = File(root, "original").apply { writeText("library contents") }
+        val pending = linkedMapOf(first to second, second to original)
+
+        resolveArchiveHardLinks(root, pending)
+
+        assertTrue(pending.isEmpty())
+        assertEquals("library contents", first.readText())
+        assertEquals("library contents", second.readText())
+        assertEquals("library contents", original.readText())
+    }
+
+    @Test
+    fun missingHardLinkFailsWithoutOverwritingExistingData() {
+        val root = folder.newFolder("rootfs-missing")
+        val existing = File(root, "existing").apply { writeText("preserved") }
+        val pending = linkedMapOf(File(root, "new") to File(root, "missing"))
+
+        val result = runCatching { resolveArchiveHardLinks(root, pending) }
+
+        assertTrue(result.isFailure)
+        assertFalse(File(root, "new").exists())
+        assertEquals("preserved", existing.readText())
+    }
+
+    @Test
+    fun hardLinkCannotEscapeStagingOrOverwriteExistingFile() {
+        val root = folder.newFolder("rootfs-safe")
+        val outside = File(folder.root, "outside").apply { writeText("outside") }
+        val target = File(root, "target").apply { writeText("preserve") }
+        val source = File(root, "source").apply { writeText("source") }
+
+        assertTrue(runCatching { resolveArchiveHardLinks(root, linkedMapOf(File(root, "new") to outside)) }.isFailure)
+        assertTrue(runCatching { resolveArchiveHardLinks(root, linkedMapOf(target to source)) }.isFailure)
+        assertEquals("preserve", target.readText())
+        assertEquals("outside", outside.readText())
+    }
 }
