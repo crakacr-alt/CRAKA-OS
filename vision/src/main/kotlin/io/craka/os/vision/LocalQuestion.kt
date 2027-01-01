@@ -61,7 +61,7 @@ class LocalQuestion {
                     val callback = object : MessageCallback {
                         override fun onMessage(message: Message) {
                             if (cancelled.get()) return
-                            val text = message.text
+                            val text = visibleMessageText(message)
                             synchronized(response) {
                                 if (response.length < outputLimit) {
                                     response.append(text.take(outputLimit - response.length))
@@ -107,3 +107,6 @@ class LocalQuestion {
             Capabilities(modelPath).use { it.inputModalities().let { modality -> modality.text && modality.vision } }
     }
 }
+
+fun visibleMessageText(message: Message): String =
+    message.contents.contents.filterIsInstance<Content.Text>().joinToString("") { it.text }

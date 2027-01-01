@@ -28,6 +28,8 @@ extensions.configure<ApplicationExtension> {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // MediaPipe maps the stock model directly from the APK asset.
+    androidResources { noCompress += "tflite" }
     buildTypes {
         release { isMinifyEnabled = false }
     }

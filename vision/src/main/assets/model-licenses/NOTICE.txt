@@ -1,0 +1,7 @@
+EfficientDet-Lite0 INT8 object detection model, distributed by Google MediaPipe.
+Unmodified model, licensed under the Apache License, Version 2.0.
+Source: https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite
+Model SHA-256: 0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb
+Official model catalog: https://developers.google.com/edge/mediapipe/solutions/vision/object_detector
+Model card: https://huggingface.co/litert-community/MediaPipe-ObjectDetector-EfficientDet-Lite0
+The license copy is provided in Apache-2.0.txt.

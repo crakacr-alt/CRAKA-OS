@@ -69,6 +69,7 @@ public final class VisionActivity extends ComponentActivity {
     private static final int TEXT = 0xffe6f4f1;
     private static final int MUTED = 0xffabc8c0;
     private static final int LIMIT = 640;
+    private static final String BUNDLED_DETECTOR = "efficientdet_lite0.tflite";
     private static final long MODEL_LIMIT = 128L * 1024 * 1024;
     private static final long STALE_MS = 1400L;
 
@@ -92,6 +93,7 @@ public final class VisionActivity extends ComponentActivity {
     private ProcessCameraProvider provider;
     private Preview cameraPreview;
     private ObjectDetector detector;
+    private boolean bundledDetector;
     private Mode mode = Mode.OFF;
     private Mode awaitingPermission = Mode.OFF;
     private Mode permissionRecovery = Mode.OFF;
@@ -103,7 +105,8 @@ public final class VisionActivity extends ComponentActivity {
     private boolean foreground;
     private boolean importing;
     private volatile boolean destroyed;
-    private int epoch;
+    // Read by the bounded frame worker as well as the UI thread.
+    private volatile int epoch;
     private long started;
 
     private final ActivityResultLauncher<String> cameraPermission =
@@ -249,6 +252,7 @@ public final class VisionActivity extends ComponentActivity {
         controls.addView(notice, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
         root.requestApplyInsets();
+        bundledDetector = findBundledDetector();
         worker.execute(this::cleanInterruptedImports);
         updateControls();
     }
@@ -308,6 +312,9 @@ public final class VisionActivity extends ComponentActivity {
         askMode.setEnabled(available && mode != Mode.ASK);
         askSubmit.setEnabled(available && mode == Mode.ASK && questionReady);
         askModel.setEnabled(available);
+        model.setText(modelFile().isFile() ? R.string.vision_model_installed :
+            bundledDetector ? R.string.vision_model_bundled : R.string.vision_model);
+        askModel.setText(questionModelFile().isFile() ? R.string.vision_ask_model_installed : R.string.vision_ask_model);
         question.setEnabled(!questionBusy && !importing);
         question.setVisibility(mode == Mode.ASK ? View.VISIBLE : View.GONE);
         askSubmit.setVisibility(mode == Mode.ASK ? View.VISIBLE : View.GONE);
@@ -353,6 +360,14 @@ public final class VisionActivity extends ComponentActivity {
         ui.removeCallbacksAndMessages(null);
         worker.shutdown();
         super.onDestroy();
+    }
+
+    private boolean findBundledDetector() {
+        try {
+            String[] assets = getAssets().list("");
+            if (assets != null) for (String name : assets) if (BUNDLED_DETECTOR.equals(name)) return true;
+        } catch (java.io.IOException ignored) { }
+        return false;
     }
 
     private File modelFile() { return new File(getFilesDir(), "detector.tflite"); }
@@ -412,7 +427,7 @@ public final class VisionActivity extends ComponentActivity {
 
     private void startMode(Mode requested) {
         if (!foreground || importing || choosingModel || questionBusy || destroyed) return;
-        if (requested == Mode.SCAN && !modelFile().isFile()) {
+        if (requested == Mode.SCAN && !modelFile().isFile() && !bundledDetector) {
             setStatus(R.string.vision_model_needed);
             return;
         }
@@ -544,6 +559,8 @@ public final class VisionActivity extends ComponentActivity {
             Bitmap edges = null;
             boolean success = false;
             try {
+                // Stop/mode changes invalidate queued snapshots before native inference.
+                if (destroyed || epoch != token) return;
                 float factor = Math.min(1f, (float) LIMIT / Math.max(frame.getWidth(), frame.getHeight()));
                 int w = Math.max(1, Math.round(frame.getWidth() * factor));
                 int h = Math.max(1, Math.round(frame.getHeight() * factor));
@@ -551,6 +568,8 @@ public final class VisionActivity extends ComponentActivity {
                 if (!initializedFrame(scaled)) {
                     ui.post(() -> {
                         if (current(token, requested)) {
+                            overlay.clear();
+                            showResult(R.string.vision_wait_frame);
                             if (SystemClock.elapsedRealtime() - started > 10_000)
                                 stopMode(R.string.vision_empty_preview);
                             else setStatus(R.string.vision_starting);
@@ -558,6 +577,7 @@ public final class VisionActivity extends ComponentActivity {
                     });
                     return;
                 }
+                if (destroyed || epoch != token) return;
                 List<VisionOverlay.Box> boxes = Collections.emptyList();
                 if (requested == Mode.EDGE) {
                     int[] pixels = new int[w * h];
@@ -565,6 +585,7 @@ public final class VisionActivity extends ComponentActivity {
                     edges = Bitmap.createBitmap(EdgeMap.detect(pixels, w, h), w, h, Bitmap.Config.ARGB_8888);
                 } else {
                     if (detector == null) detector = loadDetector(modelFile());
+                    if (destroyed || epoch != token) return;
                     boxes = classify(scaled);
                 }
                 Bitmap deliveredEdges = edges;
@@ -676,7 +697,6 @@ public final class VisionActivity extends ComponentActivity {
         final Bitmap snapshot = frame;
         final String prompt = QuestionPolicy.prompt(question.getText().toString(), getString(R.string.vision_default_question));
         final String instruction = getString(R.string.vision_visual_instruction);
-        question.setText("");
         final LocalQuestion local = new LocalQuestion();
         runningQuestion = local;
         questionBusy = true;
@@ -729,6 +749,7 @@ public final class VisionActivity extends ComponentActivity {
                             setStatus(R.string.vision_ask_error);
                             showResult(R.string.vision_no_results);
                         } else {
+                            question.setText("");
                             setStatus(R.string.vision_ask_done);
                             showResult(message);
                         }
@@ -743,13 +764,19 @@ public final class VisionActivity extends ComponentActivity {
     }
 
     private ObjectDetector loadDetector(File file) throws Exception {
-        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
-            BaseOptions modelOptions = BaseOptions.builder().setModelAssetFileDescriptor(fd.getFd()).build();
-            ObjectDetector.ObjectDetectorOptions options = ObjectDetector.ObjectDetectorOptions.builder()
-                .setBaseOptions(modelOptions).setRunningMode(RunningMode.IMAGE)
-                .setMaxResults(6).setScoreThreshold(.55f).build();
-            return ObjectDetector.createFromOptions(this, options);
+        if (!file.isFile() && bundledDetector) {
+            return createDetector(BaseOptions.builder().setModelAssetPath(BUNDLED_DETECTOR).build());
         }
+        try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            return createDetector(BaseOptions.builder().setModelAssetFileDescriptor(fd.getFd()).build());
+        }
+    }
+
+    private ObjectDetector createDetector(BaseOptions modelOptions) {
+        ObjectDetector.ObjectDetectorOptions options = ObjectDetector.ObjectDetectorOptions.builder()
+            .setBaseOptions(modelOptions).setRunningMode(RunningMode.IMAGE)
+            .setMaxResults(6).setScoreThreshold(.55f).build();
+        return ObjectDetector.createFromOptions(this, options);
     }
 
     private List<VisionOverlay.Box> classify(Bitmap bitmap) {

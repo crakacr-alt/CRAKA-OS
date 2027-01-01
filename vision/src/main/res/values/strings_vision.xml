@@ -4,13 +4,13 @@
     <string name="vision_close">Close</string>
     <string name="vision_idle">IDLE // camera off</string>
     <string name="vision_no_results">No active visual analysis</string>
-    <string name="vision_scan">Scan</string>
+    <string name="vision_scan">Detect objects</string>
     <string name="vision_edges">Edges</string>
     <string name="vision_stop">Stop</string>
-    <string name="vision_model">Import local TFLite model</string>
+    <string name="vision_model">Install detector (.tflite)</string>
     <string name="vision_privacy">Local processing only. Frames are not saved. Detector and AI answers stay on-device. No physical measurements.</string>
-    <string name="vision_permission_denied">Camera access denied. Tap Scan or Edges to retry.</string>
-    <string name="vision_model_needed">Import a compatible object detector model first; Edges works without one.</string>
+    <string name="vision_permission_denied">Camera access denied. Select Detect objects or Edges to retry.</string>
+    <string name="vision_model_needed">Choose a local TFLite detector such as EfficientDet-Lite0. Edges works without a model.</string>
     <string name="vision_starting">Starting camera…</string>
     <string name="vision_no_camera">Camera unavailable. Close other camera apps and retry.</string>
     <string name="vision_hot">Paused: device temperature is too high.</string>
@@ -23,8 +23,8 @@
     <string name="vision_slow">Processing is too slow for a current overlay; hold still and retry.</string>
     <string name="vision_model_error">Model or local runtime unavailable. Import a compatible TFLite detector or use Edges.</string>
     <string name="vision_importing">Checking local model…</string>
-    <string name="vision_model_ready">Model validated and installed locally. Tap Scan.</string>
-    <string name="vision_read_result">Read latest result</string>
+    <string name="vision_model_ready">Model validated and installed locally. Select Detect objects.</string>
+    <string name="vision_read_result">Announce result for TalkBack</string>
     <string name="vision_permission_retry">Grant camera access</string>
     <string name="vision_permission_settings">Open Android settings</string>
     <string name="vision_permission_settings_needed">Camera access is unavailable. Open Android settings, allow access, then return to Vision.</string>
@@ -35,9 +35,9 @@
     <string name="vision_ask_mode">Ask about a frame</string>
     <string name="vision_question_hint">Enter a question, or leave empty for a description</string>
     <string name="vision_ask_submit">Ask this frame · offline</string>
-    <string name="vision_ask_model">Import local visual model (.litertlm)</string>
+    <string name="vision_ask_model">Install visual model (.litertlm)</string>
     <string name="vision_cancel_work">Cancel</string>
-    <string name="vision_ask_model_needed">Import a vision-capable .litertlm model to ask questions.</string>
+    <string name="vision_ask_model_needed">Choose a local vision-capable .litertlm model, such as Gemma 4 E2B (about 2.6 GB).</string>
     <string name="vision_ask_ready">QUESTION // aim camera, then tap Ask this frame</string>
     <string name="vision_asking">LOCAL AI // camera off</string>
     <string name="vision_ask_processing">Processing one snapshot locally. This may take time.</string>
@@ -52,4 +52,7 @@
     <string name="vision_ask_model_ready">Vision-capable model imported locally. Runtime still needs a first question; tap Ask about a frame.</string>
     <string name="vision_import_progress">Copied %1$d MiB</string>
     <string name="vision_cancelling">Cancelling… the local runtime may need a moment to stop.</string>
+    <string name="vision_model_installed">Detector installed · replace</string>
+    <string name="vision_ask_model_installed">Visual model installed · replace</string>
+    <string name="vision_model_bundled">Bundled detector · replace</string>
 </resources>
