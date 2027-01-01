@@ -139,7 +139,7 @@
 48 app/src/main/kotlin/dev/omalauncher/voice/AgentLink.kt
 13 app/src/main/kotlin/dev/omalauncher/voice/Parakeet.kt
 1 app/src/main/kotlin/dev/omalauncher/voice/ParakeetModel.kt
-21 app/src/main/kotlin/dev/omalauncher/voice/SherpaVoice.kt
+19 app/src/main/kotlin/dev/omalauncher/voice/SherpaVoice.kt
 6 app/src/main/kotlin/dev/omalauncher/voice/Speaker.kt
 51 app/src/main/kotlin/dev/omalauncher/voice/Speech.kt
 3 app/src/main/kotlin/dev/omalauncher/voice/SupertonicModel.kt
