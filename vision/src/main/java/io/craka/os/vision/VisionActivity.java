@@ -103,7 +103,8 @@ public final class VisionActivity extends ComponentActivity {
     private boolean foreground;
     private boolean importing;
     private volatile boolean destroyed;
-    private int epoch;
+    // Read by the bounded frame worker as well as the UI thread.
+    private volatile int epoch;
     private long started;
 
     private final ActivityResultLauncher<String> cameraPermission =
@@ -544,6 +545,8 @@ public final class VisionActivity extends ComponentActivity {
             Bitmap edges = null;
             boolean success = false;
             try {
+                // Stop/mode changes invalidate queued snapshots before native inference.
+                if (destroyed || epoch != token) return;
                 float factor = Math.min(1f, (float) LIMIT / Math.max(frame.getWidth(), frame.getHeight()));
                 int w = Math.max(1, Math.round(frame.getWidth() * factor));
                 int h = Math.max(1, Math.round(frame.getHeight() * factor));
@@ -551,6 +554,8 @@ public final class VisionActivity extends ComponentActivity {
                 if (!initializedFrame(scaled)) {
                     ui.post(() -> {
                         if (current(token, requested)) {
+                            overlay.clear();
+                            showResult(R.string.vision_wait_frame);
                             if (SystemClock.elapsedRealtime() - started > 10_000)
                                 stopMode(R.string.vision_empty_preview);
                             else setStatus(R.string.vision_starting);
@@ -558,6 +563,7 @@ public final class VisionActivity extends ComponentActivity {
                     });
                     return;
                 }
+                if (destroyed || epoch != token) return;
                 List<VisionOverlay.Box> boxes = Collections.emptyList();
                 if (requested == Mode.EDGE) {
                     int[] pixels = new int[w * h];
@@ -565,6 +571,7 @@ public final class VisionActivity extends ComponentActivity {
                     edges = Bitmap.createBitmap(EdgeMap.detect(pixels, w, h), w, h, Bitmap.Config.ARGB_8888);
                 } else {
                     if (detector == null) detector = loadDetector(modelFile());
+                    if (destroyed || epoch != token) return;
                     boxes = classify(scaled);
                 }
                 Bitmap deliveredEdges = edges;
