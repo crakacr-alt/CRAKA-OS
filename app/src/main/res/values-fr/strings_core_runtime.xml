@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Inférence en pause : le téléphone chauffe trop. Laisse-le refroidir.</string>
+    <string name="core_pause_battery" formatted="false">Inférence en pause : batterie à 10% ou moins. Recharge le téléphone.</string>
+    <string name="core_pause_memory" formatted="false">Inférence en pause : mémoire Android insuffisante. Ferme les applications inutilisées.</string>
+    <string name="core_pause_model" formatted="false">RAM libre insuffisante. Utilise un modèle plus petit ou ferme des applications.</string>
+    <string name="core_start_unknown" formatted="false">Le processus du modèle local a quitté pendant le démarrage.</string>
+    <string name="core_start_timeout" formatted="false">Le modèle local a mis trop de temps à démarrer. Libère de la mémoire et réessaie.</string>
+    <string name="core_start_memory" formatted="false">Le moteur du modèle ne peut pas allouer assez de mémoire.</string>
+    <string name="core_start_port" formatted="false">Le port du modèle local est occupé. Arrête la session de modèle concurrente.</string>
+    <string name="core_start_engine" formatted="false">Le moteur local ou ses bibliothèques ne démarrent pas. Vérifie AI Models.</string>
+    <string name="core_start_model" formatted="false">Le moteur ne lit pas ce modèle. Vérifie les versions de GGUF et du moteur.</string>
+    <string name="core_project_busy" formatted="false">Un projet utilise un autre modèle. Termine-le ou arrête le modèle dans CRAKA AI.</string>
+    <string name="core_start_stop">Le processus du modèle précédent ne s’est pas arrêté. Arrête-le dans CRAKA AI et réessaie.</string>
+</resources>

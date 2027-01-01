@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Inferensi dijeda: ponsel terlalu panas. Biarkan dingin.</string>
+    <string name="core_pause_battery" formatted="false">Inferensi dijeda: baterai 10% atau kurang. Isi daya ponsel.</string>
+    <string name="core_pause_memory" formatted="false">Inferensi dijeda: memori Android rendah. Tutup aplikasi yang tidak dipakai.</string>
+    <string name="core_pause_model" formatted="false">RAM kosong tidak cukup. Gunakan model yang lebih kecil atau tutup aplikasi.</string>
+    <string name="core_start_unknown" formatted="false">Proses model lokal berhenti saat dimulai.</string>
+    <string name="core_start_timeout" formatted="false">Model lokal tidak mulai tepat waktu. Kosongkan memori dan coba lagi.</string>
+    <string name="core_start_memory" formatted="false">Mesin model tidak dapat mengalokasikan memori.</string>
+    <string name="core_start_port" formatted="false">Port model lokal sedang dipakai. Hentikan sesi model lain.</string>
+    <string name="core_start_engine" formatted="false">Mesin lokal atau pustakanya gagal dimulai. Periksa AI Models.</string>
+    <string name="core_start_model" formatted="false">Mesin tidak dapat membaca model. Periksa versi GGUF dan mesin.</string>
+    <string name="core_project_busy" formatted="false">Proyek memakai model lain. Selesaikan atau hentikan model di CRAKA AI.</string>
+    <string name="core_start_stop">Proses model sebelumnya belum berhenti. Hentikan di CRAKA AI dan coba lagi.</string>
+</resources>

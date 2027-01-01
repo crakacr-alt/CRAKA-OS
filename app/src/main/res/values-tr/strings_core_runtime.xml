@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Çıkarım duraklatıldı: telefon aşırı sıcak. Soğumasını bekle.</string>
+    <string name="core_pause_battery" formatted="false">Çıkarım duraklatıldı: pil %10 veya daha az. Telefonu şarj et.</string>
+    <string name="core_pause_memory" formatted="false">Çıkarım duraklatıldı: Android düşük bellek bildiriyor. Kullanılmayan uygulamaları kapat.</string>
+    <string name="core_pause_model" formatted="false">Boş RAM yetersiz. Daha küçük model seç veya uygulamaları kapat.</string>
+    <string name="core_start_unknown" formatted="false">Yerel model işlemi başlatılırken durdu.</string>
+    <string name="core_start_timeout" formatted="false">Yerel model zamanında başlamadı. Belleği boşalt ve tekrar dene.</string>
+    <string name="core_start_memory" formatted="false">Model motoru bellek ayıramadı.</string>
+    <string name="core_start_port" formatted="false">Yerel model portu meşgul. Diğer model oturumunu durdur.</string>
+    <string name="core_start_engine" formatted="false">Yerel motor veya kitaplıkları başlatılamadı. AI Models bölümünü kontrol et.</string>
+    <string name="core_start_model" formatted="false">Motor modeli okuyamadı. GGUF ve motor sürümlerini kontrol et.</string>
+    <string name="core_project_busy" formatted="false">Bir proje başka bir model kullanıyor. Projeyi bitir veya CRAKA AI içinde modeli durdur.</string>
+    <string name="core_start_stop">Önceki model işlemi durmadı. CRAKA AI içinde durdurup tekrar dene.</string>
+</resources>

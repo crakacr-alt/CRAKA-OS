@@ -51,12 +51,15 @@ class Speaker(
     private val supertonic: SherpaVoice =
         SherpaVoice(
             context,
-            chunk = { main.post { if (speaking) words++ } },
+            chunk = { id -> main.post { updateLocalChunk(id) } },
             playback = { id, active -> main.post { updateLocalPlayback(id, active) } },
             mouth = { id, shape -> updateLocalMouth(id, shape) },
-            done = { main.post(::finished) },
-            failed = { main.post { problem = CANT_READ } },
+            done = { id, success -> main.post { finishLocal(id, success) } },
         )
+
+    private fun updateLocalChunk(id: Int) {
+        if (speaking && supertonic.isCurrent(id)) words++
+    }
 
     private fun updateLocalPlayback(id: Int, active: Boolean) {
         if (supertonic.isCurrent(id)) {
@@ -99,12 +102,36 @@ class Speaker(
 
     private val waiting = ArrayDeque<String>()
     private var next = 0
+    private val androidPending = mutableSetOf<String>()
 
     private var queued = 0
+    private var localQueued = 0
+    private var localOwner: Any? by mutableStateOf(null)
+    private var lastLocalOwner: Any? by mutableStateOf(null)
     private val main = Handler(Looper.getMainLooper())
 
+    internal fun ownsLocal(owner: Any) = NeuralVoiceTicket.owns(owner, localOwner, localQueued)
+
+    internal fun localProblem(owner: Any) = problem.takeIf { lastLocalOwner === owner }
+
+    internal fun stopLocal(owner: Any) {
+        if (ownsLocal(owner)) stop()
+    }
+
+    private fun finishLocal(id: Int, success: Boolean) {
+        if (!NeuralVoiceTicket.acceptsCompletion(id, supertonic.currentGeneration(), localQueued)) return
+        localQueued--
+        if (!success) problem = CANT_READ
+        if (localQueued == 0) {
+            localOwner = null
+            localPlayback = false
+            localMouth = MouthShape.Rest
+        }
+        finished()
+    }
+
     fun speak(text: String) {
-        if (text.isBlank()) return
+        if (text.isBlank() || localOwner != null) return
         followPick()
         speaking = true
         if (speakLocally(text, locale.toLanguageTag(), SupertonicModel.sid(voice) ?: 0, rate)) return
@@ -116,11 +143,15 @@ class Speaker(
         say(text)
     }
 
-    internal fun speakLocally(text: String, language: String, voice: Int, speed: Float, trackMouth: Boolean = false): Boolean {
+    internal fun speakLocally(text: String, language: String, voice: Int, speed: Float, trackMouth: Boolean = false, owner: Any? = null): Boolean {
         val code = supertonicLanguage(Locale.forLanguageTag(language)) ?: return false
         if (text.isBlank() || voice !in 0 until SupertonicModel.VOICES) return false
+        if (!NeuralVoiceTicket.canStart(owner, localOwner, speaking)) return false
         speaking = true
         problem = null
+        localOwner = owner
+        lastLocalOwner = owner
+        localQueued++
         queued++
         supertonic.say(text, SupertonicModel.code(code), speed, voice, trackMouth)
         return true
@@ -128,9 +159,13 @@ class Speaker(
 
     fun stop() {
         waiting.clear()
+        androidPending.clear()
         localPlayback = false
         localMouth = MouthShape.Rest
         queued = 0
+        localQueued = 0
+        localOwner = null
+        lastLocalOwner = null
         speaking = false
         tts?.stop()
         supertonic.stop()
@@ -172,25 +207,19 @@ class Speaker(
                             start: Int,
                             end: Int,
                             frame: Int,
-                        ) = main.post { if (speaking) words++ }.let {}
+                        ) = main.post { if (speaking && id != null && id in androidPending) words++ }.let {}
 
                         override fun onDone(id: String?) =
-                            main.post {
-                                problem = null
-                                finished()
-                            }.let {}
+                            main.post { finishAndroid(id, true) }.let {}
 
                         @Deprecated("Deprecated in Java")
                         override fun onError(id: String?) =
-                            main.post {
-                                problem = CANT_READ
-                                finished()
-                            }.let {}
+                            main.post { finishAndroid(id, false) }.let {}
 
                         override fun onStop(
                             id: String?,
                             interrupted: Boolean,
-                        ) = main.post(::finished).let {}
+                        ) = main.post { finishAndroid(id, !interrupted) }.let {}
                     },
                 )
                 ready = true
@@ -199,6 +228,12 @@ class Speaker(
                 while (waiting.isNotEmpty()) say(waiting.removeFirst())
             }
         if (failed) engine.shutdown() else tts = engine
+    }
+
+    private fun finishAndroid(id: String?, success: Boolean) {
+        if (id == null || !androidPending.remove(id)) return
+        if (!success) problem = CANT_READ
+        finished()
     }
 
     private fun finished() {
@@ -262,10 +297,9 @@ class Speaker(
         apply()
         queued++
         // Refused (the engine went away): no progress callback comes for it, so it's done now.
-        if (tts?.speak(text, TextToSpeech.QUEUE_ADD, null, "s${next++}") != TextToSpeech.SUCCESS) {
-            problem = CANT_READ
-            finished()
-        }
+        val id = "s${next++}"
+        androidPending += id
+        if (tts?.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) finishAndroid(id, false)
     }
 
     private companion object {

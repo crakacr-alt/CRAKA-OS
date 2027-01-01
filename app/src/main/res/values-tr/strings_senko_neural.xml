@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">Yerel ses ZIP dosyasını içe aktar</string>
+    <string name="senko_neural_import_local">Dahili depolama veya İndirilenler’den bir ZIP seç.</string>
+    <string name="senko_neural_import_failed">Ses ZIP dosyası eksik, hasarlı veya uyumsuz. Orijinal dosyaları kontrol et.</string>
+    <string name="senko_neural_only">Supertonic sinir ağı sesi · yalnızca yerel</string>
+    <string name="senko_neural_missing">Sinir ağı sesi eksik. Modeli ayarlarda bir kez içe aktar veya indir.</string>
+    <string name="senko_neural_disabled">Sinir ağı sesi kapalı. Ayarlardan etkinleştir.</string>
+    <string name="senko_neural_enable">Yerel sesi etkinleştir</string>
+    <string name="senko_neural_paused">Ses duraklatıldı: ısı, pil veya güç tasarrufu.</string>
+    <string name="senko_neural_busy">Başka bir yerel ses konuşuyor. Tekrar dene.</string>
+    <string name="senko_neural_failed">Ses üretilemedi. Metin hâlâ kullanılabilir.</string>
+    <string name="senko_neural_unsupported">Bu cihaz veya dil için sinir ağı sesi yok.</string>
+    <string name="senko_neural_repair">Sesi onar (internet kullanır)</string>
+    <string name="senko_neural_installing">Ses modeli yükleniyor. Bekle ve tekrar dene.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">inferenz pausiert: das handy ist zu heiß. lass es abkühlen.</string>
+    <string name="core_pause_battery" formatted="false">inferenz pausiert: akku bei 10% oder weniger. lade das handy.</string>
+    <string name="core_pause_memory" formatted="false">inferenz pausiert: android meldet zu wenig speicher. schließe ungenutzte apps.</string>
+    <string name="core_pause_model" formatted="false">nicht genug freier arbeitsspeicher. nutze ein kleineres modell oder schließe ungenutzte apps.</string>
+    <string name="core_start_unknown" formatted="false">der lokale modellprozess ist beim start beendet worden.</string>
+    <string name="core_start_timeout" formatted="false">das lokale modell ist nicht rechtzeitig gestartet. gib speicher frei und versuche es erneut.</string>
+    <string name="core_start_memory" formatted="false">der modellmotor konnte keinen speicher zuweisen.</string>
+    <string name="core_start_port" formatted="false">der lokale modellport ist belegt. stoppe die andere modellsitzung.</string>
+    <string name="core_start_engine" formatted="false">die lokale engine oder ihre bibliotheken konnten nicht starten. prüfe AI Models.</string>
+    <string name="core_start_model" formatted="false">die engine kann dieses modell nicht lesen. prüfe die GGUF- und engine-versionen.</string>
+    <string name="core_project_busy" formatted="false">ein projekt nutzt ein anderes modell. beende es oder stoppe das modell in CRAKA AI.</string>
+    <string name="core_start_stop">der vorherige lokale modellprozess ist noch aktiv. stoppe ihn in CRAKA AI und versuche es erneut.</string>
+</resources>

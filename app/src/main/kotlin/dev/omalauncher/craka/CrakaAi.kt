@@ -214,9 +214,7 @@ internal fun AiScreen(runtime: Runtime, initial: String, reviewTask: Boolean = f
                     val workspace = projectDirectory(runtime.proot.home, project)
                     check(runtime.agents.isInstalled(openCode) || runtime.agents.install(openCode))
                     validatePrivateModelEndpoint(requireNotNull(current.uri()))
-                    val token = if (current.onPhone) CorePhoneEngine.connect(runtime, context, current.model).also {
-                        CorePhoneEngine.idle(project = true)
-                    } else null
+                    val token = if (current.onPhone) CorePhoneEngine.connect(runtime, context, current.model, project = true) else null
                     val plan = if (cloud) {
                         val key = checkNotNull(readCloudPlanner(context)) { resources.getString(R.string.craka_auto_cloud_setup) }
                         cloudProjectPlan(key, draft)

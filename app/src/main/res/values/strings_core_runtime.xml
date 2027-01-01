@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Inference paused: phone is overheating. Let it cool.</string>
+    <string name="core_pause_battery" formatted="false">Inference paused: battery at 10% or less. Charge the phone.</string>
+    <string name="core_pause_memory" formatted="false">Inference paused: Android reports low memory. Close unused apps.</string>
+    <string name="core_pause_model" formatted="false">Not enough free RAM for this model. Use a smaller model or close unused apps.</string>
+    <string name="core_start_unknown" formatted="false">The local model process stopped during startup.</string>
+    <string name="core_start_timeout" formatted="false">The local model did not start in time. Try again after freeing memory.</string>
+    <string name="core_start_memory" formatted="false">The model engine could not allocate memory.</string>
+    <string name="core_start_port" formatted="false">The local model port is busy. Stop the other model session.</string>
+    <string name="core_start_engine" formatted="false">The local engine or its libraries could not start. Check AI Models.</string>
+    <string name="core_start_model" formatted="false">The engine cannot read this model. Check the GGUF and engine versions.</string>
+    <string name="core_project_busy" formatted="false">A project is using another model. Finish it or stop the model in CRAKA AI first.</string>
+    <string name="core_start_stop">The previous local model process did not stop. Stop it in CRAKA AI and retry.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Suy luận đã tạm dừng: điện thoại quá nóng. Hãy để máy nguội.</string>
+    <string name="core_pause_battery" formatted="false">Suy luận đã tạm dừng: pin còn 10% hoặc thấp hơn. Hãy sạc máy.</string>
+    <string name="core_pause_memory" formatted="false">Suy luận đã tạm dừng: Android báo thiếu bộ nhớ. Đóng ứng dụng không dùng.</string>
+    <string name="core_pause_model" formatted="false">Không đủ RAM trống. Dùng mô hình nhỏ hơn hoặc đóng ứng dụng.</string>
+    <string name="core_start_unknown" formatted="false">Tiến trình mô hình cục bộ đã dừng khi khởi động.</string>
+    <string name="core_start_timeout" formatted="false">Mô hình cục bộ không khởi động kịp. Giải phóng bộ nhớ rồi thử lại.</string>
+    <string name="core_start_memory" formatted="false">Bộ máy mô hình không cấp phát được bộ nhớ.</string>
+    <string name="core_start_port" formatted="false">Cổng mô hình cục bộ đang bận. Dừng phiên mô hình khác.</string>
+    <string name="core_start_engine" formatted="false">Không khởi động được bộ máy cục bộ hoặc thư viện. Kiểm tra AI Models.</string>
+    <string name="core_start_model" formatted="false">Bộ máy không đọc được mô hình. Kiểm tra phiên bản GGUF và bộ máy.</string>
+    <string name="core_project_busy" formatted="false">Một dự án đang dùng mô hình khác. Hoàn tất dự án hoặc dừng mô hình trong CRAKA AI.</string>
+    <string name="core_start_stop">Tiến trình mô hình trước chưa dừng. Dừng trong CRAKA AI rồi thử lại.</string>
+</resources>

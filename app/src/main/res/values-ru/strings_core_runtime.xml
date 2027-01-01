@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Работа модели приостановлена: телефон перегрелся. Дай ему остыть.</string>
+    <string name="core_pause_battery" formatted="false">Работа модели приостановлена: заряд 10% или ниже. Подключи питание.</string>
+    <string name="core_pause_memory" formatted="false">Работа модели приостановлена: Android сообщает о нехватке ОЗУ. Закрой лишние приложения.</string>
+    <string name="core_pause_model" formatted="false">Не хватает свободной ОЗУ для модели. Выбери меньшую модель или закрой лишние приложения.</string>
+    <string name="core_start_unknown" formatted="false">Процесс локальной модели завершился при запуске.</string>
+    <string name="core_start_timeout" formatted="false">Локальная модель не успела запуститься. Освободи память и повтори.</string>
+    <string name="core_start_memory" formatted="false">Движок модели не смог выделить память.</string>
+    <string name="core_start_port" formatted="false">Локальный порт модели занят. Останови другой сеанс модели.</string>
+    <string name="core_start_engine" formatted="false">Не удалось запустить локальный движок или его библиотеки. Проверь AI Models.</string>
+    <string name="core_start_model" formatted="false">Движок не смог прочитать модель. Проверь версии GGUF и движка.</string>
+    <string name="core_project_busy" formatted="false">Проект использует другую модель. Заверши его или останови модель в CRAKA AI.</string>
+    <string name="core_start_stop">Предыдущий процесс локальной модели не завершился. Останови его в CRAKA AI и повтори.</string>
+</resources>

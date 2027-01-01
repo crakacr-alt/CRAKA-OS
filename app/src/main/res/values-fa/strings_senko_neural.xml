@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">وارد کردن ZIP صدای محلی</string>
+    <string name="senko_neural_import_local">فایل ZIP را از حافظه داخلی یا دانلودها انتخاب کن.</string>
+    <string name="senko_neural_import_failed">ZIP صدا ناقص، خراب یا ناسازگار است. فایل‌های اصلی را بررسی کن.</string>
+    <string name="senko_neural_only">صدای عصبی Supertonic · فقط محلی</string>
+    <string name="senko_neural_missing">صدای عصبی نصب نیست. مدل را یک بار در تنظیمات وارد یا دانلود کن.</string>
+    <string name="senko_neural_disabled">صدای عصبی خاموش است. آن را در تنظیمات فعال کن.</string>
+    <string name="senko_neural_enable">فعال کردن صدای محلی</string>
+    <string name="senko_neural_paused">صدای عصبی به دلیل گرما، باتری یا ذخیره انرژی متوقف شده است.</string>
+    <string name="senko_neural_busy">صدای محلی دیگری در حال پخش است. دوباره تلاش کن.</string>
+    <string name="senko_neural_failed">پخش صدای عصبی ناموفق بود. متن همچنان موجود است.</string>
+    <string name="senko_neural_unsupported">صدای عصبی برای این دستگاه یا زبان در دسترس نیست.</string>
+    <string name="senko_neural_repair">ترمیم صدا (با اینترنت)</string>
+    <string name="senko_neural_installing">مدل صدا در حال نصب است. صبر کن و دوباره تلاش کن.</string>
+</resources>

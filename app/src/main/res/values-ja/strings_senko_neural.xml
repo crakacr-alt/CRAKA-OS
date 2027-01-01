@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">ローカル音声 ZIP を読み込む</string>
+    <string name="senko_neural_import_local">内部ストレージまたはダウンロードの ZIP を選択してください。</string>
+    <string name="senko_neural_import_failed">音声 ZIP が不完全、破損、または非対応です。元ファイルを確認してください。</string>
+    <string name="senko_neural_only">Supertonic ニューラル音声 · ローカルのみ</string>
+    <string name="senko_neural_missing">ニューラル音声が未導入です。設定で一度モデルを読み込むかダウンロードしてください。</string>
+    <string name="senko_neural_disabled">ニューラル音声が無効です。設定で有効にしてください。</string>
+    <string name="senko_neural_enable">ローカル音声を有効にする</string>
+    <string name="senko_neural_paused">発熱、電池、または省電力のため音声を一時停止しました。</string>
+    <string name="senko_neural_busy">別のローカル音声が再生中です。再試行してください。</string>
+    <string name="senko_neural_failed">音声の生成に失敗しました。テキストは表示されています。</string>
+    <string name="senko_neural_unsupported">この端末または言語ではニューラル音声は利用できません。</string>
+    <string name="senko_neural_repair">音声を修復（インターネット使用）</string>
+    <string name="senko_neural_installing">音声モデルをインストール中です。待って再試行してください。</string>
+</resources>

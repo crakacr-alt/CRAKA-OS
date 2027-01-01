@@ -6,6 +6,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import dev.omalauncher.Runtime
+import dev.omalauncher.R
 import dev.omalauncher.linux.shellQuote
 import java.io.BufferedReader
 import java.io.File
@@ -64,13 +65,27 @@ internal fun coreDevice(context: Context): CoreDevice {
     )
 }
 
-internal fun coreInferenceAllowed(device: CoreDevice): Boolean =
-    !device.lowMemory && device.thermal < PowerManager.THERMAL_STATUS_SEVERE &&
-        (device.charging || device.battery !in 0..10)
+internal enum class CorePause { Thermal, Battery, LowMemory, ModelMemory }
+
+internal fun corePause(device: CoreDevice, bytes: Long? = null): CorePause? = when {
+    device.thermal >= PowerManager.THERMAL_STATUS_SEVERE -> CorePause.Thermal
+    !device.charging && device.battery in 0..10 -> CorePause.Battery
+    device.lowMemory -> CorePause.LowMemory
+    bytes != null && device.available < bytes + CORE_GIB * 5 / 4 -> CorePause.ModelMemory
+    else -> null
+}
+
+internal fun coreInferenceAllowed(device: CoreDevice): Boolean = corePause(device) == null
+
+private fun CorePause.failure(context: Context): IOException = IOException(context.getString(when (this) {
+    CorePause.Thermal -> R.string.core_pause_thermal
+    CorePause.Battery -> R.string.core_pause_battery
+    CorePause.LowMemory -> R.string.core_pause_memory
+    CorePause.ModelMemory -> R.string.core_pause_model
+}))
 
 internal fun coreBudget(device: CoreDevice, bytes: Long, profile: CoreProfile): CoreBudget? {
-    if (!coreInferenceAllowed(device)) return null
-    if (device.available < bytes + CORE_GIB * 5 / 4) return null
+    if (corePause(device, bytes) != null) return null
     val reduced = device.saver || device.thermal >= PowerManager.THERMAL_STATUS_MODERATE ||
         !device.charging && device.battery in 11..22 || profile == CoreProfile.Eco
     val limit = if (reduced) 2 else if (profile == CoreProfile.Performance) 6 else 4
@@ -110,17 +125,26 @@ internal object CoreInference {
         maxTokens: Int = 1536,
         delta: ((String) -> Unit)? = null,
         schema: JSONObject? = null,
+        releaseAfter: Boolean = false,
     ): String {
         queue.update { it + 1 }
         try {
             return lock.withLock {
                 val endpoint = requireNotNull(settings.uri())
                 withContext(Dispatchers.IO) { validatePrivateModelEndpoint(endpoint) }
-                val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
+                var completed = false
                 try {
-                    completeOnEndpoint(settings, messages, secret, maxTokens, delta, schema)
+                    val secret = if (settings.onPhone) CorePhoneEngine.connect(runtime, context, settings.model) else null
+                    val response = completeOnEndpoint(settings, messages, secret, maxTokens, delta, schema)
+                    completed = true
+                    response
                 } finally {
-                    if (settings.onPhone) withContext(NonCancellable) { CorePhoneEngine.idle() }
+                    if (settings.onPhone) withContext(NonCancellable) {
+                        if (releaseAfter) {
+                            if (!CorePhoneEngine.releaseProbe(settings.model) && completed)
+                                throw IOException(context.getString(R.string.core_start_stop))
+                        } else CorePhoneEngine.idle()
+                    }
                 }
             }
         } finally {
@@ -269,6 +293,38 @@ private suspend fun <T> exchange(
     }
 }
 
+internal enum class CoreStartupProblem {
+    Unknown, TimedOut, Memory, Port, Engine, Model
+}
+
+internal fun coreStartupProblem(line: String): CoreStartupProblem? {
+    val lower = line.lowercase(java.util.Locale.ROOT)
+    return when {
+        listOf("out of memory", "cannot allocate memory", "failed to allocate", "allocation failed", "bad_alloc", "not enough memory").any { it in lower } -> CoreStartupProblem.Memory
+        listOf("address already in use", "failed to bind", "couldn't bind", "could not bind").any { it in lower } -> CoreStartupProblem.Port
+        listOf("error while loading shared libraries", "cannot open shared object file", "exec format error", "illegal instruction", "glibc_", "permission denied").any { it in lower } -> CoreStartupProblem.Engine
+        listOf("unknown model architecture", "unsupported model architecture", "unknown model type", "invalid magic", "wrong number of tensors", "invalid gguf", "model not supported").any { it in lower } -> CoreStartupProblem.Model
+        else -> null
+    }
+}
+
+internal fun coreStartupRetry(problem: CoreStartupProblem): Boolean =
+    problem != CoreStartupProblem.Engine && problem != CoreStartupProblem.Model
+
+internal fun coreRetryBudget(budget: CoreBudget): CoreBudget =
+    CoreBudget(minOf(2, budget.threads), minOf(2048, budget.context))
+
+private class CoreStartupFailure(val problem: CoreStartupProblem, context: Context, exitCode: Int? = null) : IOException(
+    context.getString(when (problem) {
+        CoreStartupProblem.Unknown -> R.string.core_start_unknown
+        CoreStartupProblem.TimedOut -> R.string.core_start_timeout
+        CoreStartupProblem.Memory -> R.string.core_start_memory
+        CoreStartupProblem.Port -> R.string.core_start_port
+        CoreStartupProblem.Engine -> R.string.core_start_engine
+        CoreStartupProblem.Model -> R.string.core_start_model
+    }) + (exitCode?.let { " [exit=$it]" } ?: ""),
+)
+
 internal object CorePhoneEngine {
     val loaded = MutableStateFlow<String?>(null)
     private data class Server(val id: String, val token: String, val process: Process)
@@ -276,53 +332,99 @@ internal object CorePhoneEngine {
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var server: Server? = null
     private var reap: Job? = null
+    private var projectLease: Server? = null
 
-    suspend fun connect(runtime: Runtime, context: Context, modelId: String): String = gate.withLock {
+    suspend fun connect(runtime: Runtime, context: Context, modelId: String, project: Boolean = false): String = gate.withLock {
         withContext(Dispatchers.IO) {
             check(runtime.linuxRunning) { "Start Arch Linux before using an on-device model." }
             val model = CoreModels.all(context).singleOrNull { it.id == modelId }
                 ?: throw IOException("On-device model is unavailable.")
             check(model.installed(runtime.proot)) { "Install ${model.name} in AI Models." }
-            if (!coreInferenceAllowed(coreDevice(context))) {
-                throw IOException("On-device inference is paused due to memory, temperature, or battery.")
-            }
-            server?.takeIf { it.id == modelId && it.process.isAlive }?.let {
+            server?.takeIf { it.id == modelId && it.process.isAlive && loaded.value == modelId }?.let {
+                corePause(coreDevice(context))?.let { pause ->
+                    if (projectLease !== it) stopNow()
+                    throw pause.failure(context)
+                }
                 currentCoroutineContext().ensureActive()
-                reap?.cancel()
+                if (project) scheduleIdle(it, project = true)
+                else if (projectLease !== it) reap?.cancel()
                 return@withContext it.token
             }
-            reap?.cancel()
-            stopNow()
-            val budget = coreBudget(coreDevice(context), model.bytes, coreProfile(context))
-                ?: throw IOException("On-device inference is paused due to memory, temperature, or battery.")
-            check(File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").isFile) { "Install the local engine in AI Models." }
-            val token = UUID.randomUUID().toString()
+            if (projectLease?.process?.isAlive == true)
+                throw IOException(context.getString(R.string.core_project_busy))
+            if (!stopNow()) throw IOException(context.getString(R.string.core_start_stop))
+            suspend fun safeBudget(): CoreBudget {
+                for (i in 0 until 8) {
+                    val device = coreDevice(context)
+                    coreBudget(device, model.bytes, coreProfile(context))?.let { return it }
+                    val pause = corePause(device, model.bytes)
+                    if (pause != CorePause.LowMemory && pause != CorePause.ModelMemory) break
+                    delay(150)
+                }
+                val device = coreDevice(context)
+                return coreBudget(device, model.bytes, coreProfile(context))
+                    ?: throw requireNotNull(corePause(device, model.bytes)).failure(context)
+            }
+            val budget = safeBudget()
+            check(File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").canExecute()) {
+                "Install the local engine in AI Models."
+            }
             val path = "/root/$CORE_MODEL_HOME/$CORE_ENGINE_DIR"
             val file = "/root/$CORE_MODEL_HOME/${model.fileName}"
-            val command = "cd ${shellQuote(path)} && export LD_LIBRARY_PATH=${shellQuote(path)} && exec ./llama-server" +
-                " --host 127.0.0.1 --port 17483 --api-key ${shellQuote(token)} --alias ${shellQuote(model.id)}" +
-                " --model ${shellQuote(file)} --ctx-size ${budget.context} --threads ${budget.threads} --n-gpu-layers 0 --parallel 1 --jinja"
-            val process = runtime.proot.process(command).start()
-            server = Server(modelId, token, process)
-            thread(isDaemon = true, name = "craka-llama-output") {
-                runCatching { process.inputStream.bufferedReader().useLines { it.forEach { _ -> } } }
+            suspend fun attempt(attemptBudget: CoreBudget): String {
+                val token = UUID.randomUUID().toString()
+                val command = "cd ${shellQuote(path)} && export LD_LIBRARY_PATH=${shellQuote(path)} && exec ./llama-server" +
+                    " --host 127.0.0.1 --port 17483 --api-key ${shellQuote(token)} --alias ${shellQuote(model.id)}" +
+                    " --model ${shellQuote(file)} --ctx-size ${attemptBudget.context} --threads ${attemptBudget.threads} --n-gpu-layers 0 --parallel 1 --jinja"
+                val process = runtime.proot.process(command).start()
+                server = Server(modelId, token, process)
+                val problem = AtomicReference(CoreStartupProblem.Unknown)
+                val reader = thread(isDaemon = true, name = "craka-llama-output") {
+                    runCatching {
+                        process.inputStream.bufferedReader().useLines { lines ->
+                            lines.forEach { line ->
+                                coreStartupProblem(line.take(2048))?.let { detected ->
+                                    problem.compareAndSet(CoreStartupProblem.Unknown, detected)
+                                }
+                            }
+                        }
+                    }
+                }
+                try {
+                    waitReady(process, token, modelId, context, problem, reader)
+                    currentCoroutineContext().ensureActive()
+                    loaded.value = modelId
+                    if (project) server?.let { scheduleIdle(it, project = true) }
+                    return token
+                } catch (e: Exception) {
+                    stopNow()
+                    throw e
+                }
             }
             try {
-                waitReady(process, token, modelId)
-                currentCoroutineContext().ensureActive()
-                loaded.value = modelId
-                token
-            } catch (e: Exception) {
-                stopNow()
-                throw e
+                attempt(budget)
+            } catch (e: CoreStartupFailure) {
+                if (!coreStartupRetry(e.problem)) throw e
+                delay(500)
+                if (!stopNow()) throw IOException(context.getString(R.string.core_start_stop))
+                attempt(coreRetryBudget(safeBudget()))
             }
         }
     }
 
-    private suspend fun waitReady(process: Process, token: String, modelId: String) {
-        repeat(72) {
+    private suspend fun waitReady(
+        process: Process, token: String, modelId: String, context: Context,
+        problem: AtomicReference<CoreStartupProblem>, reader: Thread,
+    ) {
+        val deadline = SystemClock.elapsedRealtime() + 75_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
             currentCoroutineContext().ensureActive()
-            check(process.isAlive) { "llama-server exited while loading $modelId." }
+            if (!process.isAlive) {
+                reader.join(300)
+                val exit = process.exitValue()
+                throw CoreStartupFailure(problem.get(), context, exit)
+            }
+            corePause(coreDevice(context))?.let { throw it.failure(context) }
             val conn = URI("$CORE_LLAMA_ENDPOINT/models").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
             conn.connectTimeout = 700
             conn.readTimeout = 1000
@@ -337,33 +439,55 @@ internal object CorePhoneEngine {
             }
             delay(550)
         }
-        throw IOException("llama-server did not become ready.")
+        throw CoreStartupFailure(problem.get().takeUnless { it == CoreStartupProblem.Unknown } ?: CoreStartupProblem.TimedOut, context)
     }
 
-    private fun stopNow() {
-        server?.process?.let {
-            it.destroy()
-            if (!it.waitFor(1500, TimeUnit.MILLISECONDS)) {
-                it.destroyForcibly()
-                it.waitFor(1, TimeUnit.SECONDS)
+    private fun stopNow(): Boolean {
+        reap?.cancel()
+        reap = null
+        projectLease = null
+        loaded.value = null
+        val process = server?.process
+        if (process != null && process.isAlive) {
+            process.destroy()
+            if (!process.waitFor(1500, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(1, TimeUnit.SECONDS)
             }
+            if (process.isAlive) return false
         }
         server = null
-        loaded.value = null
+        return true
     }
 
     suspend fun unload(only: String? = null) = gate.withLock {
         if (only == null || server?.id == only) {
-            reap?.cancel()
             withContext(Dispatchers.IO) { stopNow() }
         }
+        Unit
+    }
+
+    suspend fun releaseProbe(modelId: String): Boolean = gate.withLock {
+        val current = server
+        if (current != null && current.id == modelId && projectLease !== current)
+            withContext(Dispatchers.IO) { stopNow() }
+        else true
     }
 
     suspend fun idle(project: Boolean = false) = gate.withLock {
+        val current = server ?: return@withLock
+        if (!project && projectLease === current) return@withLock
+        scheduleIdle(current, project)
+    }
+
+    private fun scheduleIdle(current: Server, project: Boolean) {
+        if (project) projectLease = current
         reap?.cancel()
         reap = workerScope.launch {
             delay(if (project) 30 * 60_000L else 4 * 60_000L)
-            gate.withLock { stopNow() }
+            gate.withLock {
+                if (server === current) stopNow()
+            }
         }
     }
 }

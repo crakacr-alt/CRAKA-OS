@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">توقف الاستدلال: الهاتف ساخن. اتركه يبرد.</string>
+    <string name="core_pause_battery" formatted="false">توقف الاستدلال: البطارية 10% أو أقل. اشحن الهاتف.</string>
+    <string name="core_pause_memory" formatted="false">توقف الاستدلال: ذاكرة Android منخفضة. أغلق التطبيقات غير المستخدمة.</string>
+    <string name="core_pause_model" formatted="false">ذاكرة RAM غير كافية. استخدم نموذجًا أصغر أو أغلق التطبيقات.</string>
+    <string name="core_start_unknown" formatted="false">توقفت عملية النموذج المحلي أثناء البدء.</string>
+    <string name="core_start_timeout" formatted="false">لم يبدأ النموذج المحلي في الوقت المحدد. حرر الذاكرة وحاول مجددًا.</string>
+    <string name="core_start_memory" formatted="false">تعذر تخصيص ذاكرة للنموذج.</string>
+    <string name="core_start_port" formatted="false">منفذ النموذج المحلي مشغول. أوقف جلسة النموذج الأخرى.</string>
+    <string name="core_start_engine" formatted="false">تعذر تشغيل المحرك المحلي أو مكتباته. تحقق من AI Models.</string>
+    <string name="core_start_model" formatted="false">تعذر قراءة النموذج. تحقق من إصدار GGUF والمحرك.</string>
+    <string name="core_project_busy" formatted="false">يستخدم مشروع نموذجًا آخر. أنهِ المشروع أو أوقف النموذج في CRAKA AI.</string>
+    <string name="core_start_stop">لم تتوقف عملية النموذج السابق. أوقفها في CRAKA AI وحاول مجددًا.</string>
+</resources>

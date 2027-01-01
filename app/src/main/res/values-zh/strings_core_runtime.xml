@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">推理已暂停：手机过热，请等待冷却。</string>
+    <string name="core_pause_battery" formatted="false">推理已暂停：电量为10%或更低，请充电。</string>
+    <string name="core_pause_memory" formatted="false">推理已暂停：Android 内存不足，请关闭不使用的应用。</string>
+    <string name="core_pause_model" formatted="false">空闲内存不足，请选用更小的模型或关闭不使用的应用。</string>
+    <string name="core_start_unknown" formatted="false">本地模型进程在启动时退出。</string>
+    <string name="core_start_timeout" formatted="false">本地模型未能及时启动，请释放内存后重试。</string>
+    <string name="core_start_memory" formatted="false">模型引擎无法分配内存。</string>
+    <string name="core_start_port" formatted="false">本地模型端口被占用，请停止其他模型会话。</string>
+    <string name="core_start_engine" formatted="false">本地引擎或库无法启动，请检查 AI Models。</string>
+    <string name="core_start_model" formatted="false">引擎无法读取模型，请检查 GGUF 和引擎版本。</string>
+    <string name="core_project_busy" formatted="false">有项目正在使用其他模型，请结束项目或在 CRAKA AI 中停止模型。</string>
+    <string name="core_start_stop">上一个模型进程仍在运行。请在 CRAKA AI 中停止后重试。</string>
+</resources>

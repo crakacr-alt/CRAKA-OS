@@ -218,9 +218,9 @@ internal fun AssistantSetup(runtime: Runtime) {
                         if (engineReady && modelReady) {
                             val probe = if (model.id == lite.id) SetupComponent.LiteProbe else SetupComponent.LargeProbe
                             checkComponent(probe) {
-                                withTimeout(180_000L) {
+                                withTimeout(270_000L) {
                                     val reply = CoreInference.complete(runtime, context, ModelSettings(model = model.id),
-                                        listOf(Message("user", "Reply with OK.")), maxTokens = 96)
+                                        listOf(Message("user", "Reply with OK.")), maxTokens = 96, releaseAfter = true)
                                     requireSetupProbeReply(reply)
                                 }
                             }
