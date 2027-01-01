@@ -1,0 +1,51 @@
+name: Offline Vision candidate
+on:
+  push:
+    branches: [feature/offline-vision-20270101]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: offline-vision-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.1"
+      - name: Build and verify offline candidate
+        run: |
+          ./gradlew :vision:testDebugUnitTest :vision:assembleDebug :vision:verifyDebugVisionPrivacy :vision:lintDebug -Pcraka.prebuiltNative=true --no-daemon
+      - name: Check packaged permissions
+        run: |
+          permissions=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest permissions vision/build/outputs/apk/debug/vision-debug.apk)
+          printf '%s\n' "$permissions"
+          grep -q '^android.permission.CAMERA$' <<<"$permissions"
+          if grep -Eq '^android.permission.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_LOCAL_NETWORK|RECORD_AUDIO)$' <<<"$permissions"; then
+            exit 1
+          fi
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vision-test-report-${{ github.sha }}
+          path: |
+            vision/build/test-results/
+            vision/build/reports/
+          if-no-files-found: warn
+      - name: Upload debug-only preview
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vision-debug-preview-${{ github.sha }}
+          path: vision/build/outputs/apk/debug/vision-debug.apk
+          if-no-files-found: error
