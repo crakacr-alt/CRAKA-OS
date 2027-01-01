@@ -7,6 +7,13 @@ class SenkoCompanionTest {
         assertEquals(216, senkoDesktopStageDp(720))
         assertEquals(250, senkoDesktopStageDp(1000))
     }
+    @Test fun portraitRemainsVisibleWhileTextReceivesResponsiveWidth() {
+        assertEquals(1f, senkoDesktopPortraitWeight(349f, 1f))
+        assertEquals(.8f, senkoDesktopPortraitWeight(316f, 1f))
+        assertEquals(.8f, senkoDesktopPortraitWeight(387f, 1.3f))
+        assertEquals(.6f, senkoDesktopPortraitWeight(196f, 1f))
+        assertEquals(.6f, senkoDesktopPortraitWeight(360f, 2f))
+    }
     @Test fun explicitCloudRequest() {
         assertEquals("проверь код", senkoCouncilRequest("Совет ИИ: проверь код"))
         assertNull(senkoCouncilRequest("расскажи о совете ИИ"))

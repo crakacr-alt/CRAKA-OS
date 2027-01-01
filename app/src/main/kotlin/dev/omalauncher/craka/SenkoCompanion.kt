@@ -6,6 +6,9 @@ import android.content.SharedPreferences
 import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.draw.clipToBounds
@@ -24,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.omalauncher.Runtime
@@ -210,8 +216,86 @@ internal fun senkoWidgetEnabled(): Boolean {
 }
 internal fun senkoDesktopStageDp(screenHeightDp: Int): Int = (screenHeightDp * 0.30f).toInt().coerceIn(120, 250)
 
+internal fun senkoDesktopPortraitWeight(availableWidthDp: Float, fontScale: Float): Float = when {
+    availableWidthDp < 220f || fontScale > 1.5f -> 0.6f
+    availableWidthDp < 340f || fontScale > 1.2f -> 0.8f
+    else -> 1f
+}
+
 @Composable
 internal fun SenkoDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier, cli: Boolean = false) {
+    if (cli) SenkoLayeredDesktopWidget(runtime, modifier, cli = true)
+    else SenkoHomePortraitWidget(modifier)
+}
+
+@Composable
+private fun SenkoHomePortraitWidget(modifier: Modifier) {
+    val context = LocalContext.current
+    val prefs = senkoPrefs(context)
+    val pose by SenkoPresence.pose.collectAsState()
+    val mouth by SenkoPresence.mouth.collectAsState()
+    val level by SenkoPresence.voiceLevel.collectAsState()
+    val resumed = companionResumed()
+    var title by remember { mutableStateOf("") }
+    var subtitle by remember { mutableStateOf("") }
+    var showArt by remember(prefs) { mutableStateOf(prefs.getBoolean("character_visible", true)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "character_visible" || key == null) showArt = prefs.getBoolean("character_visible", true)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
+        while (true) {
+            val ru = prefs.getBoolean("russian", Locale.getDefault().language == "ru")
+            title = senkoGreeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), prefs.getString("user_name", "").orEmpty(), ru)
+            subtitle = if (prefs.getBoolean("senko_initiative", true)) senkoHint(context, ru)
+                else if (ru) "Нажми, чтобы поговорить" else "Tap to talk"
+            delay(30_000)
+        }
+    }
+    val stageHeight = senkoDesktopStageDp(androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp).dp
+    val shape = RoundedCornerShape(12.dp)
+    val glass = LocalWorkspaceGlass.current
+    val surface = when {
+        glass != null -> Modifier.clip(shape).workspaceLens(glass, Color(0xB0102533)).border(1.dp, Color(0x9951C8D1), shape)
+        else -> Modifier.clip(shape).background(Color(0xFF102533)).border(1.dp, Color(0x9951C8D1), shape)
+    }
+    val openConversation = { context.startActivity(senkoConversationIntent(context)) }
+    BoxWithConstraints(modifier.height(stageHeight).clipToBounds().then(surface)
+        .clickable(onClick = openConversation)
+        .padding(horizontal = 10.dp, vertical = 6.dp)) {
+        val portraitWeight = senkoDesktopPortraitWeight(maxWidth.value, LocalDensity.current.fontScale)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1.2f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center) {
+                CrakaText("● Senko-san", size = 12, color = Color(0xFF53DDE7), bold = true)
+                CrakaText(title, size = 13, bold = true)
+                CrakaText(subtitle, size = 11, color = Muted)
+                val signal = if (pose == CharacterPose.Speak && mouth != null && mouth != MouthShape.Rest) maxOf(level, .45f) else level
+                SenkoDesktopWave(signal, pose)
+                val label = stringResource(dev.omalauncher.R.string.assistant_start_dialogue)
+                SurfaceCard(Modifier.fillMaxWidth(), action = openConversation) {
+                    CrakaText(label, size = 13, bold = true)
+                }
+            }
+            if (showArt) {
+                Image(
+                    painter = painterResource(dev.omalauncher.R.drawable.senko_preview_portrait),
+                    contentDescription = null,
+                    modifier = Modifier.weight(portraitWeight).fillMaxHeight(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SenkoLayeredDesktopWidget(runtime: Runtime, modifier: Modifier = Modifier, cli: Boolean = false) {
     val context = LocalContext.current
     val prefs = senkoPrefs(context)
     val pose by SenkoPresence.pose.collectAsState()

@@ -37,11 +37,11 @@ extensions.configure<ApplicationExtension> {
     ndkVersion = prootNdk
 
     defaultConfig {
-        applicationId = "io.craka.os.community.test20261208"
+        applicationId = "io.craka.os.community.preview20270102"
         minSdk = 29
         targetSdk = 37
-        versionCode = 28
-        versionName = "0.9.11-preview"
+        versionCode = 29
+        versionName = "0.9.12-preview"
         ndk { abiFilters += "arm64-v8a" }
     }
 
