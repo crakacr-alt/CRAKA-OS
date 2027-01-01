@@ -37,3 +37,7 @@ Import is capped at 128 MiB, checks the TFL3 identifier, initializes the MediaPi
 6. Targeted pure Java tests cover flat images, vertical boundaries, immutability, narrow images, incorrect buffer sizes, overflow/oversize frames and malformed TFLite header. Android build/unit suite and physical acceptance remain required before release.
 
 Sources: [CameraX PreviewView](https://developer.android.com/reference/androidx/camera/view/PreviewView), [MediaPipe object detector](https://developers.google.com/edge/mediapipe/solutions/vision/object_detector), [MediaPipe BaseOptions](https://developers.google.com/edge/api/mediapipe/java/com/google/mediapipe/tasks/core/BaseOptions.Builder).
+
+## UI/privacy follow-up
+
+Added a rationale and explicit settings recovery action for camera denial. First permission request remains explicit; hard denial no longer loops a permission dialog. Opening settings never starts the camera automatically. Controls wrap/stack for large font, use a separately scrolling right-side panel on wider landscape and a scrolling lower panel in portrait, and preserve 48dp minimum targets. Latest visible result can be explicitly announced via accessibility; unchanged results do not continually update the live region. Stop hides the camera preview, no retained frame displayed. Model picker cancellation preserves the current model, and interrupted temporary model imports are cleaned on startup. These are source changes pending Android/device verification.

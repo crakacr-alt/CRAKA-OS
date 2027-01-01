@@ -16,6 +16,8 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.provider.Settings;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -23,6 +25,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
@@ -71,11 +74,15 @@ public final class VisionActivity extends ComponentActivity {
     private Button edge;
     private Button stop;
     private Button model;
+    private Button permissionAction;
+    private Button readResult;
     private ProcessCameraProvider provider;
     private Preview cameraPreview;
     private ObjectDetector detector;
     private Mode mode = Mode.OFF;
     private Mode awaitingPermission = Mode.OFF;
+    private Mode permissionRecovery = Mode.OFF;
+    private boolean choosingModel;
     private boolean foreground;
     private boolean importing;
     private volatile boolean destroyed;
@@ -88,14 +95,21 @@ public final class VisionActivity extends ComponentActivity {
             awaitingPermission = Mode.OFF;
             if (allowed && requested != Mode.OFF && foreground) startMode(requested);
             else if (allowed && requested != Mode.OFF) awaitingPermission = requested;
-            else setStatus(R.string.vision_permission_denied);
+            else if (requested != Mode.OFF) {
+                permissionRecovery = requested;
+                showPermissionRecovery();
+            }
         });
 
     private final ActivityResultLauncher<Intent> modelPicker =
         registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), answer -> {
+            choosingModel = false;
             if (answer.getResultCode() == RESULT_OK && answer.getData() != null
                     && answer.getData().getData() != null) importDetector(answer.getData().getData());
-            else setStatus(R.string.vision_idle);
+            else {
+                setStatus(R.string.vision_import_cancelled);
+                updateControls();
+            }
         });
 
     @Override public void onCreate(Bundle state) {
@@ -123,39 +137,69 @@ public final class VisionActivity extends ComponentActivity {
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         Button close = button(R.string.vision_close, () -> finish());
-        header.addView(close, new LinearLayout.LayoutParams(-2, dp(48)));
+        close.setMaxWidth(dp(156));
+        header.addView(close, new LinearLayout.LayoutParams(-2, -2));
         root.addView(header, new LinearLayout.LayoutParams(-1, -2));
         status = label(R.string.vision_idle, 13, MINT);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
+        var config = getResources().getConfiguration();
+        boolean wide = config.screenWidthDp >= 600 && config.screenWidthDp > config.screenHeightDp;
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         FrameLayout stage = new FrameLayout(this);
         stage.setBackgroundColor(Color.BLACK);
         preview = new PreviewView(this);
         preview.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         preview.setScaleType(PreviewView.ScaleType.FILL_CENTER);
+        preview.setVisibility(View.INVISIBLE);
         overlay = new VisionOverlay(this);
         stage.addView(preview, new FrameLayout.LayoutParams(-1, -1));
         stage.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout.LayoutParams stageParams = new LinearLayout.LayoutParams(-1, 0, 1);
-        stageParams.setMargins(0, dp(8), 0, dp(8));
-        root.addView(stage, stageParams);
+        LinearLayout.LayoutParams stageParams = wide
+            ? new LinearLayout.LayoutParams(0, -1, 1)
+            : new LinearLayout.LayoutParams(-1, 0, 1);
+        stageParams.setMargins(0, dp(8), wide ? dp(8) : 0, dp(8));
+        body.addView(stage, stageParams);
+
+        ScrollView controlsScroll = new ScrollView(this);
+        controlsScroll.setFillViewport(false);
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setPadding(dp(2), dp(2), dp(2), dp(8));
+        controlsScroll.addView(controls, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams controlsParams = wide
+            ? new LinearLayout.LayoutParams(dp(Math.min(340, Math.max(220, config.screenWidthDp / 3))), -1)
+            : new LinearLayout.LayoutParams(-1, 0, config.fontScale > 1.25f ? 1.35f : .85f);
+        body.addView(controlsScroll, controlsParams);
 
         result = label(R.string.vision_no_results, 13, TEXT);
-        result.setMaxLines(3);
-        root.addView(result, new LinearLayout.LayoutParams(-1, -2));
+        result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_NONE);
+        controls.addView(result, new LinearLayout.LayoutParams(-1, -2));
+        readResult = button(R.string.vision_read_result, () -> {
+            if (result.getText().length() > 0) result.announceForAccessibility(result.getText());
+        });
+        controls.addView(readResult, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout row = new LinearLayout(this);
+        row.setOrientation((config.fontScale > 1.25f || (wide && config.screenWidthDp < 960)
+            || config.screenWidthDp < 340) ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         scan = button(R.string.vision_scan, () -> startMode(Mode.SCAN));
         edge = button(R.string.vision_edges, () -> startMode(Mode.EDGE));
         stop = button(R.string.vision_stop, () -> stopMode(R.string.vision_idle));
         addButton(row, scan); addButton(row, edge); addButton(row, stop);
-        root.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        controls.addView(row, new LinearLayout.LayoutParams(-1, -2));
         model = button(R.string.vision_model, this::requestModel);
-        root.addView(model, new LinearLayout.LayoutParams(-1, dp(48)));
+        controls.addView(model, new LinearLayout.LayoutParams(-1, -2));
+        permissionAction = button(R.string.vision_permission_retry, this::recoverCameraPermission);
+        permissionAction.setVisibility(View.GONE);
+        controls.addView(permissionAction, new LinearLayout.LayoutParams(-1, -2));
         TextView notice = label(R.string.vision_privacy, 12, MUTED);
-        root.addView(notice, new LinearLayout.LayoutParams(-1, -2));
+        controls.addView(notice, new LinearLayout.LayoutParams(-1, -2));
         setContentView(root);
         root.requestApplyInsets();
+        worker.execute(this::cleanInterruptedImports);
         updateControls();
     }
 
@@ -178,24 +222,39 @@ public final class VisionActivity extends ComponentActivity {
         b.setAllCaps(false);
         b.setMinHeight(dp(48));
         b.setMinimumHeight(dp(48));
+        b.setMinimumWidth(dp(48));
+        b.setSingleLine(false);
+        b.setPadding(dp(10), dp(8), dp(10), dp(8));
         b.setBackgroundColor(PANEL);
         b.setOnClickListener(v -> action.run());
         return b;
     }
 
     private void addButton(LinearLayout row, Button button) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
+        LinearLayout.LayoutParams params = row.getOrientation() == LinearLayout.VERTICAL
+            ? new LinearLayout.LayoutParams(-1, -2)
+            : new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(2), dp(8), dp(2), dp(4));
         row.addView(button, params);
     }
 
-    private void setStatus(int text) { if (!destroyed) status.setText(text); }
+    private void setStatus(int text) {
+        if (!destroyed && !TextUtils.equals(status.getText(), getText(text))) status.setText(text);
+    }
+
+    private void showResult(CharSequence text) {
+        if (!destroyed && !TextUtils.equals(result.getText(), text)) result.setText(text);
+    }
+
+    private void showResult(int text) { showResult(getText(text)); }
 
     private void updateControls() {
-        scan.setEnabled(!importing && mode != Mode.SCAN);
-        edge.setEnabled(!importing && mode != Mode.EDGE);
+        boolean available = !importing && !choosingModel;
+        scan.setEnabled(available && mode != Mode.SCAN);
+        edge.setEnabled(available && mode != Mode.EDGE);
         stop.setEnabled(mode != Mode.OFF);
-        model.setEnabled(!importing);
+        model.setEnabled(available);
+        permissionAction.setVisibility(permissionRecovery == Mode.OFF ? View.GONE : View.VISIBLE);
         scan.setAlpha(scan.isEnabled() ? 1f : .45f);
         edge.setAlpha(edge.isEnabled() ? 1f : .45f);
         stop.setAlpha(stop.isEnabled() ? 1f : .45f);
@@ -205,6 +264,13 @@ public final class VisionActivity extends ComponentActivity {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        if (permissionRecovery != Mode.OFF) {
+            if (cameraGranted()) {
+                permissionRecovery = Mode.OFF;
+                setStatus(R.string.vision_permission_granted);
+                updateControls();
+            } else showPermissionRecovery();
+        }
         if (awaitingPermission != Mode.OFF
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             Mode requested = awaitingPermission;
@@ -228,19 +294,73 @@ public final class VisionActivity extends ComponentActivity {
 
     private File modelFile() { return new File(getFilesDir(), "detector.tflite"); }
 
+    private boolean cameraGranted() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean requestedCamera() {
+        return getSharedPreferences("vision-permissions", MODE_PRIVATE).getBoolean("camera-requested", false);
+    }
+
+    private void askCameraPermission(Mode requested) {
+        permissionRecovery = Mode.OFF;
+        awaitingPermission = requested;
+        getSharedPreferences("vision-permissions", MODE_PRIVATE).edit().putBoolean("camera-requested", true).apply();
+        updateControls();
+        cameraPermission.launch(Manifest.permission.CAMERA);
+    }
+
+    private void showPermissionRecovery() {
+        if (destroyed || permissionRecovery == Mode.OFF) return;
+        boolean rationale = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA);
+        boolean settings = PermissionRecovery.action(requestedCamera(), rationale) == PermissionRecovery.Action.SETTINGS;
+        permissionAction.setText(settings ? R.string.vision_permission_settings : R.string.vision_permission_retry);
+        setStatus(settings ? R.string.vision_permission_settings_needed : R.string.vision_permission_rationale);
+        updateControls();
+    }
+
+    private void recoverCameraPermission() {
+        if (permissionRecovery == Mode.OFF) return;
+        Mode requested = permissionRecovery;
+        if (cameraGranted()) {
+            permissionRecovery = Mode.OFF;
+            startMode(requested);
+            return;
+        }
+        if (PermissionRecovery.action(requestedCamera(), shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+                == PermissionRecovery.Action.SETTINGS) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null)));
+            } catch (RuntimeException error) { setStatus(R.string.vision_permission_settings_needed); }
+        } else askCameraPermission(requested);
+    }
+
+    private void cleanInterruptedImports() {
+        File[] items = getFilesDir().listFiles((dir, name) ->
+            (name.startsWith("detector-") || name.startsWith("vision-")) && name.endsWith(".part"));
+        if (items == null) return;
+        for (File file : items) if (file.isFile()) file.delete();
+    }
+
     private void startMode(Mode requested) {
-        if (!foreground || importing || destroyed) return;
+        if (!foreground || importing || choosingModel || destroyed) return;
         if (requested == Mode.SCAN && !modelFile().isFile()) {
             setStatus(R.string.vision_model_needed);
             return;
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            awaitingPermission = requested;
-            cameraPermission.launch(Manifest.permission.CAMERA);
+        if (!cameraGranted()) {
+            if (!requestedCamera()) askCameraPermission(requested);
+            else {
+                permissionRecovery = requested;
+                showPermissionRecovery();
+            }
             return;
         }
+        permissionRecovery = Mode.OFF;
         stopMode(R.string.vision_starting);
         mode = requested;
+        preview.setVisibility(View.VISIBLE);
         started = SystemClock.elapsedRealtime();
         final int requestEpoch = epoch;
         updateControls();
@@ -273,8 +393,9 @@ public final class VisionActivity extends ComponentActivity {
         ui.removeCallbacks(sample);
         if (provider != null && cameraPreview != null) provider.unbind(cameraPreview);
         cameraPreview = null;
+        preview.setVisibility(View.INVISIBLE);
         overlay.clear();
-        result.setText(R.string.vision_no_results);
+        showResult(R.string.vision_no_results);
         setStatus(message);
         updateControls();
         if (!worker.isShutdown()) worker.execute(this::closeDetector);
@@ -320,7 +441,12 @@ public final class VisionActivity extends ComponentActivity {
             stopMode(R.string.vision_no_camera);
             return;
         }
-        if (frame == null) { frameBusy.set(false); return; }
+        if (frame == null || frame.isRecycled() || frame.getWidth() < 1 || frame.getHeight() < 1) {
+            if (frame != null && !frame.isRecycled()) frame.recycle();
+            frameBusy.set(false);
+            if (SystemClock.elapsedRealtime() - started > 10_000) stopMode(R.string.vision_empty_preview);
+            return;
+        }
         int token = epoch;
         Mode requested = mode;
         long captured = SystemClock.elapsedRealtime();
@@ -355,24 +481,24 @@ public final class VisionActivity extends ComponentActivity {
                         if (deliveredEdges != null) deliveredEdges.recycle();
                         overlay.clear();
                         setStatus(R.string.vision_slow);
-                        result.setText(R.string.vision_wait_frame);
+                        showResult(R.string.vision_wait_frame);
                         return;
                     }
                     setStatus(requested == Mode.EDGE ? R.string.vision_edge_live : R.string.vision_scan_live);
                     overlay.update(deliveredBoxes, deliveredEdges, captured + STALE_MS);
-                    if (requested == Mode.EDGE) result.setText(R.string.vision_edge_limit);
-                    else if (deliveredBoxes.isEmpty()) result.setText(R.string.vision_no_objects);
+                    if (requested == Mode.EDGE) showResult(R.string.vision_edge_limit);
+                    else if (deliveredBoxes.isEmpty()) showResult(R.string.vision_no_objects);
                     else {
                         StringBuilder text = new StringBuilder();
                         for (VisionOverlay.Box box : deliveredBoxes) {
                             if (text.length() > 0) text.append("  ·  ");
                             text.append(box.label);
                         }
-                        result.setText(text.toString());
+                        showResult(text.toString());
                     }
                     ui.postDelayed(() -> {
                         if (current(token, requested) && !overlay.fresh())
-                            result.setText(R.string.vision_wait_frame);
+                            showResult(R.string.vision_wait_frame);
                     }, STALE_MS + 20);
                 });
                 success = true;
@@ -423,13 +549,19 @@ public final class VisionActivity extends ComponentActivity {
     }
 
     private void requestModel() {
-        if (importing) return;
+        if (importing || choosingModel) return;
         stopMode(R.string.vision_idle);
+        choosingModel = true;
+        updateControls();
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         try { modelPicker.launch(pick); }
-        catch (RuntimeException e) { setStatus(R.string.vision_model_error); }
+        catch (RuntimeException e) {
+            choosingModel = false;
+            setStatus(R.string.vision_model_error);
+            updateControls();
+        }
     }
 
     private void importDetector(Uri uri) {

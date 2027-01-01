@@ -24,4 +24,12 @@
     <string name="vision_model_error">Model or local runtime unavailable. Import a compatible TFLite detector or use Edges.</string>
     <string name="vision_importing">Checking local model…</string>
     <string name="vision_model_ready">Model validated and installed locally. Tap Scan.</string>
+    <string name="vision_read_result">Read latest result</string>
+    <string name="vision_permission_retry">Grant camera access</string>
+    <string name="vision_permission_settings">Open Android settings</string>
+    <string name="vision_permission_settings_needed">Camera access is blocked. Open Android settings and allow access, then return to Scan or Edges.</string>
+    <string name="vision_permission_rationale">Camera access is needed only for a live local scan. Tap Grant camera access to continue.</string>
+    <string name="vision_permission_granted">Camera access granted. Tap Scan or Edges to start.</string>
+    <string name="vision_empty_preview">No fresh camera frame. Check camera availability and try again.</string>
+    <string name="vision_import_cancelled">Model import cancelled. Existing model remains unchanged.</string>
 </resources>

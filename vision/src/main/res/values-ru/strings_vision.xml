@@ -24,4 +24,12 @@
     <string name="vision_model_error">Модель или локальный движок недоступны. Импортируйте совместимый детектор TFLite или используйте Грани.</string>
     <string name="vision_importing">Проверка локальной модели…</string>
     <string name="vision_model_ready">Модель проверена и установлена локально. Нажмите Скан.</string>
+    <string name="vision_read_result">Прочитать последний результат</string>
+    <string name="vision_permission_retry">Разрешить доступ к камере</string>
+    <string name="vision_permission_settings">Открыть настройки Android</string>
+    <string name="vision_permission_settings_needed">Доступ к камере заблокирован. Разрешите его в настройках Android и вернитесь к Скану или Граням.</string>
+    <string name="vision_permission_rationale">Камера нужна только для локального сканирования. Нажмите «Разрешить доступ к камере».</string>
+    <string name="vision_permission_granted">Доступ разрешён. Нажмите Скан или Грани для запуска.</string>
+    <string name="vision_empty_preview">Нет свежего кадра. Проверьте доступность камеры и попробуйте снова.</string>
+    <string name="vision_import_cancelled">Импорт отменён. Текущая модель не изменена.</string>
 </resources>
