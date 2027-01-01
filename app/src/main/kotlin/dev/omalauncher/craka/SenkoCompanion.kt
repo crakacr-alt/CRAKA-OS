@@ -284,7 +284,7 @@ private fun SenkoHomePortraitWidget(modifier: Modifier) {
             }
             if (showArt) {
                 Image(
-                    painter = painterResource(dev.omalauncher.R.drawable.senko_preview_portrait),
+                    painter = painterResource(dev.omalauncher.R.drawable.senko_home_portrait),
                     contentDescription = null,
                     modifier = Modifier.weight(portraitWeight).fillMaxHeight(),
                     contentScale = ContentScale.Fit,

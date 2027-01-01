@@ -1,7 +1,7 @@
 name: CRAKA combined candidate QA
 on:
   push:
-    branches: [feature/craka-vision-senko-test-20270101]
+    branches: [feature/craka-senko-avatar-preview-20270102]
   workflow_dispatch:
 permissions:
   contents: read
@@ -152,7 +152,7 @@ jobs:
           unzip -tq "$apk"
           "$tools/apksigner" verify --print-certs "$apk" > preview-evidence/certificate.txt
           "$tools/aapt" dump badging "$apk" > preview-evidence/badging.txt
-          grep -q "^package: name='io.craka.os.community.test20261208' versionCode='28' versionName='0.9.11-preview'" preview-evidence/badging.txt
+          grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" preview-evidence/badging.txt
           cp "$apk" preview-evidence/
           printf '%s\n' "$GITHUB_SHA" > preview-evidence/source-sha.txt
           (cd preview-evidence && sha256sum ./*.apk > SHA256SUMS)
@@ -178,7 +178,7 @@ jobs:
           test -x "$aapt"
           mkdir -p release-validation
           "$aapt" dump badging "$apk" > release-validation/badging.txt
-          grep -q "^package: name='io.craka.os.community.test20261208' versionCode='28' versionName='0.9.11-preview'" release-validation/badging.txt
+          grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" release-validation/badging.txt
           grep -q "^native-code:.*'arm64-v8a'" release-validation/badging.txt
           if grep -q '^application-debuggable' release-validation/badging.txt; then
             echo "Release APK is debuggable." >&2
@@ -205,3 +205,148 @@ jobs:
           name: craka-release-reports-${{ github.sha }}
           path: app/build/reports/
           if-no-files-found: warn
+
+  sign-next-preview:
+    needs: [vision, launcher]
+    if: ${{ success() && github.ref == 'refs/heads/feature/craka-senko-avatar-preview-20270102' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/signing/craka-next-recipient.pem
+            app/src/main/res/drawable-nodpi/senko_home_portrait.webp
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@v8
+        with:
+          name: craka-release-UNSIGNED-validation-${{ github.sha }}
+          path: validated-input
+      - name: Sign, verify and encrypt the recovery backup
+        id: sign
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          test -s app/src/main/res/drawable-nodpi/senko_home_portrait.webp
+          cert="$PWD/.github/signing/craka-next-recipient.pem"
+          test "$(openssl x509 -in "$cert" -outform DER | sha256sum | cut -d' ' -f1)" = '7182867827eba3046d3f59a5d5e664c642d67a882a8edc9c42e925a9ee4c8fdd'
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          test -x "$tools/zipalign"
+          test "$(cat validated-input/source-sha.txt)" = "$GITHUB_SHA"
+          (cd validated-input && sha256sum -c SHA256SUMS)
+          input="$PWD/validated-input/craka-release-UNSIGNED.apk"
+          unzip -tq "$input"
+          if "$tools/apksigner" verify "$input" >/dev/null 2>&1; then
+            echo "Input already signed; refusing to re-sign." >&2
+            exit 1
+          fi
+          private="$(mktemp -d "$RUNNER_TEMP/craka-next-sign.XXXXXXXX")"
+          trap 'rm -rf -- "$private"' EXIT
+          mkdir -p "$PWD/next-apk" "$PWD/next-evidence" "$PWD/next-recovery"
+          export CRAKA_NEXT_KEYPASS="$(openssl rand -hex 32)"
+          printf '::add-mask::%s\n' "$CRAKA_NEXT_KEYPASS"
+          keytool -genkeypair -alias craka-next -keyalg RSA -keysize 3072 \
+            -validity 10000 -dname 'CN=CRAKA OS Next Preview' -storetype PKCS12 \
+            -keystore "$private/signing.p12" -storepass:env CRAKA_NEXT_KEYPASS \
+            -keypass:env CRAKA_NEXT_KEYPASS >/dev/null 2>&1
+          keytool -exportcert -alias craka-next -keystore "$private/signing.p12" \
+            -storepass:env CRAKA_NEXT_KEYPASS -file "$PWD/next-evidence/signer.der" >/dev/null 2>&1
+          signer_sha="$(sha256sum next-evidence/signer.der | cut -d' ' -f1)"
+          "$tools/zipalign" -P 16 -f 4 "$input" "$private/aligned.apk"
+          out="next-apk/CRAKA-OS-Next-0.9.12-preview-arm64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.apk"
+          "$tools/apksigner" sign --ks "$private/signing.p12" --ks-key-alias craka-next \
+            --ks-pass env:CRAKA_NEXT_KEYPASS --key-pass env:CRAKA_NEXT_KEYPASS \
+            --out "$out" "$private/aligned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$out" > next-evidence/certificate.txt
+          grep -Fqx "Signer #1 certificate SHA-256 digest: $signer_sha" next-evidence/certificate.txt
+          test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' next-evidence/certificate.txt)" -eq 1
+          grep -Fqx 'Verified using v2 scheme (APK Signature Scheme v2): true' next-evidence/certificate.txt
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/aapt" dump badging "$out" > next-evidence/badging.txt
+          grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" next-evidence/badging.txt
+          grep -q "^native-code:.*'arm64-v8a'" next-evidence/badging.txt
+          if grep -q '^application-debuggable' next-evidence/badging.txt; then
+            echo 'Signed preview is debuggable; refusing delivery.' >&2
+            exit 1
+          fi
+          unzip -tq "$out"
+          unzip -Z1 "$out" > next-evidence/entries.txt
+          grep -qx 'lib/arm64-v8a/libproot.so' next-evidence/entries.txt
+          portrait="app/src/main/res/drawable-nodpi/senko_home_portrait.webp"
+          portrait_sha="$(sha256sum "$portrait" | cut -d' ' -f1)"
+          python3 - "$out" "$portrait_sha" <<'PYCODE'
+          import hashlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              found = any(
+                  entry.filename.startswith("res/") and not entry.is_dir()
+                  and hashlib.sha256(apk.read(entry)).hexdigest() == sys.argv[2]
+                  for entry in apk.infolist()
+              )
+          if not found:
+              raise SystemExit("Final APK does not contain byte-exact portrait resource")
+          PYCODE
+          unsigned_sha="$(sha256sum "$input" | cut -d' ' -f1)"
+          apk_sha="$(sha256sum "$out" | cut -d' ' -f1)"
+          printf '%s  %s\n' "$apk_sha" "$(basename "$out")" > next-evidence/SHA256SUMS
+          printf 'source=%s\nrun=%s\nattempt=%s\npackage=io.craka.os.community.preview20270102\nversionCode=29\nversionName=0.9.12-preview\nsigner_sha256=%s\napk_sha256=%s\nunsigned_apk_sha256=%s\nportrait_sha256=%s\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$signer_sha" "$apk_sha" "$unsigned_sha" "$portrait_sha" > next-evidence/manifest.txt
+          printf '%s\n' "$CRAKA_NEXT_KEYPASS" > "$private/password.txt"
+          cp next-evidence/manifest.txt "$private/manifest.txt"
+          tar -C "$private" -cf "$private/backup.tar" signing.p12 password.txt manifest.txt
+          openssl cms -encrypt -binary -aes-256-gcm -in "$private/backup.tar" \
+            -outform DER -out next-recovery/signing-backup.cms -recip "$cert" \
+            -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256 -keyopt rsa_mgf1_md:sha256
+          test -s next-recovery/signing-backup.cms
+          openssl cms -cmsout -print -inform DER -in next-recovery/signing-backup.cms > "$private/cms-structure.txt"
+          grep -q 'authEnvelopedData' "$private/cms-structure.txt"
+          grep -q 'rsaesOaep' "$private/cms-structure.txt"
+          grep -Eiq 'aes-256-gcm|aes256-GCM' "$private/cms-structure.txt"
+          unset CRAKA_NEXT_KEYPASS
+          rm -rf -- "$private"
+          trap - EXIT
+          printf 'file=%s\n' "$out" >> "$GITHUB_OUTPUT"
+      - name: Upload encrypted signing-key recovery envelope
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-next-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: next-recovery/signing-backup.cms
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload signed preview public verification evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-next-signed-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: next-evidence/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Upload signed preview ZIP for verification
+        uses: actions/upload-artifact@v7
+        with:
+          name: craka-next-signed-apk-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.sign.outputs.file }}
+          retention-days: 7
+          if-no-files-found: error
+      - name: Upload one-file signed preview APK
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.sign.outputs.file }}
+          archive: false
+          retention-days: 30
+          if-no-files-found: error
+      - name: Describe verified build outputs
+        shell: bash
+        run: |
+          printf 'Signed side-by-side APK (requires owner recovery verification before delivery): %s\n' '${{ steps.apk.outputs.artifact-url }}' >> "$GITHUB_STEP_SUMMARY"
+
