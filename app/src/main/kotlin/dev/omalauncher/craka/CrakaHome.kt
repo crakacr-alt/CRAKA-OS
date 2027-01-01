@@ -221,6 +221,7 @@ private fun WorkCards(runtime: Runtime, open: (String) -> Unit) {
             CrakaText(stringResource(R.string.assistant_idle), color = Muted, size = 12, maxLines = 1)
         }
     }
+    Action(stringResource(R.string.craka_vision_open), Modifier.fillMaxWidth().heightIn(min = 48.dp), highlight = true) { openCrakaVision(context) }
     SurfaceCard(Modifier.fillMaxWidth(), Color(0xFF101A22), { runtime.terminal(null, resources.getString(R.string.craka_terminal)) }) {
         CrakaText(stringResource(R.string.craka_terminal), color = Mint, size = 16, bold = true)
         CrakaText(
