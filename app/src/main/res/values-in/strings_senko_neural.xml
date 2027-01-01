@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">Suara lokal lain sedang berbicara. Coba lagi.</string>
     <string name="senko_neural_failed">Suara neural gagal. Teks masih tersedia.</string>
     <string name="senko_neural_unsupported">Suara neural tidak tersedia untuk perangkat atau bahasa ini.</string>
+    <string name="senko_neural_repair">Perbaiki suara (menggunakan internet)</string>
+    <string name="senko_neural_installing">Model suara sedang dipasang. Tunggu dan coba lagi.</string>
 </resources>

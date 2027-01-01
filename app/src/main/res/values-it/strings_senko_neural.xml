@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">Un’altra voce locale sta parlando. Riprova.</string>
     <string name="senko_neural_failed">Voce neurale non riuscita. Il testo resta disponibile.</string>
     <string name="senko_neural_unsupported">Voce neurale non disponibile per dispositivo o lingua.</string>
+    <string name="senko_neural_repair">Ripara la voce (usa Internet)</string>
+    <string name="senko_neural_installing">Installazione del modello vocale. Attendi e riprova.</string>
 </resources>

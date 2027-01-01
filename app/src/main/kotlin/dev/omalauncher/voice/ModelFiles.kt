@@ -87,6 +87,36 @@ internal class ModelFiles(
     @Volatile private var cancelled = false
     private var downloadOwner: Any? = null
     private val transferGate = SpeechTransferGate()
+    private val integrityLock = Any()
+    @Volatile private var transferActive = false
+    @Volatile var contentRevision = 0L
+        private set
+
+    private fun cleanupImports(context: Context) {
+        dir(context).listFiles()?.filter { it.isDirectory && it.name.startsWith(".import-") }?.forEach { it.deleteRecursively() }
+    }
+
+    private fun marker(context: Context) = File(dir(context), ".verified-supertonic")
+
+    private fun markVerified(context: Context) {
+        val target = marker(context)
+        val stage = File(target.parentFile, target.name + ".part")
+        stage.writeText(parts.joinToString("\n") { it.name + " " + it.sha256 })
+        Files.move(stage.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    fun <T> withVerifiedFiles(context: Context, use: () -> T): T = synchronized(integrityLock) {
+        check(!transferActive) { "Voice model transfer in progress" }
+        cleanupImports(context)
+        check(parts.all { part ->
+            val actual = file(context, part)
+            actual.isFile && actual.length() == part.size && sha256(actual, false) == part.sha256
+        }) { "Voice model integrity check failed; import or repair from settings" }
+        markVerified(context)
+        use()
+    }
+
+    fun transferring() = transferActive
 
     private val main = Handler(Looper.getMainLooper())
 
@@ -96,8 +126,9 @@ internal class ModelFiles(
     ): String = Formatter.formatShortFileSize(context, bytes)
 
     @MainThread
-    fun download(context: Context, owner: Any? = null) {
+    fun download(context: Context, owner: Any? = null, repair: Boolean = false) {
         if (!transferGate.beginDownload()) return
+        transferActive = true
         val app = context.applicationContext
         cancelled = false
         downloadOwner = owner
@@ -107,7 +138,12 @@ internal class ModelFiles(
         Thread({
             val failed =
                 try {
-                    fetchAll(app)
+                    if (repair) synchronized(integrityLock) {
+                        cleanupImports(app)
+                        marker(app).delete()
+                    }
+                    fetchAll(app, repair)
+                    if (repair) synchronized(integrityLock) { markVerified(app) }
                     null
                 } catch (e: Exception) {
                     if (!cancelled) Log.w(tag, "download failed", e)
@@ -118,6 +154,7 @@ internal class ModelFiles(
                 if (transferGate.finishDownload()) {
                     startDelete(app)
                 } else {
+                    transferActive = false
                     downloading = false
                     changes++
                     if (!cancelled && failed == null) setOn(app, true) else if (!cancelled) error = failed
@@ -133,6 +170,7 @@ internal class ModelFiles(
             return
         }
         if (!transferGate.beginDownload()) return
+        transferActive = true
         val app = context.applicationContext
         cancelled = false
         downloadOwner = null
@@ -144,6 +182,7 @@ internal class ModelFiles(
             var stage: File? = null
             val failed = try {
                 val destination = dir(app).apply { mkdirs() }
+                synchronized(integrityLock) { cleanupImports(app) }
                 if (destination.usableSpace < size + SPARE) throw IOException(app.getString(R.string.voice_parakeet_space, size(app, size)))
                 val temp = Files.createTempDirectory(destination.toPath(), ".import-").toFile()
                 stage = temp
@@ -159,10 +198,15 @@ internal class ModelFiles(
                     }
                 })
                 checkCancelled()
-                for (part in parts) {
-                    val target = file(app, part)
-                    target.parentFile?.mkdirs()
-                    Files.move(File(temp, part.name).toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                synchronized(integrityLock) {
+                    marker(app).delete()
+                    contentRevision++
+                    for (part in parts) {
+                        val target = file(app, part)
+                        target.parentFile?.mkdirs()
+                        Files.move(File(temp, part.name).toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    }
+                    markVerified(app)
                 }
                 null
             } catch (e: Exception) {
@@ -174,6 +218,7 @@ internal class ModelFiles(
                 checking = false
                 if (transferGate.finishDownload()) startDelete(app)
                 else {
+                    transferActive = false
                     downloading = false
                     changes++
                     if (!cancelled) {
@@ -199,6 +244,7 @@ internal class ModelFiles(
         cancel()
         error = null
         if (start) {
+            transferActive = true
             downloading = true
             startDelete(context.applicationContext)
         }
@@ -208,10 +254,14 @@ internal class ModelFiles(
         val dir = dir(context)
         Thread({
             val failure = runCatching {
-                check(!dir.exists() || dir.deleteRecursively()) { "Could not remove model files." }
+                synchronized(integrityLock) {
+                    contentRevision++
+                    check(!dir.exists() || dir.deleteRecursively()) { "Could not remove model files." }
+                }
             }.exceptionOrNull()
             main.post {
                 transferGate.finishDelete()
+                transferActive = false
                 downloading = false
                 checking = false
                 done = parts.sumOf { have(context, it) }
@@ -229,7 +279,7 @@ internal class ModelFiles(
         return if (f.length() == part.size) part.size else File(f.path + PARTIAL).length().takeIf { it <= part.size } ?: 0L
     }
 
-    private fun fetchAll(context: Context) {
+    private fun fetchAll(context: Context, repair: Boolean = false) {
         val missing = remainingDownloadBytes(context)
         val free = dir(context).apply { mkdirs() }.usableSpace
         if (free < missing + SPARE) throw IOException(context.getString(R.string.voice_parakeet_space, size(context, missing)))
@@ -237,7 +287,7 @@ internal class ModelFiles(
         for (part in parts) {
             checkCancelled()
             val start = before
-            fetch(context, part) { n -> main.post { done = start + n } }
+            fetch(context, part, repair) { n -> main.post { done = start + n } }
             before += part.size
         }
     }
@@ -245,11 +295,12 @@ internal class ModelFiles(
     private fun fetch(
         context: Context,
         part: Part,
+        repair: Boolean,
         progress: (Long) -> Unit,
     ) {
         checkCancelled()
         val target = file(context, part)
-        if (target.length() == part.size) return progress(part.size)
+        if (target.length() == part.size && (!repair || sha256(target) == part.sha256)) return progress(part.size)
         target.parentFile?.mkdirs()
         val partial = File(target.path + PARTIAL)
         var have = partial.length()
@@ -308,19 +359,23 @@ internal class ModelFiles(
             partial.delete()
             throw IOException(context.getString(R.string.voice_parakeet_damaged))
         }
-        if (!partial.renameTo(target)) throw IOException("can't rename $partial")
+        synchronized(integrityLock) {
+            if (folder == "tts") marker(context).delete()
+            if (!partial.renameTo(target)) throw IOException("can't rename $partial")
+            contentRevision++
+        }
     }
 
     private fun checkCancelled() {
         if (cancelled) throw IOException("cancelled")
     }
 
-    private fun sha256(file: File): String {
+    private fun sha256(file: File, honourTransferCancellation: Boolean = true): String {
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
             val buffer = ByteArray(1024 * 1024)
             while (true) {
-                checkCancelled()
+                if (honourTransferCancellation) checkCancelled()
                 val n = input.read(buffer)
                 if (n < 0) break
                 digest.update(buffer, 0, n)

@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">Giọng nói cục bộ khác đang phát. Thử lại.</string>
     <string name="senko_neural_failed">Không tạo được giọng nói. Văn bản vẫn còn.</string>
     <string name="senko_neural_unsupported">Giọng thần kinh không khả dụng cho thiết bị hoặc ngôn ngữ này.</string>
+    <string name="senko_neural_repair">Sửa giọng nói (dùng Internet)</string>
+    <string name="senko_neural_installing">Mô hình giọng nói đang được cài đặt. Chờ và thử lại.</string>
 </resources>

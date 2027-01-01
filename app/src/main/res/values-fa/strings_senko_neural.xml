@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">صدای محلی دیگری در حال پخش است. دوباره تلاش کن.</string>
     <string name="senko_neural_failed">پخش صدای عصبی ناموفق بود. متن همچنان موجود است.</string>
     <string name="senko_neural_unsupported">صدای عصبی برای این دستگاه یا زبان در دسترس نیست.</string>
+    <string name="senko_neural_repair">ترمیم صدا (با اینترنت)</string>
+    <string name="senko_neural_installing">مدل صدا در حال نصب است. صبر کن و دوباره تلاش کن.</string>
 </resources>

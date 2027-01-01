@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">其他本地语音正在播放，请重试。</string>
     <string name="senko_neural_failed">语音生成失败，文本仍可查看。</string>
     <string name="senko_neural_unsupported">此设备或语言不支持神经语音。</string>
+    <string name="senko_neural_repair">修复语音（使用互联网）</string>
+    <string name="senko_neural_installing">正在安装语音模型，请稍后重试。</string>
 </resources>

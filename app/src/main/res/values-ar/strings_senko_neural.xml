@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">هناك صوت محلي آخر يتحدث. حاول مرة أخرى.</string>
     <string name="senko_neural_failed">تعذر نطق الرد. النص لا يزال متاحًا.</string>
     <string name="senko_neural_unsupported">الصوت العصبي غير متاح للجهاز أو اللغة.</string>
+    <string name="senko_neural_repair">إصلاح الصوت (عبر الإنترنت)</string>
+    <string name="senko_neural_installing">يتم تثبيت نموذج الصوت. انتظر وحاول مجددًا.</string>
 </resources>

@@ -68,6 +68,7 @@ internal fun senkoLocalVoiceIssue(
     val model = dev.omalauncher.voice.SupertonicModel
     return when {
         !model.nativeSupported || !model.speaks(java.util.Locale.forLanguageTag(language).language) -> R.string.senko_neural_unsupported
+        model.files.transferring() -> R.string.senko_neural_installing
         !model.files.downloaded(context) -> R.string.senko_neural_missing
         !model.files.on(context) -> R.string.senko_neural_disabled
         !budget -> R.string.senko_neural_paused

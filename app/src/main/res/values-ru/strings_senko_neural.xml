@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">Другой локальный голос уже говорит. Попробуй ещё раз.</string>
     <string name="senko_neural_failed">Не удалось озвучить. Текст ответа доступен.</string>
     <string name="senko_neural_unsupported">Нейроголос недоступен для этого устройства или языка.</string>
+    <string name="senko_neural_repair">Восстановить голос (через интернет)</string>
+    <string name="senko_neural_installing">Модель голоса устанавливается. Подожди и повтори.</string>
 </resources>

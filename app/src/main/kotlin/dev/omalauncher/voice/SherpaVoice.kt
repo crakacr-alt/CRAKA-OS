@@ -27,11 +27,10 @@ import kotlin.math.abs
  */
 internal class SherpaVoice(
     private val context: Context,
-    private val chunk: () -> Unit,
+    private val chunk: (Int) -> Unit,
     private val playback: (Int, Boolean) -> Unit,
     private val mouth: (Int, MouthShape) -> Unit,
-    private val done: () -> Unit,
-    private val failed: () -> Unit,
+    private val done: (Int, Boolean) -> Unit,
 ) {
     private class Job(
         val text: String,
@@ -41,6 +40,7 @@ internal class SherpaVoice(
         val generation: Int,
         val last: Boolean,
         val trackMouth: Boolean = false,
+        val ticket: NeuralVoiceTicket? = null,
     )
 
     private val queue = LinkedBlockingQueue<Job>()
@@ -50,6 +50,7 @@ internal class SherpaVoice(
     private var thread: Thread? = null
 
     private var loaded: OfflineTts? = null
+    private var loadedRevision = -1L
 
     @Volatile private var track: AudioTrack? = null
 
@@ -70,17 +71,23 @@ internal class SherpaVoice(
         val now = generation
         val starts = queue.none { it.text.isNotEmpty() } && pieces.none { it.generation == now } && playing != now
         val parts = parts(text, starts)
-        // Nothing to say: done at once, or Voice waits for it.
-        if (parts.isEmpty()) return done()
-        parts.forEachIndexed { i, part -> queue += Job(part, language, rate, voice, now, last = i == parts.lastIndex, trackMouth = trackMouth) }
+        val ticket = NeuralVoiceTicket(now)
+        if (parts.isEmpty()) {
+            ticket.fail()
+            if (ticket.complete() && isCurrent(now)) done(now, false)
+            return
+        }
+        parts.forEachIndexed { i, part -> queue += Job(part, language, rate, voice, now, last = i == parts.lastIndex, trackMouth = trackMouth, ticket = ticket) }
         ensure()
     }
 
     fun isCurrent(id: Int) = id == generation
+    fun currentGeneration() = generation
 
     fun stop() {
         generation++
         queue.clear()
+        pieces.clear()
         mouthSegments.clear()
         track?.let {
             runCatching {
@@ -103,28 +110,40 @@ internal class SherpaVoice(
             val job = queue.poll(IDLE_MIN, TimeUnit.MINUTES)
             if (job == null || !SupertonicModel.files.downloaded(context)) letGo()
             if (job == null) continue
-            var rate = 0
+            val ticket = job.ticket
+            if (job.generation != generation || ticket?.isActive() == false) continue
             try {
-                if (job.generation == generation) rate = read(job)
+                val rate = read(job)
+                if (job.last && ticket != null && isCurrent(ticket.generation) && ticket.isActive()) {
+                    pieces += Piece(null, rate, job.generation, ticket = ticket)
+                }
             } catch (e: Throwable) {
                 Log.w(TAG, "reading failed", e)
-                if (job.text.isNotEmpty() && job.generation == generation) failed()
+                if (ticket != null && isCurrent(ticket.generation)) {
+                    ticket.fail()
+                    pieces += Piece(null, 0, job.generation, ticket = ticket)
+                }
             }
-            if (job.last) pieces += Piece(null, rate, job.generation)
         }
     }
 
     private fun letGo() {
         val tts = loaded ?: return
         loaded = null
+        loadedRevision = -1L
         runCatching { tts.release() }
         Log.i(TAG, "model let go")
     }
 
     private fun load(): OfflineTts {
-        loaded?.let { return it }
+        val files = SupertonicModel.files
+        check(!files.transferring()) { "Voice model transfer in progress" }
+        loaded?.let {
+            if (loadedRevision == files.contentRevision) return it
+            letGo()
+        }
         // A missing or half-deleted file can abort the process in the native code, not throw.
-        check(SupertonicModel.files.downloaded(context)) { "Supertonic isn't downloaded" }
+        check(files.downloaded(context)) { "Supertonic isn't downloaded" }
         val began = SystemClock.elapsedRealtime()
         val dir = SupertonicModel.dir(context)
         fun f(name: String) = File(dir, name).path
@@ -142,15 +161,19 @@ internal class SherpaVoice(
                     ),
                 numThreads = THREADS,
             )
-        val tts = OfflineTts(null, OfflineTtsConfig(model = config))
-        Log.i(TAG, "loaded in ${SystemClock.elapsedRealtime() - began} ms")
-        loaded = tts
-        return tts
+        return files.withVerifiedFiles(context) {
+            val tts = OfflineTts(null, OfflineTtsConfig(model = config))
+            Log.i(TAG, "loaded in ${SystemClock.elapsedRealtime() - began} ms")
+            loaded = tts
+            loadedRevision = files.contentRevision
+            tts
+        }
     }
 
     private fun read(job: Job): Int {
         val tts = load()
         val rate = tts.sampleRate()
+        check(rate > 0) { "Invalid speech sample rate" }
         if (job.text.isEmpty()) return rate
         val began = SystemClock.elapsedRealtime()
         val audio =
@@ -163,13 +186,15 @@ internal class SherpaVoice(
                 callback =
                     object : (FloatArray) -> Int {
                         // The whole text comes in one call; the audio is taken from the result. 0 stops it.
-                        override fun invoke(samples: FloatArray): Int = if (job.generation == generation) 1 else 0
+                        override fun invoke(samples: FloatArray): Int = if (job.generation == generation && job.ticket?.isActive() != false) 1 else 0
                     },
             )
         val samples = trim(audio.samples, rate, ends(job.text))
-        if (job.generation == generation && samples.isNotEmpty()) {
+        val ticket = job.ticket
+        if (job.generation == generation && ticket != null && ticket.isActive()) {
+            check(samples.isNotEmpty() && samples.all(Float::isFinite)) { "No usable speech samples" }
             val shape = if (job.trackMouth) AudioMouth(job.text, job.language, samples, rate) else null
-            pieces += Piece(samples, rate, job.generation, job.rate, shape)
+            pieces += Piece(samples, rate, job.generation, job.rate, shape, ticket)
         }
         Log.i(TAG, "${job.text.length} characters: ${samples.size * 1000L / rate} ms of speech in ${SystemClock.elapsedRealtime() - began} ms")
         return rate
@@ -195,6 +220,7 @@ internal class SherpaVoice(
         val generation: Int,
         val speed: Float = 1f,
         val mouth: AudioMouth? = null,
+        val ticket: NeuralVoiceTicket,
     )
 
     private val pieces = LinkedBlockingQueue<Piece>()
@@ -232,36 +258,44 @@ internal class SherpaVoice(
      * A reply gets a stream of its own, the way Android's engine does it, and starts with a little silence while the
      * speaker wakes.
      */
+    private fun finish(ticket: NeuralVoiceTicket, success: Boolean) {
+        if (!success) ticket.fail()
+        if (ticket.complete() && isCurrent(ticket.generation)) {
+            playback(ticket.generation, false)
+            done(ticket.generation, !ticket.failed())
+        }
+    }
+
+    private fun active(piece: Piece) = isCurrent(piece.generation) && piece.ticket.isActive()
+
     private fun play() {
         while (true) {
             val piece = pieces.take()
-            val samples = piece.samples
-            if (samples == null) {
+            if (!isCurrent(piece.generation) || piece.ticket.completed()) continue
+            if (piece.samples == null) {
                 try {
-                    val out = track
-                    if (out != null && piece.generation == generation) {
+                    if (piece.ticket.isActive()) {
+                        val out = track ?: error("No speech playback")
                         drain(out, piece)
-                        if (pieces.isEmpty() && queue.none { it.text.isNotEmpty() }) close()
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "playing failed", e)
-                    close()
+                    piece.ticket.fail()
                 } finally {
-                    if (isCurrent(piece.generation)) {
-                        playback(piece.generation, false)
-                        done()
-                    }
+                    close()
+                    finish(piece.ticket, !piece.ticket.failed())
                 }
                 continue
             }
-            if (piece.generation != generation) continue
+            if (!active(piece)) continue
             try {
-                write(samples, piece)
+                write(piece.samples, piece)
             } catch (e: Exception) {
-                Log.w(TAG, "playing failed", e)
-                playback(piece.generation, false)
-                failed()
-                close()
+                if (isCurrent(piece.generation)) {
+                    Log.w(TAG, "playing failed", e)
+                    close()
+                    finish(piece.ticket, false)
+                }
             }
         }
     }
@@ -270,7 +304,9 @@ internal class SherpaVoice(
         samples: FloatArray,
         piece: Piece,
     ) {
+        if (playing != piece.generation && track != null) close()
         val out = track(piece.rate)
+        check(out.state == AudioTrack.STATE_INITIALIZED) { "Audio output unavailable" }
         playing = piece.generation
         val starting = out.playState != AudioTrack.PLAYSTATE_PLAYING
         if (starting) {
@@ -278,8 +314,7 @@ internal class SherpaVoice(
             written = 0
             runCatching { out.playbackParams = PlaybackParams().setSpeed(piece.speed).setPitch(1f) }.onFailure { Log.w(TAG, "can't play at ${piece.speed}x", it) }
             val lead = FloatArray(piece.rate * LEAD_MS / 1000)
-            out.write(lead, 0, lead.size, AudioTrack.WRITE_BLOCKING)
-            written += lead.size
+            written += writeFrames(out, lead, piece, false)
         }
         piece.mouth?.let { shapes ->
             mouthSegments.add(MouthSegment(written, written + samples.size, piece.generation, shapes))
@@ -288,33 +323,45 @@ internal class SherpaVoice(
                 out.positionNotificationPeriod = piece.rate / 50
             }
         }
-        val step = piece.rate / 4
-        var at = 0
-        while (at < samples.size && piece.generation == generation) {
-            val n = out.write(samples, at, minOf(step, samples.size - at), AudioTrack.WRITE_BLOCKING)
-            // An error code: the stream is gone (stopped, its output went away).
-            if (n <= 0) break
-            at += n
-            written += n
-            if (at == n) {
-                if (starting) {
-                    val until = SystemClock.elapsedRealtime() + LEAD_MS * 2
-                    val lead = piece.rate * LEAD_MS / 1000
-                    while (isCurrent(piece.generation) && SystemClock.elapsedRealtime() < until &&
-                        (out.playbackHeadPosition.toLong() and 0xffffffffL) < lead) SystemClock.sleep(10)
-                }
-                if (isCurrent(piece.generation)) playback(piece.generation, true)
-            }
-            chunk()
-        }
+        written += writeFrames(out, samples, piece, true)
     }
 
-    private fun drain(
-        out: AudioTrack,
-        piece: Piece,
-    ) {
-        val until = SystemClock.elapsedRealtime() + 1500
-        while (piece.generation == generation && SystemClock.elapsedRealtime() < until && (out.playbackHeadPosition.toLong() and 0xffffffffL) < written) SystemClock.sleep(20)
+    private fun writeFrames(out: AudioTrack, samples: FloatArray, piece: Piece, voiced: Boolean): Int {
+        var at = 0
+        var until = SystemClock.elapsedRealtime() + STALL_MS
+        while (at < samples.size && active(piece)) {
+            val n = out.write(samples, at, minOf(piece.rate / 4, samples.size - at).coerceAtLeast(1), AudioTrack.WRITE_NON_BLOCKING)
+            check(n >= 0) { "Audio write failed: $n" }
+            if (n == 0) {
+                check(SystemClock.elapsedRealtime() < until) { "Audio write stalled" }
+                SystemClock.sleep(10)
+                continue
+            }
+            if (voiced && at == 0 && active(piece)) {
+                val lead = piece.rate * LEAD_MS / 1000
+                val leadUntil = SystemClock.elapsedRealtime() + LEAD_MS * 2
+                while (active(piece) && SystemClock.elapsedRealtime() < leadUntil &&
+                    (out.playbackHeadPosition.toLong() and 0xffffffffL) < lead) SystemClock.sleep(10)
+                if (active(piece)) playback(piece.generation, true)
+            }
+            at += n
+            until = SystemClock.elapsedRealtime() + STALL_MS
+            if (voiced && active(piece)) chunk(piece.generation)
+        }
+        return at
+    }
+
+    private fun drain(out: AudioTrack, piece: Piece) {
+        var previous = out.playbackHeadPosition.toLong() and 0xffffffffL
+        var until = SystemClock.elapsedRealtime() + STALL_MS
+        while (active(piece) && previous < written) {
+            check(SystemClock.elapsedRealtime() < until) { "Audio drain stalled" }
+            SystemClock.sleep(20)
+            val at = out.playbackHeadPosition.toLong() and 0xffffffffL
+            if (at > previous) until = SystemClock.elapsedRealtime() + STALL_MS
+            previous = at
+        }
+        if (isCurrent(piece.generation)) check(piece.ticket.failed() || previous >= written) { "Audio not fully played" }
     }
 
     private fun close() {
@@ -337,6 +384,7 @@ internal class SherpaVoice(
         private const val LEAD_MS = 300
 
         private const val IDLE_MIN = 5L
+        private const val STALL_MS = 5000L
 
         const val MOST = 200
 

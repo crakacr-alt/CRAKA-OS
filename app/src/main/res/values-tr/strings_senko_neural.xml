@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">Başka bir yerel ses konuşuyor. Tekrar dene.</string>
     <string name="senko_neural_failed">Ses üretilemedi. Metin hâlâ kullanılabilir.</string>
     <string name="senko_neural_unsupported">Bu cihaz veya dil için sinir ağı sesi yok.</string>
+    <string name="senko_neural_repair">Sesi onar (internet kullanır)</string>
+    <string name="senko_neural_installing">Ses modeli yükleniyor. Bekle ve tekrar dene.</string>
 </resources>

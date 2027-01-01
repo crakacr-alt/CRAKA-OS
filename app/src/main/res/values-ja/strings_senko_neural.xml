@@ -11,4 +11,6 @@
     <string name="senko_neural_busy">別のローカル音声が再生中です。再試行してください。</string>
     <string name="senko_neural_failed">音声の生成に失敗しました。テキストは表示されています。</string>
     <string name="senko_neural_unsupported">この端末または言語ではニューラル音声は利用できません。</string>
+    <string name="senko_neural_repair">音声を修復（インターネット使用）</string>
+    <string name="senko_neural_installing">音声モデルをインストール中です。待って再試行してください。</string>
 </resources>
