@@ -35,6 +35,8 @@ class CoreRuntimeRecoveryTest {
         assertEquals(CoreStartupProblem.Model, coreStartupProblem("unknown model architecture"))
         assertNull(coreStartupProblem("api-key=REDACTED local prompt"))
         assertNull(coreStartupProblem("model loaded"))
+        assertNull(coreStartupProblem("proot warning: permission denied reading proc metadata"))
+        assertNull(coreStartupProblem("GLIBC_2.38 compatibility probe"))
     }
 
     @Test fun recoveryNeverRaisesResourcesOrRetriesIncompatibleFiles() {
@@ -46,5 +48,17 @@ class CoreRuntimeRecoveryTest {
         assertTrue(coreStartupRetry(CoreStartupProblem.Port))
         assertFalse(coreStartupRetry(CoreStartupProblem.Model))
         assertFalse(coreStartupRetry(CoreStartupProblem.Engine))
+    }
+    @Test fun startupReadinessRequiresExactStructuredModelId() {
+        assertTrue(coreReadyModel("""{"data":[{"id":"qwen3.5-0.8b"}]}""", "qwen3.5-0.8b"))
+        assertFalse(coreReadyModel("""{"data":[{"id":"other-qwen3.5-0.8b"}]}""", "qwen3.5-0.8b"))
+        assertFalse(coreReadyModel("""{"error":"qwen3.5-0.8b"}""", "qwen3.5-0.8b"))
+        assertFalse(coreReadyModel("not-json", "qwen3.5-0.8b"))
+    }
+
+    @Test fun popupHasTimeForOneStartupRetryAndGeneration() {
+        assertTrue(coreAssistantDeadline(false) >= CORE_STARTUP_ATTEMPT_MS * 2 + 90_000L)
+        assertTrue(coreAssistantDeadline(true) > coreAssistantDeadline(false))
+        assertEquals(CORE_LOCAL_REPLY_MS, coreAssistantDeadline(false))
     }
 }

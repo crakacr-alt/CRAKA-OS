@@ -12,6 +12,8 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 import java.net.Proxy
 import java.net.URI
 import java.util.UUID
@@ -77,12 +79,12 @@ internal fun corePause(device: CoreDevice, bytes: Long? = null): CorePause? = wh
 
 internal fun coreInferenceAllowed(device: CoreDevice): Boolean = corePause(device) == null
 
-private fun CorePause.failure(context: Context): IOException = IOException(context.getString(when (this) {
+private fun CorePause.failure(context: Context): CoreLocalFailure = CoreLocalFailure(context, when (this) {
     CorePause.Thermal -> R.string.core_pause_thermal
     CorePause.Battery -> R.string.core_pause_battery
     CorePause.LowMemory -> R.string.core_pause_memory
     CorePause.ModelMemory -> R.string.core_pause_model
-}))
+})
 
 internal fun coreBudget(device: CoreDevice, bytes: Long, profile: CoreProfile): CoreBudget? {
     if (corePause(device, bytes) != null) return null
@@ -142,7 +144,7 @@ internal object CoreInference {
                     if (settings.onPhone) withContext(NonCancellable) {
                         if (releaseAfter) {
                             if (!CorePhoneEngine.releaseProbe(settings.model) && completed)
-                                throw IOException(context.getString(R.string.core_start_stop))
+                                throw CoreLocalFailure(context, R.string.core_start_stop)
                         } else CorePhoneEngine.idle()
                     }
                 }
@@ -302,7 +304,8 @@ internal fun coreStartupProblem(line: String): CoreStartupProblem? {
     return when {
         listOf("out of memory", "cannot allocate memory", "failed to allocate", "allocation failed", "bad_alloc", "not enough memory").any { it in lower } -> CoreStartupProblem.Memory
         listOf("address already in use", "failed to bind", "couldn't bind", "could not bind").any { it in lower } -> CoreStartupProblem.Port
-        listOf("error while loading shared libraries", "cannot open shared object file", "exec format error", "illegal instruction", "glibc_", "permission denied").any { it in lower } -> CoreStartupProblem.Engine
+        listOf("error while loading shared libraries", "cannot open shared object file", "exec format error", "illegal instruction").any { it in lower } ||
+            ("glibc_" in lower && "not found" in lower) -> CoreStartupProblem.Engine
         listOf("unknown model architecture", "unsupported model architecture", "unknown model type", "invalid magic", "wrong number of tensors", "invalid gguf", "model not supported").any { it in lower } -> CoreStartupProblem.Model
         else -> null
     }
@@ -314,15 +317,36 @@ internal fun coreStartupRetry(problem: CoreStartupProblem): Boolean =
 internal fun coreRetryBudget(budget: CoreBudget): CoreBudget =
     CoreBudget(minOf(2, budget.threads), minOf(2048, budget.context))
 
-private class CoreStartupFailure(val problem: CoreStartupProblem, context: Context, exitCode: Int? = null) : IOException(
-    context.getString(when (problem) {
+internal const val CORE_STARTUP_ATTEMPT_MS = 75_000L
+internal const val CORE_LOCAL_REPLY_MS = 270_000L
+internal fun coreAssistantDeadline(wantsCloud: Boolean): Long = if (wantsCloud) 420_000L else CORE_LOCAL_REPLY_MS
+
+internal fun coreReadyModel(payload: String, modelId: String): Boolean = runCatching {
+    val data = JSONObject(payload).getJSONArray("data")
+    (0 until minOf(data.length(), 100)).any { data.optJSONObject(it)?.optString("id") == modelId }
+}.getOrDefault(false)
+
+private fun corePortAvailable(): Boolean = runCatching {
+    ServerSocket().use {
+        it.reuseAddress = true
+        it.bind(InetSocketAddress("127.0.0.1", 17483))
+    }
+    true
+}.getOrDefault(false)
+
+internal open class CoreLocalFailure(context: Context, label: Int, exitCode: Int? = null) : IOException(
+    context.getString(label) + (exitCode?.let { " [exit=$it]" } ?: ""),
+)
+
+private class CoreStartupFailure(val problem: CoreStartupProblem, context: Context, exitCode: Int? = null) : CoreLocalFailure(
+    context, when (problem) {
         CoreStartupProblem.Unknown -> R.string.core_start_unknown
         CoreStartupProblem.TimedOut -> R.string.core_start_timeout
         CoreStartupProblem.Memory -> R.string.core_start_memory
         CoreStartupProblem.Port -> R.string.core_start_port
         CoreStartupProblem.Engine -> R.string.core_start_engine
         CoreStartupProblem.Model -> R.string.core_start_model
-    }) + (exitCode?.let { " [exit=$it]" } ?: ""),
+    }, exitCode,
 )
 
 internal object CorePhoneEngine {
@@ -351,8 +375,8 @@ internal object CorePhoneEngine {
                 return@withContext it.token
             }
             if (projectLease?.process?.isAlive == true)
-                throw IOException(context.getString(R.string.core_project_busy))
-            if (!stopNow()) throw IOException(context.getString(R.string.core_start_stop))
+                throw CoreLocalFailure(context, R.string.core_project_busy)
+            if (!stopNow()) throw CoreLocalFailure(context, R.string.core_start_stop)
             suspend fun safeBudget(): CoreBudget {
                 for (i in 0 until 8) {
                     val device = coreDevice(context)
@@ -366,12 +390,12 @@ internal object CorePhoneEngine {
                     ?: throw requireNotNull(corePause(device, model.bytes)).failure(context)
             }
             val budget = safeBudget()
-            check(File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").canExecute()) {
-                "Install the local engine in AI Models."
-            }
+            if (!File(modelDir(runtime.proot), "$CORE_ENGINE_DIR/llama-server").canExecute())
+                throw CoreLocalFailure(context, R.string.core_start_engine)
             val path = "/root/$CORE_MODEL_HOME/$CORE_ENGINE_DIR"
             val file = "/root/$CORE_MODEL_HOME/${model.fileName}"
             suspend fun attempt(attemptBudget: CoreBudget): String {
+                if (!corePortAvailable()) throw CoreStartupFailure(CoreStartupProblem.Port, context)
                 val token = UUID.randomUUID().toString()
                 val command = "cd ${shellQuote(path)} && export LD_LIBRARY_PATH=${shellQuote(path)} && exec ./llama-server" +
                     " --host 127.0.0.1 --port 17483 --api-key ${shellQuote(token)} --alias ${shellQuote(model.id)}" +
@@ -406,7 +430,7 @@ internal object CorePhoneEngine {
             } catch (e: CoreStartupFailure) {
                 if (!coreStartupRetry(e.problem)) throw e
                 delay(500)
-                if (!stopNow()) throw IOException(context.getString(R.string.core_start_stop))
+                if (!stopNow()) throw CoreLocalFailure(context, R.string.core_start_stop)
                 attempt(coreRetryBudget(safeBudget()))
             }
         }
@@ -416,7 +440,7 @@ internal object CorePhoneEngine {
         process: Process, token: String, modelId: String, context: Context,
         problem: AtomicReference<CoreStartupProblem>, reader: Thread,
     ) {
-        val deadline = SystemClock.elapsedRealtime() + 75_000L
+        val deadline = SystemClock.elapsedRealtime() + CORE_STARTUP_ATTEMPT_MS
         while (SystemClock.elapsedRealtime() < deadline) {
             currentCoroutineContext().ensureActive()
             if (!process.isAlive) {
@@ -431,7 +455,9 @@ internal object CorePhoneEngine {
             conn.instanceFollowRedirects = false
             conn.setRequestProperty("Authorization", "Bearer $token")
             try {
-                if (conn.responseCode in 200..299 && conn.inputStream.use { modelId in it.readBoundedBytes(64_000).decodeToString() }) return
+                if (conn.responseCode in 200..299 && conn.inputStream.use {
+                        coreReadyModel(it.readBoundedBytes(64_000).decodeToString(), modelId)
+                    } && process.isAlive) return
             } catch (_: IOException) {
                 Unit
             } finally {

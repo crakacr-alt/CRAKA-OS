@@ -484,7 +484,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 } else {
                     val settings = readModelSettings(app)
                     if (!settings.onPhone) { failure(tr("Выбери модель на телефоне в CRAKA AI. Сеть не используется.", "Select an on-device model in CRAKA AI. Network not used.")); return@launch }
-                    result = withTimeout(if (senkoRoute(senkoMode(prefs), text).wantsCloud) 270_000L else 90_000L) {
+                    result = withTimeout(coreAssistantDeadline(senkoRoute(senkoMode(prefs), text).wantsCloud)) {
                         senkoComplete(runtime, app, settings, text, assistantPersona("Senko-san", ru), maxTokens = 512, conversation = conversation).display(ru)
                     }
                 }
@@ -494,6 +494,7 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 if (spoken) speak(result) else if (fromVoice) voiceFinished() else state(senkoEmotion(text), tr("ГОТОВА", "READY"))
             } catch (_: TimeoutCancellationException) { failure(tr("Модель не ответила вовремя", "Model timed out")) }
             catch (e: CancellationException) { throw e }
+            catch (e: CoreLocalFailure) { failure(e.message.orEmpty().take(240)) }
             catch (_: Exception) { failure(tr("Действие или локальная модель недоступны. Проверь CRAKA AI.", "Action or local model unavailable. Check CRAKA AI.")) }
             finally { if (generation === coroutineContext[Job]) generation = null }
         }

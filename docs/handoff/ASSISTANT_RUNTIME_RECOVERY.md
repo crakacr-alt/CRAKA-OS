@@ -20,3 +20,12 @@ This checks policy, classification, command parsing and cancellation at JVM leve
 3. Reproduce the 0.8B startup exit. Confirm the bounded category and exit code, at most one smaller-budget retry, no secret or raw log disclosure and no abandoned process. Record the actual runtime cause; this patch does not prove which cause occurred in the supplied device screenshot.
 4. Keep a project model running, try another setup model, and verify an informative refusal rather than terminating the project.
 5. Update over the current signed package only after application ID, increasing version code, certificate continuity and data-preserving update have been verified independently.
+
+## Follow-up after inspecting all six supplied device screenshots
+
+- The full assistant screenshot shows bare `ютуб` reaching Qwen and failing at engine startup. The explicit local app alias now bypasses inference.
+- The compact assistant screenshot shows the old generic error masking the actual cause. It now surfaces fixed, localized on-device startup/safety error categories without raw engine output. Unknown exceptions still use a generic message.
+- The setup screenshots show Qwen 0.8B startup exit, and a later successful 0.8B probe followed by a Qwen 4B safety pause (two screenshots duplicate the same result). A separate screenshot shows the expected in-progress sequential probe state. Releasing ordinary servers between probes avoids holding 0.8B during 4B startup; a genuine 4B safety pause is intentionally not overridden.
+- The compact voice session deadline now allows the two bounded 75-second startup attempts plus inference, instead of cancelling at 90 seconds. Startup verifies the exact structured model ID and refuses to launch on an occupied local port; unrelated PRoot warnings or benign GLIBC diagnostic text no longer imply engine incompatibility.
+
+New regression cases cover exact model readiness and the outer deadline. The actual causes of the supplied engine exits and 4B pause remain unknown until the matching device logs/run are observed. The integrated Android candidate must pass its own Gradle/CI and physical-device tests.
