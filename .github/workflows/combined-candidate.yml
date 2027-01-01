@@ -254,6 +254,7 @@ jobs:
           input_badging=$("$tools/aapt" dump badging "$input")
           grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" <<<"$input_badging"
           grep -q "^native-code:.*'arm64-v8a'" <<<"$input_badging"
+          grep -Fxq "sdkVersion:'29'" <<<"$input_badging"
           if grep -q '^application-debuggable' <<<"$input_badging"; then
             echo 'Input is debuggable; refusing delivery.' >&2
             exit 1
@@ -287,14 +288,15 @@ jobs:
             --out "$out" "$private/aligned.apk"
           stage=verify-public-signature
           echo 'Verifying APK signature and exactly one signing identity'
-          "$tools/apksigner" verify --verbose --print-certs "$out" > next-evidence/certificate.txt
+          "$tools/apksigner" verify --min-sdk-version 29 --verbose --print-certs "$out" > next-evidence/certificate.txt
           cat next-evidence/certificate.txt
-          python3 - next-evidence/certificate.txt "$signer_sha" <<'PYCODE'
+          python3 - next-evidence/certificate.txt "$signer_sha" 29 <<'PYCODE'
           import collections, pathlib, re, sys
           report = pathlib.Path(sys.argv[1]).read_text()
           expected = sys.argv[2].lower()
+          min_sdk = int(sys.argv[3])
           lines = [line for line in report.splitlines() if "certificate SHA-256 digest:" in line]
-          pattern = re.compile(r"^(?:(V[1-4](?:\.1)?) Signer(?: #(\d+))?:?|Signer #(\d+)) certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$")
+          pattern = re.compile(r"^(?:(V[1-4](?:\.[012])?) Signer(?: #(\d+))?:?|Signer #(\d+)) certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$")
           groups = collections.Counter()
           for line in lines:
               match = pattern.fullmatch(line)
@@ -303,18 +305,20 @@ jobs:
               scheme, number, legacy, digest = match.groups()
               if (number or legacy or "1") != "1" or digest.lower() != expected:
                   raise SystemExit("Unexpected APK signer identity")
-              groups[scheme or "legacy"] += 1
+              scheme = scheme.removesuffix(".0") if scheme else "legacy"
+              groups[scheme] += 1
           if not groups or any(count != 1 for count in groups.values()):
               raise SystemExit("APK contains missing or multiple signers in a signature scheme")
-          if not ("V2" in groups or "legacy" in groups):
-              raise SystemExit("No APK v2 signing identity in certificate report")
           if "legacy" in groups and len(groups) != 1:
               raise SystemExit("Ambiguous legacy and scheme-specific signer report")
-          if not re.search(r"^Verified using v2 scheme(?: \([^\r\n]*\))?:\s*true\s*$", report, re.M):
-              raise SystemExit("APK signature scheme v2 is not verified")
-          for count in re.findall(r"^Number of signers:\s*(\d+)\s*$", report, re.M):
-              if count != "1":
-                  raise SystemExit("APK reports multiple signers")
+          def verified(version):
+              return bool(re.search(rf"^Verified using v{version} scheme(?: \([^\r\n]*\))?:\s*true\s*$", report, re.M))
+          v2 = verified("2") and ("V2" in groups or "legacy" in groups)
+          v3 = verified("3") and ("V3" in groups or "legacy" in groups)
+          if not (v2 or (min_sdk >= 28 and v3)):
+              raise SystemExit("No verified APK signature scheme compatible with the minimum SDK")
+          if re.findall(r"^Number of signers:\s*(\d+)\s*$", report, re.M) != ["1"]:
+              raise SystemExit("APK does not report exactly one signer")
           PYCODE
           stage=verify-alignment
           echo 'Verifying signed APK alignment'
@@ -324,6 +328,7 @@ jobs:
           "$tools/aapt" dump badging "$out" > next-evidence/badging.txt
           grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" next-evidence/badging.txt
           grep -q "^native-code:.*'arm64-v8a'" next-evidence/badging.txt
+          grep -Fxq "sdkVersion:'29'" next-evidence/badging.txt
           if grep -q '^application-debuggable' next-evidence/badging.txt; then
             echo 'Signed preview is debuggable; refusing delivery.' >&2
             exit 1
