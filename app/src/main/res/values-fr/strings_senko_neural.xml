@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">Importer le ZIP de la voix locale</string>
+    <string name="senko_neural_import_local">Choisis un ZIP dans le stockage interne ou Téléchargements.</string>
+    <string name="senko_neural_import_failed">ZIP vocal incomplet, endommagé ou incompatible. Vérifie les fichiers originaux.</string>
+    <string name="senko_neural_only">Voix neuronale Supertonic · locale uniquement</string>
+    <string name="senko_neural_missing">Voix neuronale absente. Importe ou télécharge le modèle une fois dans les réglages.</string>
+    <string name="senko_neural_disabled">Voix neuronale désactivée. Active-la dans les réglages.</string>
+    <string name="senko_neural_enable">Activer la voix locale</string>
+    <string name="senko_neural_paused">Voix neuronale en pause : chaleur, batterie ou économie d’énergie.</string>
+    <string name="senko_neural_busy">Une autre voix locale parle. Réessaie.</string>
+    <string name="senko_neural_failed">Échec de la voix neuronale. Le texte reste disponible.</string>
+    <string name="senko_neural_unsupported">Voix neuronale indisponible pour cet appareil ou cette langue.</string>
+</resources>

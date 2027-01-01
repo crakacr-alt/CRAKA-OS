@@ -504,11 +504,18 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
         val ticket = voiceTicket
         val profile = senkoVoiceProfile(prefs)
         val chosenLanguage = if (prefs.getBoolean("voice_auto_language", true)) assistantVoiceLanguage(text, language) else language
-        val soft = prefs.getString("tone_$chosenLanguage", "clear") == "soft"
+        val soft = senkoSoftTone(prefs, profile, chosenLanguage)
         val rate = senkoVoiceRate(profile, soft)
         val spokenText = text.take(2500)
         state(CharacterPose.Think, tr("ГОТОВЛЮ ГОЛОС", "PREPARING VOICE"))
-        if (senkoVoiceBudget(coreDevice(app)) && !runtime.speaker.speaking &&
+        val budget = senkoVoiceBudget(coreDevice(app))
+        if (senkoNeuralOnly(profile)) {
+            senkoLocalVoiceIssue(app, chosenLanguage, budget, runtime.speaker.speaking)?.let {
+                voiceUnavailable(it)
+                return
+            }
+        }
+        if (budget && !runtime.speaker.speaking &&
             runtime.speaker.speakLocally(spokenText, chosenLanguage, senkoVoiceId(prefs, profile, chosenLanguage), rate, trackMouth = true)) {
             localVoiceOwned = true
             voiceJob = scope.launch {
@@ -528,14 +535,21 @@ internal class SenkoVoiceSession(private val app: Context) : VoiceInteractionSes
                 if (!visible || ticket != voiceTicket) return@launch
                 localVoiceOwned = false
                 if (!completed) runtime.speaker.stop()
-                if ((!completed || runtime.speaker.problem != null || !played) && !played)
-                    speakAndroid(spokenText, chosenLanguage, profile, soft, ticket)
-                else if (!completed || runtime.speaker.problem != null) failure(tr("Голос прерван", "Voice interrupted"))
-                else voiceFinished()
+                if (!completed || runtime.speaker.problem != null || !played) {
+                    if (senkoNeuralOnly(profile)) voiceUnavailable(dev.omalauncher.R.string.senko_neural_failed)
+                    else if (!played) speakAndroid(spokenText, chosenLanguage, profile, soft, ticket)
+                    else failure(tr("Голос прерван", "Voice interrupted"))
+                } else voiceFinished()
             }
             return
         }
-        speakAndroid(spokenText, chosenLanguage, profile, soft, ticket)
+        if (senkoNeuralOnly(profile)) voiceUnavailable(dev.omalauncher.R.string.senko_neural_failed)
+        else speakAndroid(spokenText, chosenLanguage, profile, soft, ticket)
+    }
+    private fun voiceUnavailable(reason: Int) {
+        conversationActive = false
+        handler.removeCallbacks(resumeConversation)
+        if (visible) state(CharacterPose.Error, app.getString(reason))
     }
     private fun speakAndroid(text: String, chosenLanguage: String, profile: AssistantVoiceProfile, soft: Boolean, ticket: Long) {
         tts?.shutdown(); tts = null

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">Nhập ZIP giọng nói cục bộ</string>
+    <string name="senko_neural_import_local">Chọn ZIP trong bộ nhớ trong hoặc Tải xuống.</string>
+    <string name="senko_neural_import_failed">ZIP giọng nói thiếu, hỏng hoặc không tương thích. Kiểm tra tệp gốc.</string>
+    <string name="senko_neural_only">Giọng Supertonic thần kinh · chỉ cục bộ</string>
+    <string name="senko_neural_missing">Chưa cài giọng thần kinh. Nhập hoặc tải mô hình một lần trong cài đặt.</string>
+    <string name="senko_neural_disabled">Giọng thần kinh đã tắt. Bật trong cài đặt.</string>
+    <string name="senko_neural_enable">Bật giọng nói cục bộ</string>
+    <string name="senko_neural_paused">Tạm dừng giọng nói: nhiệt độ, pin hoặc tiết kiệm điện.</string>
+    <string name="senko_neural_busy">Giọng nói cục bộ khác đang phát. Thử lại.</string>
+    <string name="senko_neural_failed">Không tạo được giọng nói. Văn bản vẫn còn.</string>
+    <string name="senko_neural_unsupported">Giọng thần kinh không khả dụng cho thiết bị hoặc ngôn ngữ này.</string>
+</resources>

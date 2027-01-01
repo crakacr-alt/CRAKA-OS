@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">lokale stimmen-ZIP importieren</string>
+    <string name="senko_neural_import_local">wähle eine ZIP im internen Speicher oder unter Downloads.</string>
+    <string name="senko_neural_import_failed">stimmen-ZIP unvollständig, beschädigt oder inkompatibel. prüfe die Quelldateien.</string>
+    <string name="senko_neural_only">Supertonic-neuralstimme · nur lokal</string>
+    <string name="senko_neural_missing">neuralstimme fehlt. importiere oder lade das Modell einmal in den Einstellungen.</string>
+    <string name="senko_neural_disabled">neuralstimme aus. aktiviere sie in den Einstellungen.</string>
+    <string name="senko_neural_enable">lokale stimme aktivieren</string>
+    <string name="senko_neural_paused">neuralstimme pausiert: Hitze, Akku oder Energiesparmodus.</string>
+    <string name="senko_neural_busy">eine andere lokale stimme spricht. versuche es erneut.</string>
+    <string name="senko_neural_failed">neuralstimme fehlgeschlagen. der Text bleibt verfügbar.</string>
+    <string name="senko_neural_unsupported">neuralstimme für dieses Gerät oder diese Sprache nicht verfügbar.</string>
+</resources>

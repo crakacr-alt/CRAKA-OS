@@ -65,6 +65,7 @@ open class AssistantActivity : ComponentActivity() {
     private var speechStarting = false
     private var pendingSpeech by mutableStateOf<(() -> Unit)?>(null)
     private var voiceIssue by mutableStateOf(false)
+    private var voiceDiagnostic by mutableStateOf<Int?>(null)
     private var listening by mutableStateOf(false)
     private var parakeet by mutableStateOf<Speech?>(null)
     private val hasMicrophoneSession get() = recognizer != null || parakeet != null
@@ -285,6 +286,7 @@ open class AssistantActivity : ComponentActivity() {
 
     private fun speak(text: String, language: String, detectLanguage: Boolean = true) {
         stopSpeech()
+        voiceDiagnostic = null
         if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
         val profile = voiceProfile()
         val locale = if (detectLanguage && preferences.getBoolean("voice_auto_language", true))
@@ -293,13 +295,23 @@ open class AssistantActivity : ComponentActivity() {
         val battery = getSystemService(android.os.BatteryManager::class.java)
         val budget = !power.isPowerSaveMode && power.currentThermalStatus < android.os.PowerManager.THERMAL_STATUS_SEVERE &&
             battery.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) !in 0..10
+        if (senkoNeuralOnly(profile)) {
+            voiceDiagnostic = senkoLocalVoiceIssue(this, locale, budget, runtime.speaker.speaking)
+            if (voiceDiagnostic != null) {
+                voiceIssue = true
+                return
+            }
+        }
         if (budget && !runtime.speaker.speaking &&
-            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), senkoVoiceRate(profile, preferences.getString("tone_$locale", "clear") == "soft"), trackMouth = true)) {
+            runtime.speaker.speakLocally(text.take(2500), locale, localVoiceId(profile, locale), senkoVoiceRate(profile, senkoSoftTone(preferences, profile, locale)), trackMouth = true)) {
             localReply = true
             voiceIssue = false
             return
         }
-        prepareSpeech { speakThroughAndroid(text, locale, profile) }
+        if (senkoNeuralOnly(profile)) {
+            voiceDiagnostic = R.string.senko_neural_failed
+            voiceIssue = true
+        } else prepareSpeech { speakThroughAndroid(text, locale, profile) }
     }
 
     private fun speakThroughAndroid(text: String, language: String, profile: AssistantVoiceProfile) {
@@ -374,6 +386,18 @@ open class AssistantActivity : ComponentActivity() {
         var localVoice by remember(profile, language) { mutableIntStateOf(localVoiceId(profile, language)) }
         val ttsFiles = SupertonicModel.files
         val installedTts = remember(ttsFiles.changes) { SupertonicModel.nativeSupported && ttsFiles.downloaded(this) }
+        val neuralOn = ttsFiles.on(this)
+        LaunchedEffect(ttsFiles.changes, neuralOn, profile) {
+            if (voiceDiagnostic != null) {
+                voiceDiagnostic = null
+                voiceIssue = false
+            }
+        }
+        val importVoice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode == android.app.Activity.RESULT_OK) {
+                result.data?.data?.let { uri -> ttsFiles.importLocalZip(this, uri) }
+            }
+        }
         val speechFiles = ParakeetModel.files
         val installedSpeech = remember(speechFiles.changes) { speechFiles.downloaded(this) }
         val microphoneAvailable = offlineRecognition || SupertonicModel.nativeSupported && installedSpeech && speechFiles.on(this)
@@ -386,9 +410,9 @@ open class AssistantActivity : ComponentActivity() {
             }
         }
         var voiceName by remember(language) { mutableStateOf(preferences.getString("voice_$language", null)) }
-        var softTone by remember(language) { mutableStateOf(preferences.getString("tone_$language", "clear") == "soft") }
-        val voices = remember(configure, language, speechReady) { if (configure) availableVoices(language) else emptyList() }
-        LaunchedEffect(configure) { if (configure) prepareSpeech() }
+        var softTone by remember(profile, language) { mutableStateOf(senkoSoftTone(preferences, profile, language)) }
+        val voices = remember(configure, profile, language, speechReady) { if (configure && !senkoNeuralOnly(profile)) availableVoices(language) else emptyList() }
+        LaunchedEffect(configure, profile) { if (configure && !senkoNeuralOnly(profile)) prepareSpeech() }
         val role = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             assigned = roles.isRoleHeld(RoleManager.ROLE_ASSISTANT)
         }
@@ -768,6 +792,10 @@ open class AssistantActivity : ComponentActivity() {
             }
             Field(prompt, { if (dialogue) endDialogue(); prompt = it.take(MAX_AGENT_TASK) }, stringResource(R.string.assistant_prompt), Modifier.fillMaxWidth(), onSubmit = { submit() })
             if (answer.isNotBlank()) SurfaceCard(Modifier.fillMaxWidth()) { CrakaText(answer, color = Mint) }
+            voiceDiagnostic?.let { CrakaText(stringResource(it), color = Pink, size = 12) }
+            if (localReply && runtime.speaker.problem != null && senkoNeuralOnly(profile)) {
+                CrakaText(stringResource(R.string.senko_neural_failed), color = Pink, size = 12)
+            }
             if (appChoices.isNotEmpty()) SurfaceCard(Modifier.fillMaxWidth()) {
                 appChoices.forEachIndexed { index, app ->
                     Action("${index + 1}. ${app.label}", Modifier.fillMaxWidth(), enabled = generation == null) { selectApp(app) }
@@ -923,9 +951,12 @@ open class AssistantActivity : ComponentActivity() {
                         preferences.edit().putBoolean("voice_auto_language", autoVoiceLanguage).apply()
                     }
                     if (installedTts) {
+                        if (senkoNeuralOnly(profile) && !neuralOn) {
+                            Action(stringResource(R.string.senko_neural_enable)) { ttsFiles.setOn(this@AssistantActivity, true) }
+                        }
                         Action(stringResource(R.string.voice_profile_local_speaker, localVoice + 1)) {
                             stopSpeech()
-                            localVoice = (localVoice + 1) % SupertonicModel.VOICES
+                            localVoice = (localVoice + 1) % senkoVoiceCount(profile)
                             preferences.edit().putInt("local_voice_${profile.name}_$language", localVoice).apply()
                         }
                     } else if (SupertonicModel.nativeSupported && ttsFiles.downloading) {
@@ -933,6 +964,13 @@ open class AssistantActivity : ComponentActivity() {
                             ttsFiles.size(this@AssistantActivity, ttsFiles.done), ttsFiles.size(this@AssistantActivity, ttsFiles.size)))
                         Action(stringResource(android.R.string.cancel)) { ttsFiles.cancel() }
                     } else if (SupertonicModel.nativeSupported) {
+                        Action(stringResource(R.string.senko_neural_import)) {
+                            importVoice.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "application/zip"
+                                putExtra(Intent.EXTRA_LOCAL_ONLY, true)
+                            })
+                        }
                         Action(stringResource(R.string.voice_profile_download_tts, ttsFiles.size(this@AssistantActivity, ttsFiles.size))) {
                             ttsFiles.download(this@AssistantActivity)
                         }
@@ -955,9 +993,11 @@ open class AssistantActivity : ComponentActivity() {
                             speak(getString(if (russian) R.string.assistant_preview_ru else R.string.assistant_preview_en), language, false)
                         }
                         Action(stringResource(R.string.assistant_voice_mute)) { stopSpeech() }
-                        CrakaText(if (russian) "Голос: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS") else "Voice: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS"), size = 12, color = Muted)
+                        if (senkoNeuralOnly(profile)) CrakaText(stringResource(R.string.senko_neural_only), size = 12, color = Muted)
+                        else CrakaText(if (russian) "Голос: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS") else "Voice: " + (if (installedTts) "Supertonic / Android TTS" else "Android TTS"), size = 12, color = Muted)
                     }
-                    if (voiceIssue || localReply && runtime.speaker.problem != null || !installedTts && speechReady && voices.isEmpty()) {
+                    if (senkoNeuralOnly(profile) && !installedTts) CrakaText(stringResource(R.string.senko_neural_missing), color = Muted)
+                    if (voiceIssue || localReply && runtime.speaker.problem != null || !senkoNeuralOnly(profile) && !installedTts && speechReady && voices.isEmpty()) {
                         CrakaText(stringResource(R.string.assistant_tts_unavailable), color = Muted)
                     }
                     Action(stringResource(if (assigned) R.string.assistant_assigned else R.string.assistant_assign), enabled = roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {

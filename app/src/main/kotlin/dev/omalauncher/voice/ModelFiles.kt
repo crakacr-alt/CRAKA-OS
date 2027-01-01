@@ -2,6 +2,7 @@ package dev.omalauncher.voice
 
 import android.content.Context
 import android.os.Handler
+import android.net.Uri
 import android.os.Looper
 import android.text.format.Formatter
 import android.util.Log
@@ -19,6 +20,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 internal class ModelFiles(
     private val tag: String,
@@ -121,6 +124,64 @@ internal class ModelFiles(
                 }
             }
         }, "$tag-download").start()
+    }
+
+    @MainThread
+    fun importLocalZip(context: Context, uri: Uri) {
+        if (uri.scheme != "content" || uri.authority !in LOCAL_DOCUMENTS) {
+            error = context.getString(R.string.senko_neural_import_local)
+            return
+        }
+        if (!transferGate.beginDownload()) return
+        val app = context.applicationContext
+        cancelled = false
+        downloadOwner = null
+        error = null
+        downloading = true
+        checking = true
+        done = 0L
+        Thread({
+            var stage: File? = null
+            val failed = try {
+                val destination = dir(app).apply { mkdirs() }
+                if (destination.usableSpace < size + SPARE) throw IOException(app.getString(R.string.voice_parakeet_space, size(app, size)))
+                val temp = Files.createTempDirectory(destination.toPath(), ".import-").toFile()
+                stage = temp
+                val specs = parts.map { VerifiedModelZip.Part(it.name, it.size, it.sha256) }
+                var reported = 0L
+                val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Local model file is unavailable")
+                VerifiedModelZip.verify(input, specs, { part ->
+                    File(temp, part.name).apply { parentFile?.mkdirs() }.outputStream()
+                }, { cancelled }, { count ->
+                    if (count - reported >= REPORT || count == size) {
+                        reported = count
+                        main.post { done = count }
+                    }
+                })
+                checkCancelled()
+                for (part in parts) {
+                    val target = file(app, part)
+                    target.parentFile?.mkdirs()
+                    Files.move(File(temp, part.name).toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                }
+                null
+            } catch (e: Exception) {
+                if (!cancelled) app.getString(R.string.senko_neural_import_failed) else null
+            } finally {
+                stage?.deleteRecursively()
+            }
+            main.post {
+                checking = false
+                if (transferGate.finishDownload()) startDelete(app)
+                else {
+                    downloading = false
+                    changes++
+                    if (!cancelled) {
+                        if (failed == null) setOn(app, true) else error = failed
+                    }
+                }
+            }
+        }, "$tag-local-import").start()
     }
 
     fun cancel() {
@@ -273,6 +334,7 @@ internal class ModelFiles(
         const val PARTIAL = ".part"
         const val REPORT = 1024 * 1024L
         const val SPARE = 200 * 1024 * 1024L
+        val LOCAL_DOCUMENTS = setOf("com.android.externalstorage.documents", "com.android.providers.downloads.documents")
     }
 }
 

@@ -34,14 +34,15 @@ internal fun senkoVoiceProfile(prefs: android.content.SharedPreferences) =
 
 internal fun senkoVoiceId(profile: AssistantVoiceProfile, saved: Int): Int {
     val count = dev.omalauncher.voice.SupertonicModel.VOICES
-    return saved.takeIf { it in 0 until count } ?: profile.speaker
+    val available = if (profile == AssistantVoiceProfile.Senko) dev.omalauncher.voice.SupertonicModel.FEMALE else count
+    return saved.takeIf { it in 0 until available } ?: profile.speaker
 }
 
 internal fun senkoVoiceId(prefs: android.content.SharedPreferences, profile: AssistantVoiceProfile, language: String) =
     senkoVoiceId(profile, prefs.getInt("local_voice_${profile.name}_$language", profile.speaker))
 
 internal fun senkoVoiceRate(profile: AssistantVoiceProfile, soft: Boolean): Float =
-    profile.speed * if (soft) .92f else 1f
+    profile.speed * if (soft) if (senkoNeuralOnly(profile)) .96f else .92f else 1f
 
 internal fun senkoVoicePitch(profile: AssistantVoiceProfile, soft: Boolean): Float =
     if (soft) 1.22f else if (profile == AssistantVoiceProfile.Senko) 1.12f else 1f
@@ -49,3 +50,28 @@ internal fun senkoVoicePitch(profile: AssistantVoiceProfile, soft: Boolean): Flo
 internal fun senkoVoiceBudget(device: CoreDevice): Boolean =
     !device.saver && device.thermal < android.os.PowerManager.THERMAL_STATUS_SEVERE &&
         device.battery !in 0..10
+
+internal fun senkoNeuralOnly(profile: AssistantVoiceProfile) = profile == AssistantVoiceProfile.Senko
+
+internal fun senkoVoiceCount(profile: AssistantVoiceProfile) =
+    if (senkoNeuralOnly(profile)) dev.omalauncher.voice.SupertonicModel.FEMALE else dev.omalauncher.voice.SupertonicModel.VOICES
+
+internal fun senkoSoftTone(prefs: android.content.SharedPreferences, profile: AssistantVoiceProfile, language: String) =
+    prefs.getString("tone_$language", if (senkoNeuralOnly(profile)) "soft" else "clear") == "soft"
+
+internal fun senkoLocalVoiceIssue(
+    context: android.content.Context,
+    language: String,
+    budget: Boolean,
+    busy: Boolean,
+): Int? {
+    val model = dev.omalauncher.voice.SupertonicModel
+    return when {
+        !model.nativeSupported || !model.speaks(java.util.Locale.forLanguageTag(language).language) -> R.string.senko_neural_unsupported
+        !model.files.downloaded(context) -> R.string.senko_neural_missing
+        !model.files.on(context) -> R.string.senko_neural_disabled
+        !budget -> R.string.senko_neural_paused
+        busy -> R.string.senko_neural_busy
+        else -> null
+    }
+}

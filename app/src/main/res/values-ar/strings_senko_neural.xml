@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">استيراد ملف ZIP للصوت المحلي</string>
+    <string name="senko_neural_import_local">اختر ملف ZIP من الذاكرة الداخلية أو التنزيلات.</string>
+    <string name="senko_neural_import_failed">ملف الصوت ناقص أو تالف أو غير متوافق. تحقق من الملفات الأصلية.</string>
+    <string name="senko_neural_only">صوت Supertonic العصبي · محلي فقط</string>
+    <string name="senko_neural_missing">الصوت العصبي غير مثبت. استورد النموذج أو نزله مرة واحدة من الإعدادات.</string>
+    <string name="senko_neural_disabled">الصوت العصبي معطل. فعّله في الإعدادات.</string>
+    <string name="senko_neural_enable">تفعيل الصوت المحلي</string>
+    <string name="senko_neural_paused">الصوت العصبي متوقف بسبب الحرارة أو البطارية أو توفير الطاقة.</string>
+    <string name="senko_neural_busy">هناك صوت محلي آخر يتحدث. حاول مرة أخرى.</string>
+    <string name="senko_neural_failed">تعذر نطق الرد. النص لا يزال متاحًا.</string>
+    <string name="senko_neural_unsupported">الصوت العصبي غير متاح للجهاز أو اللغة.</string>
+</resources>

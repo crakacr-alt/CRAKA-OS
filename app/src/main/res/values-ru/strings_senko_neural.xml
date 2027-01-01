@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">Импорт ZIP локального голоса</string>
+    <string name="senko_neural_import_local">Выбери ZIP из внутренней памяти или Загрузок.</string>
+    <string name="senko_neural_import_failed">ZIP голоса неполный, повреждён или несовместим. Проверь исходные файлы.</string>
+    <string name="senko_neural_only">Нейроголос Supertonic · только локально</string>
+    <string name="senko_neural_missing">Нейроголос не установлен. Импортируй или скачай модель один раз в настройках.</string>
+    <string name="senko_neural_disabled">Нейроголос выключен. Включи его в настройках.</string>
+    <string name="senko_neural_enable">Включить локальный голос</string>
+    <string name="senko_neural_paused">Нейроголос на паузе: нагрев, заряд или энергосбережение.</string>
+    <string name="senko_neural_busy">Другой локальный голос уже говорит. Попробуй ещё раз.</string>
+    <string name="senko_neural_failed">Не удалось озвучить. Текст ответа доступен.</string>
+    <string name="senko_neural_unsupported">Нейроголос недоступен для этого устройства или языка.</string>
+</resources>

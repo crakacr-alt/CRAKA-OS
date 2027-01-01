@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="senko_neural_import">Impor ZIP suara lokal</string>
+    <string name="senko_neural_import_local">Pilih ZIP di penyimpanan internal atau Unduhan.</string>
+    <string name="senko_neural_import_failed">ZIP suara tidak lengkap, rusak, atau tidak kompatibel. Periksa file asli.</string>
+    <string name="senko_neural_only">Suara neural Supertonic · lokal saja</string>
+    <string name="senko_neural_missing">Suara neural belum terpasang. Impor atau unduh model sekali di pengaturan.</string>
+    <string name="senko_neural_disabled">Suara neural dinonaktifkan. Aktifkan di pengaturan.</string>
+    <string name="senko_neural_enable">Aktifkan suara lokal</string>
+    <string name="senko_neural_paused">Suara neural dijeda: panas, baterai, atau penghemat daya.</string>
+    <string name="senko_neural_busy">Suara lokal lain sedang berbicara. Coba lagi.</string>
+    <string name="senko_neural_failed">Suara neural gagal. Teks masih tersedia.</string>
+    <string name="senko_neural_unsupported">Suara neural tidak tersedia untuk perangkat atau bahasa ini.</string>
+</resources>
