@@ -236,6 +236,8 @@ jobs:
           set -euo pipefail
           set +x
           umask 077
+          stage=setup
+          trap 'printf "Signing failed at line %s (stage=%s)\n" "$LINENO" "$stage" >&2' ERR
           test -s app/src/main/res/drawable-nodpi/senko_home_portrait.webp
           cert="$PWD/.github/signing/craka-next-recipient.pem"
           test "$(openssl x509 -in "$cert" -outform DER | sha256sum | cut -d' ' -f1)" = '7182867827eba3046d3f59a5d5e664c642d67a882a8edc9c42e925a9ee4c8fdd'
@@ -244,9 +246,18 @@ jobs:
           test -x "$tools/aapt"
           test -x "$tools/zipalign"
           test "$(cat validated-input/source-sha.txt)" = "$GITHUB_SHA"
+          stage=validate-unsigned-input
+          echo 'Checking validated unsigned APK, package, ABI and source digest'
           (cd validated-input && sha256sum -c SHA256SUMS)
           input="$PWD/validated-input/craka-release-UNSIGNED.apk"
           unzip -tq "$input"
+          input_badging=$("$tools/aapt" dump badging "$input")
+          grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" <<<"$input_badging"
+          grep -q "^native-code:.*'arm64-v8a'" <<<"$input_badging"
+          if grep -q '^application-debuggable' <<<"$input_badging"; then
+            echo 'Input is debuggable; refusing delivery.' >&2
+            exit 1
+          fi
           if "$tools/apksigner" verify "$input" >/dev/null 2>&1; then
             echo "Input already signed; refusing to re-sign." >&2
             exit 1
@@ -254,6 +265,8 @@ jobs:
           private="$(mktemp -d "$RUNNER_TEMP/craka-next-sign.XXXXXXXX")"
           trap 'rm -rf -- "$private"' EXIT
           mkdir -p "$PWD/next-apk" "$PWD/next-evidence" "$PWD/next-recovery"
+          stage=create-signing-key
+          echo 'Generating and exporting preview signing identity'
           export CRAKA_NEXT_KEYPASS="$(openssl rand -hex 32)"
           printf '::add-mask::%s\n' "$CRAKA_NEXT_KEYPASS"
           keytool -genkeypair -alias craka-next -keyalg RSA -keysize 3072 \
@@ -263,16 +276,51 @@ jobs:
           keytool -exportcert -alias craka-next -keystore "$private/signing.p12" \
             -storepass:env CRAKA_NEXT_KEYPASS -file "$PWD/next-evidence/signer.der" >/dev/null 2>&1
           signer_sha="$(sha256sum next-evidence/signer.der | cut -d' ' -f1)"
+          stage=align-unsigned-input
+          echo 'Aligning validated unsigned APK'
           "$tools/zipalign" -P 16 -f 4 "$input" "$private/aligned.apk"
           out="next-apk/CRAKA-OS-Next-0.9.12-preview-arm64-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.apk"
+          stage=sign-apk
+          echo 'Signing APK'
           "$tools/apksigner" sign --ks "$private/signing.p12" --ks-key-alias craka-next \
             --ks-pass env:CRAKA_NEXT_KEYPASS --key-pass env:CRAKA_NEXT_KEYPASS \
             --out "$out" "$private/aligned.apk"
+          stage=verify-public-signature
+          echo 'Verifying APK signature and exactly one signing identity'
           "$tools/apksigner" verify --verbose --print-certs "$out" > next-evidence/certificate.txt
-          grep -Fqx "Signer #1 certificate SHA-256 digest: $signer_sha" next-evidence/certificate.txt
-          test "$(grep -Ec '^Signer #[0-9]+ certificate SHA-256 digest:' next-evidence/certificate.txt)" -eq 1
-          grep -Fqx 'Verified using v2 scheme (APK Signature Scheme v2): true' next-evidence/certificate.txt
+          cat next-evidence/certificate.txt
+          python3 - next-evidence/certificate.txt "$signer_sha" <<'PYCODE'
+          import collections, pathlib, re, sys
+          report = pathlib.Path(sys.argv[1]).read_text()
+          expected = sys.argv[2].lower()
+          lines = [line for line in report.splitlines() if "certificate SHA-256 digest:" in line]
+          pattern = re.compile(r"^(?:(V[1-4](?:\.1)?) Signer(?: #(\d+))?:?|Signer #(\d+)) certificate SHA-256 digest:\s*([0-9a-fA-F]{64})\s*$")
+          groups = collections.Counter()
+          for line in lines:
+              match = pattern.fullmatch(line)
+              if match is None:
+                  raise SystemExit("Unrecognized APK signer certificate report")
+              scheme, number, legacy, digest = match.groups()
+              if (number or legacy or "1") != "1" or digest.lower() != expected:
+                  raise SystemExit("Unexpected APK signer identity")
+              groups[scheme or "legacy"] += 1
+          if not groups or any(count != 1 for count in groups.values()):
+              raise SystemExit("APK contains missing or multiple signers in a signature scheme")
+          if not ("V2" in groups or "legacy" in groups):
+              raise SystemExit("No APK v2 signing identity in certificate report")
+          if "legacy" in groups and len(groups) != 1:
+              raise SystemExit("Ambiguous legacy and scheme-specific signer report")
+          if not re.search(r"^Verified using v2 scheme(?: \([^\r\n]*\))?:\s*true\s*$", report, re.M):
+              raise SystemExit("APK signature scheme v2 is not verified")
+          for count in re.findall(r"^Number of signers:\s*(\d+)\s*$", report, re.M):
+              if count != "1":
+                  raise SystemExit("APK reports multiple signers")
+          PYCODE
+          stage=verify-alignment
+          echo 'Verifying signed APK alignment'
           "$tools/zipalign" -c -P 16 4 "$out"
+          stage=verify-signed-package
+          echo 'Verifying signed APK package and ABI'
           "$tools/aapt" dump badging "$out" > next-evidence/badging.txt
           grep -q "^package: name='io.craka.os.community.preview20270102' versionCode='29' versionName='0.9.12-preview'" next-evidence/badging.txt
           grep -q "^native-code:.*'arm64-v8a'" next-evidence/badging.txt
@@ -283,6 +331,8 @@ jobs:
           unzip -tq "$out"
           unzip -Z1 "$out" > next-evidence/entries.txt
           grep -qx 'lib/arm64-v8a/libproot.so' next-evidence/entries.txt
+          stage=verify-portrait
+          echo 'Verifying byte-exact packaged portrait'
           portrait="app/src/main/res/drawable-nodpi/senko_home_portrait.webp"
           portrait_sha="$(sha256sum "$portrait" | cut -d' ' -f1)"
           python3 - "$out" "$portrait_sha" <<'PYCODE'
@@ -296,11 +346,15 @@ jobs:
           if not found:
               raise SystemExit("Final APK does not contain byte-exact portrait resource")
           PYCODE
+          stage=write-public-evidence
+          echo 'Writing public build evidence'
           unsigned_sha="$(sha256sum "$input" | cut -d' ' -f1)"
           apk_sha="$(sha256sum "$out" | cut -d' ' -f1)"
           printf '%s  %s\n' "$apk_sha" "$(basename "$out")" > next-evidence/SHA256SUMS
           printf 'source=%s\nrun=%s\nattempt=%s\npackage=io.craka.os.community.preview20270102\nversionCode=29\nversionName=0.9.12-preview\nsigner_sha256=%s\napk_sha256=%s\nunsigned_apk_sha256=%s\nportrait_sha256=%s\n' \
             "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$signer_sha" "$apk_sha" "$unsigned_sha" "$portrait_sha" > next-evidence/manifest.txt
+          stage=encrypt-recovery
+          echo 'Encrypting signing identity recovery envelope'
           printf '%s\n' "$CRAKA_NEXT_KEYPASS" > "$private/password.txt"
           cp next-evidence/manifest.txt "$private/manifest.txt"
           tar -C "$private" -cf "$private/backup.tar" signing.p12 password.txt manifest.txt
