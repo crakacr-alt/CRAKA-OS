@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Виведення призупинено: телефон перегрівся. Дай йому охолонути.</string>
+    <string name="core_pause_battery" formatted="false">Виведення призупинено: заряд 10% або нижче. Підключи живлення.</string>
+    <string name="core_pause_memory" formatted="false">Виведення призупинено: Android повідомляє про нестачу пам’яті. Закрий зайві застосунки.</string>
+    <string name="core_pause_model" formatted="false">Бракує вільної ОЗП. Вибери меншу модель або закрий зайві застосунки.</string>
+    <string name="core_start_unknown" formatted="false">Процес локальної моделі завершився під час запуску.</string>
+    <string name="core_start_timeout" formatted="false">Локальна модель не встигла запуститися. Звільни пам’ять і повтори.</string>
+    <string name="core_start_memory" formatted="false">Рушій моделі не зміг виділити пам’ять.</string>
+    <string name="core_start_port" formatted="false">Локальний порт моделі зайнятий. Зупини інший сеанс моделі.</string>
+    <string name="core_start_engine" formatted="false">Не вдалося запустити локальний рушій або його бібліотеки. Перевір AI Models.</string>
+    <string name="core_start_model" formatted="false">Рушій не зміг прочитати модель. Перевір версії GGUF і рушія.</string>
+    <string name="core_project_busy" formatted="false">Проєкт використовує іншу модель. Заверши його або зупини модель у CRAKA AI.</string>
+    <string name="core_start_stop">Попередній процес моделі не завершився. Зупини його в CRAKA AI і повтори.</string>
+</resources>

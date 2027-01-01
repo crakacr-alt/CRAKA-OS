@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">پردازش متوقف شد: گوشی داغ است. اجازه دهید خنک شود.</string>
+    <string name="core_pause_battery" formatted="false">پردازش متوقف شد: شارژ 10% یا کمتر است. گوشی را شارژ کنید.</string>
+    <string name="core_pause_memory" formatted="false">پردازش متوقف شد: حافظهٔ Android کم است. برنامه‌های اضافی را ببندید.</string>
+    <string name="core_pause_model" formatted="false">حافظهٔ RAM کافی نیست. مدل کوچک‌تر انتخاب کنید یا برنامه‌ها را ببندید.</string>
+    <string name="core_start_unknown" formatted="false">فرایند مدل محلی هنگام راه‌اندازی متوقف شد.</string>
+    <string name="core_start_timeout" formatted="false">مدل محلی به موقع راه‌اندازی نشد. حافظه را آزاد کنید و دوباره تلاش کنید.</string>
+    <string name="core_start_memory" formatted="false">موتور مدل نتوانست حافظه تخصیص دهد.</string>
+    <string name="core_start_port" formatted="false">درگاه مدل محلی اشغال است. نشست دیگر مدل را متوقف کنید.</string>
+    <string name="core_start_engine" formatted="false">موتور محلی یا کتابخانه‌های آن اجرا نشدند. AI Models را بررسی کنید.</string>
+    <string name="core_start_model" formatted="false">موتور نتوانست مدل را بخواند. نسخهٔ GGUF و موتور را بررسی کنید.</string>
+    <string name="core_project_busy" formatted="false">یک پروژه از مدل دیگری استفاده می‌کند. آن را تمام کنید یا مدل را در CRAKA AI متوقف کنید.</string>
+    <string name="core_start_stop">فرایند مدل قبلی متوقف نشد. آن را در CRAKA AI متوقف کنید و دوباره تلاش کنید.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">Inferencia pausada: el teléfono está demasiado caliente. Deja que se enfríe.</string>
+    <string name="core_pause_battery" formatted="false">Inferencia pausada: batería al 10% o menos. Carga el teléfono.</string>
+    <string name="core_pause_memory" formatted="false">Inferencia pausada: Android informa de poca memoria. Cierra las aplicaciones que no uses.</string>
+    <string name="core_pause_model" formatted="false">No hay RAM libre suficiente. Usa un modelo menor o cierra aplicaciones.</string>
+    <string name="core_start_unknown" formatted="false">El proceso del modelo local terminó durante el inicio.</string>
+    <string name="core_start_timeout" formatted="false">El modelo local no arrancó a tiempo. Libera memoria y vuelve a intentarlo.</string>
+    <string name="core_start_memory" formatted="false">El motor del modelo no pudo asignar memoria.</string>
+    <string name="core_start_port" formatted="false">El puerto del modelo local está ocupado. Detén la otra sesión.</string>
+    <string name="core_start_engine" formatted="false">No se inició el motor local o sus bibliotecas. Revisa AI Models.</string>
+    <string name="core_start_model" formatted="false">El motor no pudo leer el modelo. Revisa las versiones de GGUF y del motor.</string>
+    <string name="core_project_busy" formatted="false">Un proyecto utiliza otro modelo. Finalízalo o detén el modelo en CRAKA AI.</string>
+    <string name="core_start_stop">El proceso del modelo anterior no se detuvo. Deténlo en CRAKA AI y vuelve a intentarlo.</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="core_pause_thermal" formatted="false">推論を一時停止しました。端末が熱くなっています。冷ましてください。</string>
+    <string name="core_pause_battery" formatted="false">推論を一時停止しました。充電残量が10%以下です。充電してください。</string>
+    <string name="core_pause_memory" formatted="false">推論を一時停止しました。Androidのメモリが不足しています。不要なアプリを閉じてください。</string>
+    <string name="core_pause_model" formatted="false">空きRAMが不足しています。小さいモデルを選ぶかアプリを閉じてください。</string>
+    <string name="core_start_unknown" formatted="false">ローカルモデルのプロセスが起動中に終了しました。</string>
+    <string name="core_start_timeout" formatted="false">ローカルモデルの起動がタイムアウトしました。メモリを解放して再試行してください。</string>
+    <string name="core_start_memory" formatted="false">モデルエンジンがメモリを割り当てられませんでした。</string>
+    <string name="core_start_port" formatted="false">ローカルモデルのポートが使用中です。他のセッションを停止してください。</string>
+    <string name="core_start_engine" formatted="false">ローカルエンジンまたはライブラリを起動できません。AI Modelsを確認してください。</string>
+    <string name="core_start_model" formatted="false">エンジンがモデルを読み込めません。GGUFとエンジンのバージョンを確認してください。</string>
+    <string name="core_project_busy" formatted="false">別のモデルを使用中のプロジェクトがあります。終了するかCRAKA AIでモデルを停止してください。</string>
+    <string name="core_start_stop">前のモデルプロセスが停止していません。CRAKA AIで停止して再試行してください。</string>
+</resources>

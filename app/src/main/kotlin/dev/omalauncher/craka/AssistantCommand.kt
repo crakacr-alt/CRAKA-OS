@@ -59,7 +59,9 @@ internal fun fastAssistantCommand(input: String): AssistantCommand? {
     val text = normalizeAssistantText(input)
     phrases[text]?.let { return it }
     videoSearchCommand(input)?.let { return it }
-    if (text in setOf("открой youtube", "открой ютуб", "включи youtube", "включи ютуб", "open youtube")) {
+    val youtubeAlias = text in setOf("youtube", "ютуб", "ютьюб", "you tube") && !input.trimEnd().endsWith('?')
+    if (input.none(Char::isISOControl) && (youtubeAlias ||
+            text in setOf("открой youtube", "открой ютуб", "открой ютьюб", "включи youtube", "включи ютуб", "open youtube"))) {
         return AssistantCommand.OpenApp("youtube")
     }
     percentCommand.matchEntire(text)?.let {
