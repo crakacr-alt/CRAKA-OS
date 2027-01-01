@@ -33,3 +33,9 @@ Model transfers check cancellation immediately after a blocking read, including 
 ## Vision UI follow-up (2027-01-01)
 
 - OpenJDK 21 temporary harness compiled the actual production `PermissionRecovery` source: 4 checks passed for first request, denied-with-rationale, permanently denied settings path and rationale when persisted marker is stale. Android permission callbacks, actual rendering/large fonts, camera state and accessibility announcements remain device acceptance items.
+
+## Vision local visual Q&A candidate (2027-01-01)
+
+- Production Java `QuestionPolicy` compiled and executed in a temporary OpenJDK 21 source harness: 24 individual assertions passed (container header, storage/model bounds and reserve, memory/battery/thermal policy, prompt length/default, transparent/dark sample rejection). This does not execute Android or native inference. Actual JUnit tests cover the same policy groups.
+- Java compiler parse-only via JavacTask parsed the three changed production Java files without syntax errors; imports/types were not resolved. Android assembly, Kotlin compilation against the pinned Maven AAR, dependency/merged manifest check, physical camera and native LiteRT-LM visual Q&A have not run. No model was downloaded or trained; no APK/release produced.
+- Static Python preflight: matching localized resources, all Java resource references, pinned SDK calls with actual image bytes and no text-only fallback, source manifest camera-only, process-wide imports lock and no external network APIs in the new Activity/wrapper passed. Merged APK is not implied by this check.

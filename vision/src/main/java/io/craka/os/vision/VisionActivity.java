@@ -1,6 +1,7 @@
 package io.craka.os.vision;
 
 import android.Manifest;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
@@ -10,6 +11,7 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -17,12 +19,17 @@ import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.provider.OpenableColumns;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -41,6 +48,7 @@ import com.google.mediapipe.tasks.core.BaseOptions;
 import com.google.mediapipe.tasks.vision.core.RunningMode;
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector;
 import java.io.File;
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -48,12 +56,13 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class VisionActivity extends ComponentActivity {
-    private enum Mode { OFF, SCAN, EDGE }
+    private enum Mode { OFF, SCAN, EDGE, ASK }
     private static final int DARK = 0xff0a1218;
     private static final int PANEL = 0xff142631;
     private static final int MINT = 0xff83f7b7;
@@ -76,6 +85,10 @@ public final class VisionActivity extends ComponentActivity {
     private Button model;
     private Button permissionAction;
     private Button readResult;
+    private Button askMode;
+    private Button askSubmit;
+    private Button askModel;
+    private EditText question;
     private ProcessCameraProvider provider;
     private Preview cameraPreview;
     private ObjectDetector detector;
@@ -83,6 +96,10 @@ public final class VisionActivity extends ComponentActivity {
     private Mode awaitingPermission = Mode.OFF;
     private Mode permissionRecovery = Mode.OFF;
     private boolean choosingModel;
+    private boolean questionBusy;
+    private boolean questionReady;
+    private volatile boolean importCancelled;
+    private LocalQuestion runningQuestion;
     private boolean foreground;
     private boolean importing;
     private volatile boolean destroyed;
@@ -106,6 +123,17 @@ public final class VisionActivity extends ComponentActivity {
             choosingModel = false;
             if (answer.getResultCode() == RESULT_OK && answer.getData() != null
                     && answer.getData().getData() != null) importDetector(answer.getData().getData());
+            else {
+                setStatus(R.string.vision_import_cancelled);
+                updateControls();
+            }
+        });
+
+    private final ActivityResultLauncher<Intent> askModelPicker =
+        registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), answer -> {
+            choosingModel = false;
+            if (answer.getResultCode() == RESULT_OK && answer.getData() != null
+                    && answer.getData().getData() != null) importQuestionModel(answer.getData().getData());
             else {
                 setStatus(R.string.vision_import_cancelled);
                 updateControls();
@@ -187,11 +215,33 @@ public final class VisionActivity extends ComponentActivity {
             || config.screenWidthDp < 340) ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         scan = button(R.string.vision_scan, () -> startMode(Mode.SCAN));
         edge = button(R.string.vision_edges, () -> startMode(Mode.EDGE));
-        stop = button(R.string.vision_stop, () -> stopMode(R.string.vision_idle));
+        stop = button(R.string.vision_stop, this::stopRequested);
         addButton(row, scan); addButton(row, edge); addButton(row, stop);
         controls.addView(row, new LinearLayout.LayoutParams(-1, -2));
         model = button(R.string.vision_model, this::requestModel);
         controls.addView(model, new LinearLayout.LayoutParams(-1, -2));
+        askMode = button(R.string.vision_ask_mode, () -> startMode(Mode.ASK));
+        controls.addView(askMode, new LinearLayout.LayoutParams(-1, -2));
+        question = new EditText(this);
+        question.setTextColor(TEXT);
+        question.setHintTextColor(MUTED);
+        question.setHint(R.string.vision_question_hint);
+        question.setTextSize(15);
+        question.setTypeface(Typeface.MONOSPACE);
+        question.setMinHeight(dp(48));
+        question.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        question.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        question.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        question.setSaveEnabled(false);
+        question.setFilters(new InputFilter[]{new InputFilter.LengthFilter(QuestionPolicy.MAX_PROMPT)});
+        question.setMinLines(2);
+        question.setMaxLines(5);
+        controls.addView(question, new LinearLayout.LayoutParams(-1, -2));
+        askSubmit = button(R.string.vision_ask_submit, this::askFrame);
+        controls.addView(askSubmit, new LinearLayout.LayoutParams(-1, -2));
+        askModel = button(R.string.vision_ask_model, this::requestQuestionModel);
+        controls.addView(askModel, new LinearLayout.LayoutParams(-1, -2));
         permissionAction = button(R.string.vision_permission_retry, this::recoverCameraPermission);
         permissionAction.setVisibility(View.GONE);
         controls.addView(permissionAction, new LinearLayout.LayoutParams(-1, -2));
@@ -249,16 +299,26 @@ public final class VisionActivity extends ComponentActivity {
     private void showResult(int text) { showResult(getText(text)); }
 
     private void updateControls() {
-        boolean available = !importing && !choosingModel;
+        boolean available = !importing && !choosingModel && !questionBusy;
         scan.setEnabled(available && mode != Mode.SCAN);
         edge.setEnabled(available && mode != Mode.EDGE);
-        stop.setEnabled(mode != Mode.OFF);
+        stop.setEnabled(mode != Mode.OFF || questionBusy || importing);
+        stop.setText(questionBusy || importing ? R.string.vision_cancel_work : R.string.vision_stop);
         model.setEnabled(available);
+        askMode.setEnabled(available && mode != Mode.ASK);
+        askSubmit.setEnabled(available && mode == Mode.ASK && questionReady);
+        askModel.setEnabled(available);
+        question.setEnabled(!questionBusy && !importing);
+        question.setVisibility(mode == Mode.ASK ? View.VISIBLE : View.GONE);
+        askSubmit.setVisibility(mode == Mode.ASK ? View.VISIBLE : View.GONE);
         permissionAction.setVisibility(permissionRecovery == Mode.OFF ? View.GONE : View.VISIBLE);
         scan.setAlpha(scan.isEnabled() ? 1f : .45f);
         edge.setAlpha(edge.isEnabled() ? 1f : .45f);
         stop.setAlpha(stop.isEnabled() ? 1f : .45f);
         model.setAlpha(model.isEnabled() ? 1f : .45f);
+        askMode.setAlpha(askMode.isEnabled() ? 1f : .45f);
+        askSubmit.setAlpha(askSubmit.isEnabled() ? 1f : .45f);
+        askModel.setAlpha(askModel.isEnabled() ? 1f : .45f);
     }
 
     @Override protected void onResume() {
@@ -281,6 +341,9 @@ public final class VisionActivity extends ComponentActivity {
 
     @Override protected void onPause() {
         foreground = false;
+        if (runningQuestion != null) runningQuestion.cancel();
+        if (importing) importCancelled = true;
+        question.setText("");
         stopMode(R.string.vision_idle);
         super.onPause();
     }
@@ -293,6 +356,7 @@ public final class VisionActivity extends ComponentActivity {
     }
 
     private File modelFile() { return new File(getFilesDir(), "detector.tflite"); }
+    private File questionModelFile() { return new File(getFilesDir(), "question.litertlm"); }
 
     private boolean cameraGranted() {
         return ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
@@ -337,16 +401,23 @@ public final class VisionActivity extends ComponentActivity {
     }
 
     private void cleanInterruptedImports() {
-        File[] items = getFilesDir().listFiles((dir, name) ->
-            (name.startsWith("detector-") || name.startsWith("vision-")) && name.endsWith(".part"));
-        if (items == null) return;
-        for (File file : items) if (file.isFile()) file.delete();
+        ModelAccess.LOCK.lock();
+        try {
+            File[] items = getFilesDir().listFiles((dir, name) ->
+                (name.startsWith("detector-") && name.endsWith(".part"))
+                    || (name.startsWith("vision-") && (name.endsWith(".part") || name.endsWith(".part.litertlm"))));
+            if (items != null) for (File file : items) if (file.isFile()) file.delete();
+        } finally { ModelAccess.LOCK.unlock(); }
     }
 
     private void startMode(Mode requested) {
-        if (!foreground || importing || choosingModel || destroyed) return;
+        if (!foreground || importing || choosingModel || questionBusy || destroyed) return;
         if (requested == Mode.SCAN && !modelFile().isFile()) {
             setStatus(R.string.vision_model_needed);
+            return;
+        }
+        if (requested == Mode.ASK && !questionModelFile().isFile()) {
+            setStatus(R.string.vision_ask_model_needed);
             return;
         }
         if (!cameraGranted()) {
@@ -390,6 +461,7 @@ public final class VisionActivity extends ComponentActivity {
     private void stopMode(int message) {
         ++epoch;
         mode = Mode.OFF;
+        questionReady = false;
         ui.removeCallbacks(sample);
         if (provider != null && cameraPreview != null) provider.unbind(cameraPreview);
         cameraPreview = null;
@@ -399,6 +471,16 @@ public final class VisionActivity extends ComponentActivity {
         setStatus(message);
         updateControls();
         if (!worker.isShutdown()) worker.execute(this::closeDetector);
+    }
+
+    private void stopRequested() {
+        if (runningQuestion != null && questionBusy) {
+            runningQuestion.cancel();
+            setStatus(R.string.vision_cancelling);
+        } else if (importing) {
+            importCancelled = true;
+            setStatus(R.string.vision_cancelling);
+        } else stopMode(R.string.vision_idle);
     }
 
     private void closeDetector() {
@@ -419,7 +501,13 @@ public final class VisionActivity extends ComponentActivity {
             if (power.isPowerSaveMode() || power.getCurrentThermalStatus() >= PowerManager.THERMAL_STATUS_MODERATE)
                 wait *= 2;
             if (preview.getPreviewStreamState().getValue() == PreviewView.StreamState.STREAMING) {
-                if (frameBusy.compareAndSet(false, true)) captureFrame();
+                if (mode == Mode.ASK) {
+                    if (!questionReady) {
+                        questionReady = true;
+                        setStatus(R.string.vision_ask_ready);
+                        updateControls();
+                    }
+                } else if (frameBusy.compareAndSet(false, true)) captureFrame();
             } else if (SystemClock.elapsedRealtime() - started > 10_000) {
                 stopMode(R.string.vision_no_camera);
                 return;
@@ -460,6 +548,16 @@ public final class VisionActivity extends ComponentActivity {
                 int w = Math.max(1, Math.round(frame.getWidth() * factor));
                 int h = Math.max(1, Math.round(frame.getHeight() * factor));
                 scaled = Bitmap.createScaledBitmap(frame, w, h, true);
+                if (!initializedFrame(scaled)) {
+                    ui.post(() -> {
+                        if (current(token, requested)) {
+                            if (SystemClock.elapsedRealtime() - started > 10_000)
+                                stopMode(R.string.vision_empty_preview);
+                            else setStatus(R.string.vision_starting);
+                        }
+                    });
+                    return;
+                }
                 List<VisionOverlay.Box> boxes = Collections.emptyList();
                 if (requested == Mode.EDGE) {
                     int[] pixels = new int[w * h];
@@ -514,6 +612,136 @@ public final class VisionActivity extends ComponentActivity {
         });
     }
 
+    private boolean initializedFrame(Bitmap bitmap) {
+        int[] sampleColors = new int[25];
+        int i = 0;
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) {
+            int px = Math.min(bitmap.getWidth() - 1, bitmap.getWidth() * (2 * x + 1) / 10);
+            int py = Math.min(bitmap.getHeight() - 1, bitmap.getHeight() * (2 * y + 1) / 10);
+            sampleColors[i++] = bitmap.getPixel(px, py);
+        }
+        return QuestionPolicy.hasVisibleInformation(sampleColors);
+    }
+
+    private boolean lowBattery() {
+        BatteryManager manager = getSystemService(BatteryManager.class);
+        int level = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        return !manager.isCharging() && level >= 0 && level <= 10;
+    }
+
+    private ActivityManager.MemoryInfo memoryInfo() {
+        ActivityManager.MemoryInfo information = new ActivityManager.MemoryInfo();
+        getSystemService(ActivityManager.class).getMemoryInfo(information);
+        return information;
+    }
+
+    private boolean thermalUnsafe() {
+        return getSystemService(PowerManager.class).getCurrentThermalStatus()
+            >= PowerManager.THERMAL_STATUS_SEVERE;
+    }
+
+    private boolean questionStartSafe() {
+        ActivityManager.MemoryInfo info = memoryInfo();
+        return QuestionPolicy.permitsStart(questionModelFile().length(), info.availMem,
+            info.lowMemory, thermalUnsafe(), lowBattery());
+    }
+
+    private boolean questionRunSafe() {
+        ActivityManager.MemoryInfo info = memoryInfo();
+        return QuestionPolicy.permitsContinue(info.availMem, info.lowMemory, thermalUnsafe(), lowBattery());
+    }
+
+    private void askFrame() {
+        if (!foreground || mode != Mode.ASK || !questionReady || questionBusy || importing) return;
+        if (!questionStartSafe()) {
+            setStatus(R.string.vision_ask_resources);
+            return;
+        }
+        if ((long) preview.getWidth() * preview.getHeight() > 4_000_000L) {
+            stopMode(R.string.vision_window_large);
+            return;
+        }
+        if (preview.getPreviewStreamState().getValue() != PreviewView.StreamState.STREAMING) {
+            setStatus(R.string.vision_empty_preview);
+            return;
+        }
+        Bitmap frame;
+        try { frame = preview.getBitmap(); }
+        catch (RuntimeException error) { frame = null; }
+        if (frame == null || frame.isRecycled() || frame.getWidth() < 1 || frame.getHeight() < 1) {
+            if (frame != null && !frame.isRecycled()) frame.recycle();
+            setStatus(R.string.vision_empty_preview);
+            return;
+        }
+        final Bitmap snapshot = frame;
+        final String prompt = QuestionPolicy.prompt(question.getText().toString(), getString(R.string.vision_default_question));
+        final String instruction = getString(R.string.vision_visual_instruction);
+        question.setText("");
+        final LocalQuestion local = new LocalQuestion();
+        runningQuestion = local;
+        questionBusy = true;
+        stopMode(R.string.vision_asking);
+        showResult(R.string.vision_ask_processing);
+        worker.execute(() -> {
+            String answer = null;
+            boolean cancelled = false;
+            boolean invalidFrame = false;
+            Bitmap scaled = null;
+            byte[] jpeg = null;
+            try {
+                if (local.isCancelled() || !questionStartSafe()) throw new CancellationException();
+                float factor = Math.min(1f, (float) LIMIT / Math.max(snapshot.getWidth(), snapshot.getHeight()));
+                scaled = Bitmap.createScaledBitmap(snapshot, Math.max(1, Math.round(snapshot.getWidth() * factor)),
+                    Math.max(1, Math.round(snapshot.getHeight() * factor)), true);
+                if (!initializedFrame(scaled)) {
+                    invalidFrame = true;
+                    return;
+                }
+                ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+                if (!scaled.compress(Bitmap.CompressFormat.JPEG, 85, encoded))
+                    throw new IllegalStateException("Frame unavailable");
+                jpeg = encoded.toByteArray();
+                if (jpeg.length > QuestionPolicy.MAX_JPEG) throw new IllegalStateException("Frame exceeds limit");
+                answer = local.answer(questionModelFile().getAbsolutePath(), jpeg, prompt, instruction, this::questionRunSafe);
+            } catch (CancellationException error) {
+                cancelled = true;
+            } catch (Exception | LinkageError error) {
+                answer = null;
+            } finally {
+                if (jpeg != null) java.util.Arrays.fill(jpeg, (byte) 0);
+                if (scaled != null && scaled != snapshot && !scaled.isRecycled()) scaled.recycle();
+                if (!snapshot.isRecycled()) snapshot.recycle();
+                final String message = answer;
+                final boolean stopped = cancelled || local.isCancelled();
+                final boolean noFrame = invalidFrame;
+                ui.post(() -> {
+                    if (destroyed || runningQuestion != local) return;
+                    runningQuestion = null;
+                    questionBusy = false;
+                    if (foreground) {
+                        if (stopped) {
+                            setStatus(R.string.vision_ask_cancelled);
+                            showResult(R.string.vision_no_results);
+                        } else if (noFrame) {
+                            setStatus(R.string.vision_empty_preview);
+                            showResult(R.string.vision_no_results);
+                        } else if (message == null || message.trim().isEmpty()) {
+                            setStatus(R.string.vision_ask_error);
+                            showResult(R.string.vision_no_results);
+                        } else {
+                            setStatus(R.string.vision_ask_done);
+                            showResult(message);
+                        }
+                    } else {
+                        setStatus(R.string.vision_idle);
+                        showResult(R.string.vision_no_results);
+                    }
+                    updateControls();
+                });
+            }
+        });
+    }
+
     private ObjectDetector loadDetector(File file) throws Exception {
         try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
             BaseOptions modelOptions = BaseOptions.builder().setModelAssetFileDescriptor(fd.getFd()).build();
@@ -549,7 +777,7 @@ public final class VisionActivity extends ComponentActivity {
     }
 
     private void requestModel() {
-        if (importing || choosingModel) return;
+        if (importing || choosingModel || questionBusy) return;
         stopMode(R.string.vision_idle);
         choosingModel = true;
         updateControls();
@@ -567,10 +795,12 @@ public final class VisionActivity extends ComponentActivity {
     private void importDetector(Uri uri) {
         if (importing || destroyed) return;
         importing = true;
+        importCancelled = false;
         stopMode(R.string.vision_importing);
         worker.execute(() -> {
             File temporary = null;
             boolean installed = false;
+            ModelAccess.LOCK.lock();
             try {
                 temporary = File.createTempFile("detector-", ".part", getFilesDir());
                 try (InputStream input = getContentResolver().openInputStream(uri);
@@ -579,7 +809,7 @@ public final class VisionActivity extends ComponentActivity {
                     long count = 0;
                     byte[] buffer = new byte[65536];
                     for (int n; (n = input.read(buffer)) != -1;) {
-                        if (destroyed || n == 0) throw new IllegalStateException("Import interrupted");
+                        if (destroyed || importCancelled || n == 0) throw new CancellationException("Import interrupted");
                         count += n;
                         if (count > MODEL_LIMIT) throw new IllegalArgumentException("Model exceeds size limit");
                         output.write(buffer, 0, n);
@@ -591,7 +821,7 @@ public final class VisionActivity extends ComponentActivity {
                 }
                 ObjectDetector check = loadDetector(temporary);
                 check.close();
-                if (destroyed) throw new IllegalStateException("Import interrupted");
+                if (destroyed || importCancelled) throw new CancellationException("Import interrupted");
                 Files.move(temporary.toPath(), modelFile().toPath(),
                     StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
                 installed = true;
@@ -599,11 +829,117 @@ public final class VisionActivity extends ComponentActivity {
                 installed = false;
             } finally {
                 if (temporary != null) temporary.delete();
+                ModelAccess.LOCK.unlock();
                 final boolean ok = installed;
+                final boolean stopped = importCancelled;
                 ui.post(() -> {
                     if (destroyed) return;
                     importing = false;
-                    setStatus(ok ? R.string.vision_model_ready : R.string.vision_model_error);
+                    setStatus(ok ? R.string.vision_model_ready :
+                        stopped ? R.string.vision_import_cancelled : R.string.vision_model_error);
+                    updateControls();
+                });
+            }
+        });
+    }
+
+    private void requestQuestionModel() {
+        if (importing || choosingModel || questionBusy) return;
+        stopMode(R.string.vision_idle);
+        choosingModel = true;
+        updateControls();
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_LOCAL_ONLY, true);
+        try { askModelPicker.launch(pick); }
+        catch (RuntimeException error) {
+            choosingModel = false;
+            setStatus(R.string.vision_ask_error);
+            updateControls();
+        }
+    }
+
+    private long knownSize(Uri uri) {
+        try (var cursor = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getLong(0);
+        } catch (RuntimeException ignored) { }
+        return -1;
+    }
+
+    private void importQuestionModel(Uri uri) {
+        if (importing || destroyed) return;
+        importing = true;
+        importCancelled = false;
+        stopMode(R.string.vision_ask_importing);
+        worker.execute(() -> {
+            ModelAccess.LOCK.lock();
+            File temporary = null;
+            boolean installed = false;
+            int failure = R.string.vision_ask_error;
+            try {
+                long free = getFilesDir().getUsableSpace();
+                long limit = QuestionPolicy.importLimit(free);
+                long known = knownSize(uri);
+                if (limit < QuestionPolicy.MIN_MODEL || (known >= 0 && !QuestionPolicy.fileFits(known, free))) {
+                    failure = R.string.vision_ask_storage;
+                    return;
+                }
+                temporary = File.createTempFile("vision-", ".part.litertlm", getFilesDir());
+                long count = 0;
+                long lastProgress = 0;
+                try (InputStream input = getContentResolver().openInputStream(uri);
+                     FileOutputStream output = new FileOutputStream(temporary)) {
+                    if (input == null) throw new IllegalArgumentException("Model unavailable");
+                    byte[] buffer = new byte[256 * 1024];
+                    for (int n; (n = input.read(buffer)) != -1;) {
+                        if (destroyed || importCancelled || n == 0) throw new CancellationException();
+                        if (n > limit - count) {
+                            failure = R.string.vision_ask_storage;
+                            throw new IllegalArgumentException("Model exceeds import limit");
+                        }
+                        count += n;
+                        output.write(buffer, 0, n);
+                        if (count - lastProgress >= 64L * 1024 * 1024) {
+                            lastProgress = count;
+                            long copied = count / (1024 * 1024);
+                            ui.post(() -> {
+                                if (!destroyed && importing && !importCancelled)
+                                    showResult(getString(R.string.vision_import_progress, copied));
+                            });
+                        }
+                        if (getFilesDir().getUsableSpace() < QuestionPolicy.DISK_RESERVE) {
+                            failure = R.string.vision_ask_storage;
+                            throw new IllegalStateException("Insufficient space");
+                        }
+                    }
+                    output.getFD().sync();
+                }
+                if (count < QuestionPolicy.MIN_MODEL || (known >= 0 && count != known))
+                    throw new IllegalArgumentException("Incomplete model");
+                try (InputStream check = Files.newInputStream(temporary.toPath())) {
+                    if (!QuestionPolicy.hasLiteRtHeader(ModelFormat.readHeader(check)))
+                        throw new IllegalArgumentException("Not a LiteRT-LM container");
+                }
+                if (destroyed || importCancelled) throw new CancellationException();
+                if (!LocalQuestion.supportsVision(temporary.getAbsolutePath()))
+                    throw new IllegalArgumentException("The selected model lacks vision input");
+                if (destroyed || importCancelled) throw new CancellationException();
+                Files.move(temporary.toPath(), questionModelFile().toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                installed = true;
+            } catch (CancellationException ignored) {
+                failure = R.string.vision_import_cancelled;
+            } catch (Exception | LinkageError ignored) {
+                if (importCancelled) failure = R.string.vision_import_cancelled;
+            } finally {
+                if (temporary != null) temporary.delete();
+                ModelAccess.LOCK.unlock();
+                final int message = installed ? R.string.vision_ask_model_ready : failure;
+                ui.post(() -> {
+                    if (destroyed) return;
+                    importing = false;
+                    setStatus(message);
+                    showResult(R.string.vision_no_results);
                     updateControls();
                 });
             }

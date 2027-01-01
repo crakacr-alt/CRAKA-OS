@@ -40,6 +40,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.2")
     implementation("androidx.camera:camera-view:1.5.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.32")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.17.0")
     testImplementation(libs.junit)
 }
 
