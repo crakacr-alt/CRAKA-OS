@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_vision_open">CRAKA Vision</string>
+    <string name="craka_vision_install">请先安装由你的构建生成的 CRAKA Vision 配套应用。</string>
+</resources>

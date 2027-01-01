@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="craka_vision_open">CRAKA Vision</string>
+    <string name="craka_vision_install">Install the CRAKA Vision companion APK from your build first.</string>
+</resources>

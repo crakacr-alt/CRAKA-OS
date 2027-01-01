@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vision_title">CRAKA VISION / OFFLINE</string>
+    <string name="vision_close">Close</string>
+    <string name="vision_idle">IDLE // camera off</string>
+    <string name="vision_no_results">No active visual analysis</string>
+    <string name="vision_scan">Scan</string>
+    <string name="vision_edges">Edges</string>
+    <string name="vision_stop">Stop</string>
+    <string name="vision_model">Import local TFLite model</string>
+    <string name="vision_privacy">Local processing only. Frames are not saved. Object detection, not a conversational model. No physical measurements.</string>
+    <string name="vision_permission_denied">Camera access denied. Tap Scan or Edges to retry.</string>
+    <string name="vision_model_needed">Import a compatible object detector model first; Edges works without one.</string>
+    <string name="vision_starting">Starting camera…</string>
+    <string name="vision_no_camera">Camera unavailable. Close other camera apps and retry.</string>
+    <string name="vision_hot">Paused: device temperature is too high.</string>
+    <string name="vision_window_large">Window too large for safe sampling; resize the Vision window.</string>
+    <string name="vision_edge_live">EDGES // local image gradients</string>
+    <string name="vision_scan_live">SCAN // local neural detector</string>
+    <string name="vision_edge_limit">Visible edges only. Reflections and textures may cause false lines.</string>
+    <string name="vision_no_objects">No supported objects detected above the confidence threshold.</string>
+    <string name="vision_wait_frame">Waiting for a fresh result…</string>
+    <string name="vision_slow">Processing is too slow for a current overlay; hold still and retry.</string>
+    <string name="vision_model_error">Model or local runtime unavailable. Import a compatible TFLite detector or use Edges.</string>
+    <string name="vision_importing">Checking local model…</string>
+    <string name="vision_model_ready">Model validated and installed locally. Tap Scan.</string>
+</resources>

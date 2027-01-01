@@ -49,3 +49,7 @@ Model transfers check cancellation immediately after a blocking read, including 
 ## Local Council UI candidate
 
 Personal now exposes a read-only local AI Council from the console, with optional second installed phone model for Architect and Reviewer, explicit task entry, stage output and cancellation. The bounded review loop rechecks a revised draft and distinguishes a model verdict from actual project tests. No automatic file writes, cloud calls or widget installation. See [COUNCIL_VALIDATION.md](docs/handoff/COUNCIL_VALIDATION.md). CI and physical acceptance pending.
+
+## Offline Vision candidate (Personal)
+
+Added the isolated Vision companion module and CRAKA Home entry, with local CameraX/MediaPipe object detection and 2D Sobel edge overlay. The candidate requires an imported compatible detector model; no Qwen multimodal or voice runtime is claimed. See [CRAKA Vision](docs/handoff/CRAKA_VISION.md) for install, privacy boundaries, known limits and physical acceptance checklist. No release or S24 Ultra validation is claimed.

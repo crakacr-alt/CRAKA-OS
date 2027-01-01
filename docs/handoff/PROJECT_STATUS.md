@@ -26,3 +26,7 @@ Both branches are available remotely; full specs and preserved work were pushed.
 Both initial preview runs failed (Community 47531055932; Personal 47532010951) during configuration-cache serialization of preBuild actions. The sherpa check captured a Gradle script property; it now captures a task-local boolean. Freshness checks and configuration caching remain enabled.
 
 After correction, both editions passed local `:app:preFossDebugBuild :app:prePlayDebugBuild -Pcraka.prebuiltNative=true --configuration-cache` twice: cache stored, then reused. This validates the buildscript with local prebuilt libraries; it does not establish full CI or device acceptance. Full remote rerun is pending. No current preview APK is available from the failed runs.
+
+## Offline Vision candidate (Personal)
+
+Separate Android companion APK source, launcher entry, local detector import and camera/edge/detector paths are implemented as a candidate. Merged-manifest gate and JVM tests added. Android assembly, runtime, privacy and S24 Ultra device acceptance are pending; VLM question answering and speech are not implemented. See [Vision](CRAKA_VISION.md).
